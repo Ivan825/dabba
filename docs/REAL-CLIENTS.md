@@ -52,6 +52,17 @@ Profile: non-veg, shellfish allergy, Chennai.
 | `tools/call preview_order` | `cnf_…` issued |
 | `tools/call place_order confirmation_id=cnf_…` | `ord_…`, status `PLACED` |
 
+## E. The official MCP SDK client answering the ₹2,000 form (elicitation)
+
+`evals/real-client/elicit-client.ts` connects with `@modelcontextprotocol/sdk`'s client over Streamable HTTP, declares form elicitation, builds a ₹2,280 cart and calls `place_order` once.
+
+| Answer | What happened |
+|---|---|
+| accept, `confirm: true` | The server sent `elicitation/create` ("Place this Twiggy order for ₹2,280? It is above ₹2,000, so Twiggy asks you directly."), and the same call returned the placed order, marked "given by the person in the client's form". |
+| decline | The same form, then `SECOND_CONFIRMATION_REQUIRED` with a step-up code; nothing was ordered. |
+
+Run: `BASE_URL=https://dabba-lake.vercel.app pnpm tsx evals/real-client/elicit-client.ts accept` (or `decline`).
+
 ## Reproduce
 
 ```bash

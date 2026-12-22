@@ -5,7 +5,7 @@ import { sha256b64, signCheckout, signReceipt } from "@/lib/receipts";
 import { normaliseAllergens } from "@/lib/safety";
 
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
-import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
+import { HIGH_VALUE_THRESHOLD, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
 import { clearCart, effectiveProfile, lineViolations, readCart, totals } from "./cart";
 import { checkOrder } from "./delegation";

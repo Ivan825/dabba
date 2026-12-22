@@ -7,12 +7,12 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 const spaceMono = Space_Mono({ variable: "--font-space-mono", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "Twiggy Genie · order food from any AI", template: "%s · Twiggy Genie" },
+  title: { default: "dabba · Twiggy Genie — order food from any AI", template: "%s · dabba" },
   description:
-    "Order food from Claude, ChatGPT, Cursor or Twiggy's own chat, over MCP. Diet, allergies and budget are enforced in code, and nothing is ordered without your yes. Built on dabba.",
+    "Order food from Claude, ChatGPT, Cursor or Twiggy's own chat, over MCP. Diet, allergies and budget are enforced in code, and nothing is ordered without your yes. ",
   icons: { icon: "/favicon.svg" },
   openGraph: {
-    title: "Twiggy Genie — order food from any AI",
+    title: "dabba · Twiggy Genie — order food from any AI",
     description: "A Gen-Z dabbawala in your AI assistant. Never the wrong dabba.",
     images: ["/og.png"],
   },

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { clientIp, createSession, hashPassword, rateLimit } from "@/lib/auth";
-import { CITIES, defaultAddress } from "@/lib/geo";
+import { CITIES, defaultAddress, localityProblem } from "@/lib/geo";
 import { json } from "@/lib/http";
 import { DIETS, normaliseAllergens } from "@/lib/safety";
 
@@ -21,6 +21,9 @@ export async function POST(req: Request) {
   const parsed = Signup.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: parsed.error.issues[0]?.message ?? "Check the form.", issues: parsed.error.issues }, { status: 400 });
   const d = parsed.data;
+  // An unknown locality used to fall back silently to the city's first one: a wrong address.
+  const badLocality = localityProblem(d.city, d.locality);
+  if (badLocality) return json(badLocality, { status: 400 });
   const [user] = await db
     .insert(schema.users)
     .values({

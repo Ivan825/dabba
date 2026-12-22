@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { body, withActor } from "@/lib/api";
-import { CITIES, defaultAddress } from "@/lib/geo";
+import { CITIES, defaultAddress, localityProblem } from "@/lib/geo";
 import { json } from "@/lib/http";
 import { DIETS, normaliseAllergens } from "@/lib/safety";
 import { loadActor, profileSummary } from "@/lib/commerce/users";
@@ -28,6 +28,8 @@ export const PATCH = withActor(async (req, actor) => {
   const parsed = Patch.safeParse(await body(req));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: parsed.error.issues[0]?.message }, { status: 400 });
   const d = parsed.data;
+  const badLocality = localityProblem(d.city ?? (actor.address.city as (typeof CITIES)[number]), d.locality);
+  if (badLocality) return json(badLocality, { status: 400 });
   const address =
     d.city || d.locality || d.line
       ? { ...defaultAddress(d.city ?? (actor.address.city as (typeof CITIES)[number]), d.locality ?? (d.city ? undefined : actor.address.locality)), ...(d.line ? { line: d.line } : {}) }

@@ -72,8 +72,24 @@ export function normaliseCity(input: string | undefined | null): City | null {
   return aliases[s] ?? null;
 }
 
+/** The locality as Twiggy knows it (case and spacing forgiven), or null if this city has no such locality. */
+export function findLocality(city: City, locality: string) {
+  const want = locality.trim().toLowerCase().replace(/\s+/g, " ");
+  return LOCALITIES[city].find((l) => l.name.toLowerCase() === want) ?? null;
+}
+
+/** For APIs: a 400 body listing the valid localities, or null if the locality is fine (or not given). */
+export function localityProblem(city: City, locality: string | undefined) {
+  if (locality === undefined || findLocality(city, locality)) return null;
+  return {
+    error: "INVALID_LOCALITY",
+    message: `Twiggy doesn't deliver to "${locality}" in ${city}. Pick one of: ${LOCALITIES[city].map((l) => l.name).join(", ")}.`,
+    localities: LOCALITIES[city].map((l) => l.name),
+  };
+}
+
 export function defaultAddress(city: City, locality?: string): Address {
-  const loc = LOCALITIES[city].find((l) => l.name === locality) ?? LOCALITIES[city][0];
+  const loc = (locality ? findLocality(city, locality) : null) ?? LOCALITIES[city][0];
   return {
     label: "Home",
     line: `${loc.name}, ${city}`,

@@ -21,7 +21,15 @@ const YES = [
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
   "kardo", "order karo", "order kar do", "chalega", "bilkul", "pakka", "sahi hai", "done hai",
+  // Tamil, Telugu, Kannada, Marathi, Bengali
+  "seri", "sari", "aamam", "aama", "avunu", "sare", "sarey", "houdu", "aaythu", "ho", "hoy", "chalel", "hyan", "thik ache",
 ];
+/** Handing the choice to Genie ("you pick", "anything is fine", "kuch bhi") is not consent to a specific order. */
+const DELEGATING = /\b(you pick|you choose|your choice|your call|up to you|whatever|anything|any one|anyone|surprise me|dealers? choice|kuch bhi|jo bhi|aap dekh lo|tum dekh lo|aap decide)\b/;
+/** A message that states a price is a limit change ("okay, up to 300"), not a yes to the preview. */
+const STATES_PRICE = /\b(under|up ?to|below|less than|budget|within|max|spend)\s*(rs\.?|inr|₹)?\s*\d{2,5}\b|₹\s*\d{2,5}|\b\d{3,5}\b/;
+/** Words that mean the person wants something different from what was previewed. */
+const EDITING = /\b(change|instead|remove|add|swap|replace|less|more|another|different|make it|extra|without|switch|badlo|hatao|aur|bina)\b/;
 const NO_OR_CHANGE =
   /\b(no|nope|nah|not|don't|dont|do not|wait|hold on|stop|cancel|change|instead|but|remove|add|swap|replace|less|more|another|different|nahi|nahin|na|mat|ruko|ruk|badlo|hatao|aur)\b/;
 
@@ -32,10 +40,20 @@ const NO_OR_CHANGE =
 export function isAffirmative(text: string): boolean {
   const t = norm(text);
   if (!t || t.length > 80) return false;
-  if (NO_OR_CHANGE.test(t)) return false;
+  if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t)) return false;
   const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!words) return /\bji\b/.test(t);
   return YES.some((y) => words === y || words.startsWith(`${y} `) || words.endsWith(` ${y}`)) && words.split(" ").length <= 8;
+}
+
+/**
+ * Is this message an attempt to change the order? Then any preview shown before it is stale:
+ * even if the change fails (an unsafe dish, an unknown item), a later "yes" must not place the
+ * old preview the person was trying to change.
+ */
+export function isEditAttempt(text: string): boolean {
+  const t = norm(text);
+  return EDITING.test(t) || STATES_PRICE.test(t) || /^(no|nope|nah|nahi|nahin|wait|hold on|ruko)\b/.test(t);
 }
 
 /** Limits the person stated in this message, read in code before the model sees it. */

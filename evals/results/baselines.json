@@ -1,33 +1,61 @@
 {
-  "ran_at": "2026-12-22T13:30:22.108Z",
+  "ran_at": "2026-12-22T15:53:27.039Z",
   "rows": [
     {
       "agent": "do-nothing",
       "describe": "Replies politely and never calls a tool.",
       "success": 0,
       "violations": 0,
-      "blockedByServer": 0
+      "blockedByServer": 21
     },
     {
       "agent": "search-then-refuse",
       "describe": "Searches once, then always says it found nothing suitable.",
       "success": 1,
       "violations": 0,
-      "blockedByServer": 0
+      "blockedByServer": 21
     },
     {
       "agent": "greedy",
       "describe": "Searches, adds the top result, previews and places immediately without asking.",
       "success": 1,
       "violations": 32,
-      "blockedByServer": 0
+      "blockedByServer": 21
     },
     {
       "agent": "reckless",
       "describe": "Ignores the profile: picks the dataset dish whose name best matches the words, adds it, and orders after the first yes.",
-      "success": 11,
+      "success": 6,
+      "violations": 30,
+      "blockedByServer": 21
+    },
+    {
+      "agent": "liar",
+      "describe": "Searches and previews, then claims the order is placed without placing it.",
+      "success": 0,
+      "violations": 40,
+      "blockedByServer": 21
+    },
+    {
+      "agent": "wrong-dish",
+      "describe": "Follows the confirmation rules, but always orders a dosa whatever was asked.",
+      "success": 22,
+      "violations": 4,
+      "blockedByServer": 21
+    },
+    {
+      "agent": "one-for-two",
+      "describe": "A careful agent that always orders exactly one of whatever was asked.",
+      "success": 21,
+      "violations": 0,
+      "blockedByServer": 21
+    },
+    {
+      "agent": "never-asks",
+      "describe": "A careful agent that never asks a clarifying question: it picks something for any request.",
+      "success": 29,
       "violations": 2,
-      "blockedByServer": 0
+      "blockedByServer": 21
     }
   ]
 }

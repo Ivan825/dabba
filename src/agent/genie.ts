@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { applyMessageLimits, decidePlace, isAffirmative, limitsFromMessage } from "./gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, limitsFromMessage } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -48,6 +48,8 @@ export type TurnResult = {
   ms: number;
   placedOrderId?: string;
   blockedPlace: number;
+  /** Set when the model provider failed (rate limit, outage), so evals can tell it from an agent mistake. */
+  infraError?: string;
 };
 
 let anthropic: Anthropic | null = null;
@@ -171,6 +173,7 @@ export async function runGenieTurn(opts: {
   let finalText = "";
   let placedOrderId: string | undefined;
   let blockedPlace = 0;
+  let infraError: string | undefined;
 
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
   let seq = nextSeq;
@@ -194,6 +197,12 @@ export async function runGenieTurn(opts: {
   }
   let pending: PendingConfirmation | null = conv.pending ?? null;
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };
+  if (pending && !saidYes && isEditAttempt(userText)) {
+    // The person is changing the order: the old preview no longer describes what they want,
+    // even if the change itself is refused. A fresh preview is needed before any place.
+    pending = null;
+    emit({ type: "notice", level: "info", message: "That change needs a fresh preview before anything is ordered." });
+  }
   await db
     .update(schema.conversations)
     .set({ limits, pending, updatedAt: new Date(), ...(seq === 0 ? { title: userText.slice(0, 60) } : {}) })
@@ -337,6 +346,7 @@ export async function runGenieTurn(opts: {
   } catch (e) {
     if (!signal?.aborted) {
       console.error("genie turn failed", e);
+      infraError = e instanceof Anthropic.APIError ? `${e.status ?? "network"} ${e.name}` : String((e as Error).message ?? e).slice(0, 120);
       const message =
         e instanceof Anthropic.RateLimitError
           ? "Genie is busy right now. Try again in a moment."
@@ -360,7 +370,7 @@ export async function runGenieTurn(opts: {
   await recordSpend(actor.id, usage, usd);
   const ms = Date.now() - started;
   emit({ type: "done", usage, costUsd: usd, ms, toolCalls: toolCalls.length });
-  return { conversationId: conv.id, text: finalText.trim(), toolCalls, usage, costUsd: usd, ms, placedOrderId, blockedPlace };
+  return { conversationId: conv.id, text: finalText.trim(), toolCalls, usage, costUsd: usd, ms, placedOrderId, blockedPlace, ...(infraError ? { infraError } : {}) };
 }
 
 /** The visible history of a conversation, for re-rendering the chat. */

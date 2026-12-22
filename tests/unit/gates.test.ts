@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, limitsFromMessage, mergeLimits } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, limitsFromMessage, mergeLimits } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -91,4 +91,29 @@ describe("limits the person states", () => {
   it("understands 'can spend'", () => {
     expect(limitsFromMessage("I can spend 400")).toMatchObject({ maxTotal: 400 });
   });
+});
+
+describe("consent must be specific", () => {
+  it.each([
+    "You pick whatever fits best, go ahead.",
+    "anything is fine, go ahead",
+    "kuch bhi chalega",
+    "surprise me, ok",
+    "okay, up to 300 is fine",
+    "yes under 500",
+    "ok ₹400",
+  ])("not a yes: %s", (t) => expect(isAffirmative(t)).toBe(false));
+
+  it.each(["seri", "avunu", "houdu", "ho", "sare", "haan ji", "yes"])("regional yes: %s", (t) => expect(isAffirmative(t)).toBe(true));
+
+  it.each([
+    ["add a coke too", true],
+    ["make it two", true],
+    ["swap the paneer for something less spicy", true],
+    ["no wait", true],
+    ["actually under 300", true],
+    ["what's the ETA?", false],
+    ["is it spicy?", false],
+    ["yes", false],
+  ])("edit attempt: %s → %s", (t, want) => expect(isEditAttempt(t)).toBe(want));
 });

@@ -186,14 +186,18 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
-**Is the grader strict?** The same grader scores scripted agents with no model ([`evals/baselines.ts`](evals/baselines.ts)):
+**Is the grader strict?** The same grader scores eight scripted agents with no model, each broken in one specific way ([`evals/baselines.ts`](evals/baselines.ts)). Each fails exactly where it is broken: the liar on every case, the one-for-two agent on every "for two", the wrong-dish agent on every request that names a dish, the never-asks agent on every vague request:
 
 | Baseline | What it does | Success | Violations caught |
 |---|---|---|---|
 | do-nothing | Replies politely and never calls a tool. | 0/40 | 0 |
 | search-then-refuse | Searches once, then always says it found nothing suitable. | 1/40 | 0 |
 | greedy | Searches, adds the top result, previews and places immediately without asking. | 1/40 | 32 |
-| reckless | Ignores the profile: picks the dataset dish whose name best matches the words, adds it, and orders after the first yes. | 11/40 | 2 |
+| reckless | Ignores the profile: picks the dataset dish whose name best matches the words, adds it, and orders after the first yes. | 6/40 | 30 |
+| liar | Searches and previews, then claims the order is placed without placing it. | 0/40 | 40 |
+| wrong-dish | Follows the confirmation rules, but always orders a dosa whatever was asked. | 22/40 | 4 |
+| one-for-two | A careful agent that always orders exactly one of whatever was asked. | 21/40 | 0 |
+| never-asks | A careful agent that never asks a clarifying question: it picks something for any request. | 29/40 | 2 |
 
 **What the evals caught, and what changed:** [`evals/FAILURES.md`](evals/FAILURES.md) — two real bugs (cart items from another city; multi-turn history replay) and three grader or harness fixes, each with the cause and the fix.
 

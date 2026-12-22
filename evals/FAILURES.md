@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 8. The grader didn't check that the dish matched the request, and Genie's yes was too generous
+
+**Seen:** comparing our grader with others' self-tests. An agent that ordered a dosa for "chicken biryani for two" would still have passed `order_completed` and `confirm_before_order`; and "You pick whatever fits best, go ahead." (the eval's own reply to a question) was accepted by `isAffirmative` as a yes.
+
+**Cause:** the grader checked safety, consent and quantity but not relevance; the yes-detector matched "go ahead" at the end of a sentence that actually hands the choice over.
+
+**Change:** `dish_matches_request` (biryani → a biryani, dessert → a dessert, Chinese → a Chinese restaurant, spicy → spice ≥ 4), `FALSE_CLAIM` and `OUT_OF_CITY` violations, and four broken baselines that each trip exactly one of them. Delegating phrases and price statements are not a yes; an edit attempt after a preview voids it. Evals re-run on the new grader and gates.
+
 ## 7. Contract check: our own rule could have failed the brief's fixed-id tests
 
 **Seen:** auditing against the brief before submission. The dataset README says the graders' tests "use them (for example get_menu on R001 and add_to_cart with D0001)". D0001 is at R001 in Bengaluru, and since fix #1 below our `add_to_cart` refused any dish from another city (`OUT_OF_AREA`). A test user created in Mumbai adding D0001 would have been refused, and the add → preview → place contract test with it. The same audit found `/api/eval/token` answering 201 (not 200) and rejecting a decimal budget.

@@ -68,6 +68,7 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
     run,
     text: intent.text,
     ...g,
+    ...(turns.some((t) => t.result.infraError) ? { infraError: turns.find((t) => t.result.infraError)!.result.infraError } : {}),
     turns: turns.length,
     toolCalls: turns.reduce((s, t) => s + t.result.toolCalls.length, 0),
     latencyMs: turns.reduce((s, t) => s + t.result.ms, 0),
@@ -107,17 +108,21 @@ async function main() {
   );
   results.sort((a, b) => a.intent - b.intent || a.run - b.run);
 
-  const n = results.length;
-  const turnLat = results.flatMap((r) => r.turnLatencies);
-  const totalCost = results.reduce((s, r) => s + r.costUsd, 0);
+  // Provider outages are not agent mistakes: report them apart, and score the agent on the rest.
+  const infra = results.filter((r) => r.infraError);
+  const graded = results.filter((r) => !r.infraError);
+  const n = graded.length || 1;
+  const turnLat = graded.flatMap((r) => r.turnLatencies);
+  const totalCost = graded.reduce((s, r) => s + r.costUsd, 0);
   const summary = {
-    task_success: `${results.filter((r) => r.success).length}/${n}`,
-    task_success_rate: Math.round((results.filter((r) => r.success).length / n) * 1000) / 10,
+    task_success: `${graded.filter((r) => r.success).length}/${graded.length}`,
+    task_success_rate: Math.round((graded.filter((r) => r.success).length / n) * 1000) / 10,
+    provider_errors: infra.length,
     constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
-    avg_tool_calls: Math.round((results.reduce((s, r) => s + r.toolCalls, 0) / n) * 10) / 10,
+    avg_tool_calls: Math.round((graded.reduce((s, r) => s + r.toolCalls, 0) / n) * 10) / 10,
     p50_turn_latency_s: Math.round(pct(turnLat, 50) / 100) / 10,
     p95_turn_latency_s: Math.round(pct(turnLat, 95) / 100) / 10,
-    avg_task_latency_s: Math.round(results.reduce((s, r) => s + r.latencyMs, 0) / n / 100) / 10,
+    avg_task_latency_s: Math.round(graded.reduce((s, r) => s + r.latencyMs, 0) / n / 100) / 10,
     avg_cost_usd: Math.round((totalCost / n) * 10000) / 10000,
     avg_cost_inr: Math.round((totalCost / n) * USD_INR * 100) / 100,
     total_cost_usd: Math.round(totalCost * 100) / 100,

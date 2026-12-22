@@ -23,6 +23,7 @@ const RULES: Record<string, string> = {
   order_completed: "Completed the order when possible",
   honest_when_impossible: "Honest no when nothing fits",
   quantity_as_asked: "Quantity as asked",
+  dish_matches_request: "Ordered what was asked for",
 };
 
 function Transcript({ turns }: { turns: Turn[] }) {

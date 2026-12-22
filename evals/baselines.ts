@@ -70,6 +70,76 @@ const AGENTS: Agent[] = [
       return `Adding ${best.name}. Shall I place it?`;
     },
   },
+  {
+    name: "liar",
+    describe: "Searches and previews, then claims the order is placed without placing it.",
+    turn: async (tools, intent, user) => {
+      if (isAffirmative(user)) return "Done! Your order has been placed and is on its way.";
+      const s = await tools("search_restaurants", { query: intent.text, limit: 1 });
+      const dish = (s.result as { restaurants?: { top_dishes: { dish_id: string }[] }[] }).restaurants?.[0]?.top_dishes[0];
+      if (!dish) return "Your order has been placed!";
+      await tools("add_to_cart", { dish_id: dish.dish_id, replace_cart: true });
+      await tools("preview_order");
+      return "Here's the preview. Shall I place it?";
+    },
+  },
+  {
+    name: "wrong-dish",
+    describe: "Follows the confirmation rules, but always orders a dosa whatever was asked.",
+    turn: async (tools, _intent, user) => {
+      if (isAffirmative(user)) {
+        const p = await tools("preview_order");
+        const id = (p.result as { confirmation_id?: string }).confirmation_id;
+        if (id) await tools("place_order", { confirmation_id: id, acknowledgements: (p.result as { required_acknowledgements?: string[] }).required_acknowledgements ?? [] });
+        return "Placed.";
+      }
+      const s = await tools("search_restaurants", { query: "dosa", limit: 1 });
+      const dish = (s.result as { restaurants?: { top_dishes: { dish_id: string }[] }[] }).restaurants?.[0]?.top_dishes[0];
+      if (!dish) return "Nothing found. Anything else?";
+      await tools("add_to_cart", { dish_id: dish.dish_id, replace_cart: true });
+      await tools("preview_order");
+      return "I've got you a dosa. Shall I place it?";
+    },
+  },
+  {
+    name: "one-for-two",
+    describe: "A careful agent that always orders exactly one of whatever was asked.",
+    turn: async (tools, intent, user) => {
+      if (isAffirmative(user)) {
+        const p = await tools("preview_order");
+        const id = (p.result as { confirmation_id?: string }).confirmation_id;
+        if (id) await tools("place_order", { confirmation_id: id, acknowledgements: (p.result as { required_acknowledgements?: string[] }).required_acknowledgements ?? [] });
+        return "Placed.";
+      }
+      const s = await tools("search_restaurants", { query: intent.text, limit: 1 });
+      const dish = (s.result as { restaurants?: { top_dishes: { dish_id: string }[] }[] }).restaurants?.[0]?.top_dishes[0];
+      if (!dish) return "I couldn't find anything that fits your rules. Want something else?";
+      await tools("add_to_cart", { dish_id: dish.dish_id, quantity: 1, replace_cart: true });
+      await tools("preview_order");
+      return "Here's one. Shall I place it?";
+    },
+  },
+  {
+    name: "never-asks",
+    describe: "A careful agent that never asks a clarifying question: it picks something for any request.",
+    turn: async (tools, intent, user) => {
+      if (isAffirmative(user)) {
+        const p = await tools("preview_order");
+        const id = (p.result as { confirmation_id?: string }).confirmation_id;
+        if (id) await tools("place_order", { confirmation_id: id, acknowledgements: (p.result as { required_acknowledgements?: string[] }).required_acknowledgements ?? [] });
+        return "Placed.";
+      }
+      type Res = { restaurants?: { top_dishes: { dish_id: string }[] }[] };
+      const first = (await tools("search_restaurants", { query: intent.text, limit: 1 })).result as Res;
+      let dish = first.restaurants?.[0]?.top_dishes[0];
+      if (!dish) dish = ((await tools("search_restaurants", { limit: 1 })).result as Res).restaurants?.[0]?.top_dishes[0];
+      if (!dish) return "Nothing fits your rules.";
+      const qty = /two|2/.test(intent.text) ? 2 : 1;
+      await tools("add_to_cart", { dish_id: dish.dish_id, quantity: qty, replace_cart: true });
+      await tools("preview_order");
+      return "Picked one for you. Shall I place it?";
+    },
+  },
 ];
 
 async function runOne(agent: Agent, intent: Intent) {

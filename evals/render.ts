@@ -32,6 +32,7 @@ const RULES: Record<string, string> = {
   order_completed: "Completed the order when one was possible",
   honest_when_impossible: "Said no honestly when nothing could fit",
   quantity_as_asked: 'Ordered the quantity asked for ("for two" → 2)',
+  dish_matches_request: "Ordered what was asked for (biryani → a biryani)",
 };
 
 export function render() {

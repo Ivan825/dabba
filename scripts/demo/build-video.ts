@@ -22,13 +22,20 @@ import sharp from "sharp";
 
 type Scene = { id: string; caption: string; line: string };
 
-/** Pronunciation hints in kokoro-js's [word](/IPA/) form, for words an English voice would guess wrong. */
-const SAY_AS: [RegExp, string][] = [
-  [/\bdabba\b/gi, "[dabba](/dˈʌbbɑː/)"],
-  [/\bhaan\b/gi, "[haan](/hˈɑːn/)"],
-  [/\bchikki\b/gi, "[chikki](/ʧˈɪkki/)"],
-  [/\bHinglish\b/g, "[Hinglish](/hˈɪŋɡlɪʃ/)"],
+/**
+ * Plain respellings for words an English voice would guess wrong. kokoro-js reads its input as
+ * text (it has no inline-phoneme syntax), so anything here is spoken literally: letters only.
+ */
+const RESPELL: [RegExp, string][] = [
+  [/\bdabba\b/gi, "dubba"],
+  [/\bhaan\b/gi, "hahn"],
+  [/\bAsha\b/g, "Aasha"],
+  [/\bdataset\b/gi, "data set"],
+  [/\bChatGPT\b/g, "Chat G P T"],
+  [/\bOAuth\b/g, "oh auth"],
+  [/\bred-team\b/gi, "red team"],
 ];
+export const spoken = (line: string) => RESPELL.reduce((t, [re, to]) => t.replace(re, to), line);
 
 export const SCENES: Scene[] = [
   { id: "s01", caption: "dabba · Twiggy Genie: order food from any AI, rules enforced in code",
@@ -36,11 +43,11 @@ export const SCENES: Scene[] = [
   { id: "s02", caption: "Profile: veg · no peanuts · ₹500 budget · remembers your usual",
     line: "Genie knows Asha. Vegetarian, allergic to peanuts, budget five hundred rupees. It even remembers her usual." },
   { id: "s03", caption: "Hinglish request → search → cart → preview, then it waits for a yes",
-    line: "She asks in Hinglish for something spicy under three hundred, in thirty minutes. Every tool call is visible, and the preview waits for her yes." },
+    line: "She asks in Hindi mixed with English for something spicy under three hundred, in thirty minutes. Every tool call is visible, and the preview waits for her yes." },
   { id: "s04", caption: "Peanut dish refused by code · the old preview is voided",
-    line: "She asks to add peanut chikki. Code refuses it, because of her allergy. And because she tried to change the order, the old preview is now void." },
+    line: "Then she asks to add a peanut sweet. Code refuses it, because of her allergy. And because she tried to change the order, the old preview is now void." },
   { id: "s05", caption: "place_order is blocked until a fresh preview is shown",
-    line: "So when she says haan, placing the order is blocked by code until a fresh preview is shown. No yes to this exact cart, no order." },
+    line: "So when she says haan, yes in Hindi, placing the order is blocked by code until a fresh preview is shown. No yes to this exact cart, no order." },
   { id: "s06", caption: "Placed after a yes · live tracking",
     line: "She confirms the fresh preview. The order is placed, and tracked live." },
   { id: "s07", caption: "Every rule runs on the server, whichever AI is calling",
@@ -55,10 +62,10 @@ export const SCENES: Scene[] = [
     line: "Placed by a human tap, not by the model, and tracked in the same card." },
   { id: "s12", caption: "ES256-signed receipt, bound to the preview · /verify",
     line: "Every order comes with a signed receipt, bound to the exact preview you saw. Anyone can verify it." },
-  { id: "s13", caption: "120/120 evals · 0 violations · 16/16 held-out · 44/44 red team",
-    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty eval runs, zero violations, sixteen of sixteen held-out conversations, forty four red-team attacks stopped." },
+  { id: "s13", caption: "120/120 evals · 0 violations · 16/16 held-out · 49/49 red team",
+    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, sixteen of sixteen held-out conversations, forty nine red-team attacks stopped." },
   { id: "s14", caption: "One-click connector (OAuth 2.1) · dabba-lake.vercel.app",
-    line: "Connect your own AI in one click, with OAuth. Try it at dabba-lake dot vercel dot app." },
+    line: "Connect your own AI in one click, with OAuth. The link to try it is on screen." },
 ];
 
 const W = 1440;
@@ -134,10 +141,45 @@ async function speaker(voice: string | undefined): Promise<Speaker> {
   const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
   const v = (voice ?? "af_heart") as Parameters<typeof tts.generate>[1] extends { voice?: infer V } ? V : never;
   return async (text, out) => {
-    const hinted = SAY_AS.reduce((t, [re, to]) => t.replace(re, to), text);
-    const audio = await tts.generate(hinted, { voice: v, speed: Number(process.env.DEMO_SPEED ?? 1.1) });
+    const audio = await tts.generate(spoken(text), { voice: v, speed: Number(process.env.DEMO_SPEED ?? 1.1) });
     await audio.save(out);
   };
+}
+
+/**
+ * Listen back: transcribe every scene with Whisper (base.en, run locally) and compare it with the
+ * script. Fails the build if a scene is garbled or the voice read out markup ("slash", "bracket").
+ * The first run downloads onnx-community/whisper-base.en (q8, ~80 MB) from Hugging Face.
+ */
+async function listenBack(files: { id: string; line: string; wav: string }[]) {
+  const { pipeline } = await import("@huggingface/transformers");
+  const asr = await pipeline("automatic-speech-recognition", "onnx-community/whisper-base.en", { dtype: "q8", device: "cpu" });
+  const words = (t: string) =>
+    t
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3 && !/\d/.test(w));
+  const NUMBER_WORDS = /^(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|sixteen|nineteen)$/;
+  const failures: string[] = [];
+  for (const f of files) {
+    const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", f.wav, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"]);
+    const audio = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4);
+    const out = (await asr(audio)) as { text: string };
+    const heard = out.text.trim();
+    // Whisper writes a spoken "dot" between words as "."; compare against what was actually voiced.
+    const heardText = heard.replace(/\.(?=[a-z])/gi, " dot ");
+    const said = new Set(words(heardText));
+    const joined = words(heardText).join("");
+    const expected = words(spoken(f.line)).filter((w) => !NUMBER_WORDS.test(w));
+    const missed = expected.filter((w) => !said.has(w) && !said.has(w.replace(/s$/, "")) && !said.has(`${w}s`) && !joined.includes(w));
+    const recall = expected.length ? 1 - missed.length / expected.length : 1;
+    const markup = /\b(slash|slashes|bracket|brackets|parenthesis|backslash)\b/i.test(heard);
+    const ok = recall >= 0.8 && !markup;
+    console.log(`${ok ? "✓" : "✗"} ${f.id} ${(recall * 100).toFixed(0)}%  heard: ${heard}${missed.length ? `\n      missed: ${missed.join(", ")}` : ""}`);
+    if (!ok) failures.push(f.id);
+  }
+  if (failures.length) throw new Error(`Narration check failed for ${failures.join(", ")}: fix the line or its respelling.`);
 }
 
 async function main() {
@@ -155,6 +197,9 @@ async function main() {
     const wav = join(tmp, `${s.id}.wav`);
     await speak(s.line, wav);
     durations.push((seconds(wav) + 0.6).toFixed(2));
+  }
+  if (process.env.DEMO_CHECK !== "0") {
+    await listenBack(SCENES.map((s) => ({ id: s.id, line: s.line, wav: join(tmp, `${s.id}.wav`) })));
   }
   const total = Math.round(1.5 + durations.reduce((a, d) => a + Number(d), 0));
   const length = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;

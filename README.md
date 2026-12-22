@@ -36,7 +36,7 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
 
 <p align="center">
   <a href="https://dabba-lake.vercel.app/demo/dabba-demo.mp4"><img src="docs/demo/dabba-demo-poster.jpg" alt="Play the narrated tour of dabba (1 minute 50 seconds, with sound)" width="62%"></a><br>
-  <sub>🎬 <b><a href="https://dabba-lake.vercel.app/demo/dabba-demo.mp4">Narrated tour, 2:09 with sound</a></b>: a Hinglish order, a peanut dish refused by code, a voided preview, the in-chat MCP Apps card with its two-tap rule above ₹2,000, a signed receipt verified, and the eval numbers. Voice: Kokoro-82M, an open-weight text-to-speech model.</sub>
+  <sub>🎬 <b><a href="https://dabba-lake.vercel.app/demo/dabba-demo.mp4">Narrated tour, 1:52 with sound</a></b>: a Hinglish order, a peanut dish refused by code, a voided preview, the in-chat MCP Apps card with its two-tap rule above ₹2,000, a signed receipt verified, and the eval numbers. Voice: Kokoro-82M, an open-weight text-to-speech model.</sub>
 </p>
 
 ---

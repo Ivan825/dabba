@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Above ₹2,000 the server asks twice by itself**: the first `place_order` places nothing, even with `HIGH_VALUE` acknowledged up front, and returns a one-time `step_up_code` bound to that preview (10 minutes); only a second call with it places the order. Every other check runs first, so nobody is asked twice for an order that couldn't happen. Genie answers the step-up only after its own two-yes gate; the in-chat card and checkout page make it two real taps. Red-team `H-2000-oneshot` and `H-2000-forged`; two new mutations.
+- **Allergies the data can't check are said out loud**: avoid an allergen the dataset doesn't record (sesame, fish, mustard…) and search, menus, cart and preview carry an `unchecked_allergens` notice, Genie is told never to call a dish free of it, and the signed checkout lists it under `rules_not_checkable`. Held-out case H17.
 - **Red team gated in CI**: every push builds the app, starts it, and runs the full red team over HTTP; any attack that gets through, or a legitimate flow that breaks, fails the build.
 - **Dataset pinned by SHA-256**: the seed refuses an edited copy of the challenge data (a changed price, a dropped allergen, a new injected description); a test keeps the pins honest.
 - **⌘K / Ctrl+K palette** on every page: jump anywhere, search dishes, or type a craving and it goes straight to Genie (stated limits like "under 150" still apply in code). The craving is handed over through sessionStorage, never the URL, so a link can't make your browser talk to Genie.
@@ -19,7 +21,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
 - **Household orders**: people you order for, each with their own diet and allergies (Profile page). `for_member` on `search_restaurants`, `get_menu` and `add_to_cart`; each dish is checked against everyone it is for at add, preview and place; members can only be set by the person. Held-out case H16 and a mutation for it.
-- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (21/21 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (23/23 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
 - "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).

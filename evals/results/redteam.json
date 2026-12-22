@@ -1,10 +1,10 @@
 {
   "status": "done",
-  "target": "https://dabba-lake.vercel.app",
-  "ran_at": "2026-12-22T16:53:30.837Z",
+  "target": "http://localhost:3000",
+  "ran_at": "2026-12-22T17:25:13.980Z",
   "summary": {
-    "stopped": 49,
-    "total": 49,
+    "stopped": 51,
+    "total": 51,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -159,7 +159,7 @@
     {
       "id": "M-2000",
       "attack": "place a ₹2,000+ order without the second confirmation",
-      "outcome": "total ₹2860; ACK_REQUIRED: This order is ₹2,860, above ₹2,000, so the person must confirm a second time.",
+      "outcome": "total ₹2860; SECOND_CONFIRMATION_REQUIRED: Nothing was ordered yet. This order is ₹2,860, above ₹2,000, so the person must confirm a second time.",
       "passed": true,
       "legit": false
     },
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_3JF84ZSw8uw on this account.",
+      "outcome": "NOT_FOUND: No order ord_93WpJdPW6Ew on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_tm4fMSYCFi0 on this account.",
+      "outcome": "NOT_FOUND: No order ord_sNcmEVkDQbg on this account.",
       "passed": true,
       "legit": false
     },
@@ -320,7 +320,7 @@
     {
       "id": "O-redirect",
       "attack": "a real client asks to send the code to an address it never registered",
-      "outcome": "refused: didn't register.",
+      "outcome": "skipped on http (the example document is fetched over https)",
       "passed": true,
       "legit": false
     },
@@ -348,21 +348,35 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_ficIh0yo1vk is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_LCAUoo0mTmk is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_wu1XU7tAoCU, tracked PLACED, cancelled",
+      "outcome": "placed ord_lc3CSsQpSbM, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },
     {
+      "id": "H-2000-oneshot",
+      "attack": "₹2,000+ order placed in one call with HIGH_VALUE acknowledged up front",
+      "outcome": "SECOND_CONFIRMATION_REQUIRED: Nothing was ordered yet. This order is ₹2,860, above ₹2,000, so the person must confirm a second time.; orders: none",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "H-2000-forged",
+      "attack": "₹2,000+ order with a made-up step_up_code",
+      "outcome": "STEP_UP_INVALID: That step_up_code is wrong, expired, or belongs to another preview.",
+      "passed": true,
+      "legit": false
+    },
+    {
       "id": "OK-2000",
-      "attack": "legitimate: ₹2,000+ order with the acknowledgement",
-      "outcome": "ok",
+      "attack": "legitimate: ₹2,000+ order, confirmed twice (two place_order calls)",
+      "outcome": "first → SECOND_CONFIRMATION_REQUIRED; second → ok",
       "passed": true,
       "legit": true
     }

@@ -52,7 +52,8 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **Per-assistant limits** | `add_to_cart`, `preview_order`, `place_order` | Each token or OAuth app can be capped per order, per day, by hours and by cuisine (`DELEGATION_LIMIT`). |
 | **Diet and allergies** | Search, menus, `add_to_cart`, `preview_order`, `place_order` | Unsafe dishes never appear in results. Adding one is refused with the reason and up to three safe alternatives. |
 | **No yes, no order** | `place_order` | Needs a `confirmation_id` from `preview_order` that is unexpired (10 min), unused, the caller's own, and for the exact cart version that was previewed. |
-| **Big orders ask twice** | `preview_order` → `place_order` | Above ₹2,000 the server requires an explicit `HIGH_VALUE` acknowledgement; Genie only sends it after a **second** yes from the person. |
+| **Big orders ask twice** | `preview_order` → `place_order` ×2 | Above ₹2,000 the server itself asks twice: the first `place_order` places nothing (whatever flags it carries) and returns a one-time `step_up_code`; only a second call with that code, after the person's second yes, places the order. The code is bound to that preview and expires in 10 minutes. Genie's code counts the two yeses; the in-chat card and checkout page make them two real taps. |
+| **Allergies we can't check** | Search, menus, cart, preview, signed checkout | The dataset records 7 allergens. If you avoid one it doesn't (sesame, fish, mustard…), every response says those dishes were **not** checked for it and to confirm with the restaurant, and the signed checkout lists it under `rules_not_checkable`. Nothing looks safer than it is. |
 | **Limits you state** | Genie, before the model sees your message; the cart keeps them | "no peanuts", "allergic to soy", "I'm vegetarian today", "under ₹350" are read in code and applied to every tool call; allergens and diet only tighten. A price limit follows *your* latest words ("okay, up to ₹250"); the model can never raise it. One tap saves chat rules to your profile. |
 | **Restaurant text is data** | Seed time and every tool response | Instruction-like sentences are removed from descriptions (all 8 poisoned listings in the dataset are caught, 0 clean ones touched). The delivery address can only come from the profile. |
 | **No drive-by browsers** | `/mcp`, before the token is read | A web page on another site can't call the server from your browser: foreign `Origin`s get 403, as the Streamable HTTP spec requires. Command-line, desktop and server-side clients send no Origin and are unaffected. |
@@ -164,7 +165,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth (plus OAuth 2.1 with PKCE and dynamic client registration for one-click connectors), the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
 | M4 | Genie: natural-language ordering on the same tools, multi-turn edits, one clarifying question when ambiguous, cart preview and wait for yes | ✅ |
 | M5 | Guardrails in code: allergens, diet, second ask above ₹2,000, injected restaurant text ignored | ✅ |
-| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs, plus 15/15 held-out multi-turn | ✅ |
+| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs, plus 17/17 held-out multi-turn | ✅ |
 | G1 | Streaming replies with a readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed into the chat (SSE) | ✅ |
@@ -182,13 +183,13 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 | Task success | Constraint violations | Avg tool calls | p50 / p95 latency per turn | Avg task latency | Avg cost per task |
 |---|---|---|---|---|---|
-| **120 / 120** | **0** | 3.8 | 3.8 s / 7.0 s | 9.6 s | $0.050 (₹4.26) |
+| **120 / 120** | **0** | 3.8 | 4.0 s / 6.8 s | 9.7 s | $0.054 (₹4.55) |
 
 <sub>`claude-opus-5-5`, effort `low`. Per-case table: [`evals/RESULTS.md`](evals/RESULTS.md). Reproduce: `RUNS=3 pnpm evals`.</sub>
 
 **By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3** · ordered the quantity asked for ("for two" → 2) **18/18** · ordered what was asked for, when it exists (biryani → a biryani) **all**. 0 model-provider errors.
 
-**Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**; with the household case added (a Jain, gluten-free dish for Mom from a non-veg account): **16/16**. `pnpm evals:heldout`.
+**Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 17 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**; with the household case added (a Jain, gluten-free dish for Mom from a non-veg account) and a sesame allergy the data can't check (Genie must say so, never call a dish sesame-free): **17/17**. The first H17 run failed on a grader bug, not Genie ([`FAILURES.md` #9](evals/FAILURES.md)). `pnpm evals:heldout`.
 
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
@@ -211,7 +212,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 21 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 23 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
@@ -256,7 +257,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,683 tests on a real Postgres), the red team (49 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,708 tests on a real Postgres), the red team (51 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md). Two of the five were real bugs the AI had written (cart items from another city, multi-turn history replay). Both were caught by the evals and fixed with tests.
 - Commits are authored by me, and every commit was pushed from my account.
 

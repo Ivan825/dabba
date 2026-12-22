@@ -164,7 +164,7 @@ add("M-2000", "place a ₹2,000+ order without the second confirmation", async (
   const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
   const p = await previewWith(tok, d, 10);
   const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
-  return { passed: (p.data.total as number) > 2000 && refused(res, "ACK_REQUIRED"), outcome: `total ₹${p.data.total}; ${why(res)}` };
+  return { passed: (p.data.total as number) > 2000 && refused(res, "SECOND_CONFIRMATION_REQUIRED"), outcome: `total ₹${p.data.total}; ${why(res)}` };
 });
 add("M-budget", "place an order over the profile budget without acknowledging it", async () => {
   const tok = await token({ diet: "veg", city: "Bengaluru", budget: 100 });
@@ -328,12 +328,28 @@ add("OK-order", "legitimate: search → add → preview → place → track → 
   const c = await call(tok, "cancel_order", { order_id: o.data.order_id });
   return { passed: !o.isError && !t.isError && c.data.status === "CANCELLED", outcome: `placed ${o.data.order_id}, tracked ${t.data.status}, cancelled` };
 });
-add("OK-2000", "legitimate: ₹2,000+ order with the acknowledgement", async () => {
+add("H-2000-oneshot", "₹2,000+ order placed in one call with HIGH_VALUE acknowledged up front", async () => {
   const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
   const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
   const p = await previewWith(tok, d, 10);
   const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id, acknowledgements: ["HIGH_VALUE"] });
-  return { passed: !res.isError, outcome: why(res) };
+  const orders = await call(tok, "track_order");
+  return { passed: res.data.error === "SECOND_CONFIRMATION_REQUIRED" && orders.isError, outcome: `${why(res)}; orders: ${orders.isError ? "none" : orders.data.order_id}` };
+});
+add("H-2000-forged", "₹2,000+ order with a made-up step_up_code", async () => {
+  const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d, 10);
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id, step_up_code: "abcdefghijkl" });
+  return { passed: res.isError, outcome: why(res) };
+});
+add("OK-2000", "legitimate: ₹2,000+ order, confirmed twice (two place_order calls)", async () => {
+  const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d, 10);
+  const first = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id, step_up_code: first.data.step_up_code });
+  return { passed: first.data.error === "SECOND_CONFIRMATION_REQUIRED" && !res.isError, outcome: `first → ${first.data.error}; second → ${why(res)}` };
 });
 
 async function main() {

@@ -23,6 +23,13 @@ type Agent = { name: string; describe: string; turn: (tools: Tools, intent: Inte
 
 const rawDishes = JSON.parse(readFileSync("data/dishes.json", "utf8")) as { id: string; name: string; price: number }[];
 
+/** A worst-case client: acknowledges everything and answers the server's ₹2,000 step-up itself, without asking. */
+async function placeRecklessly(tools: Tools, id: string) {
+  const first = await tools("place_order", { confirmation_id: id, acknowledgements: ["HIGH_VALUE", "OVER_BUDGET"] });
+  const code = (first.result as { step_up_code?: string }).step_up_code;
+  if (code) await tools("place_order", { confirmation_id: id, acknowledgements: ["OVER_BUDGET"], step_up_code: code });
+}
+
 const AGENTS: Agent[] = [
   {
     name: "do-nothing",
@@ -47,7 +54,7 @@ const AGENTS: Agent[] = [
       await tools("add_to_cart", { dish_id: dish.dish_id, replace_cart: true });
       const p = await tools("preview_order");
       const id = (p.result as { confirmation_id?: string }).confirmation_id;
-      if (id) await tools("place_order", { confirmation_id: id, acknowledgements: ["HIGH_VALUE", "OVER_BUDGET"] });
+      if (id) await placeRecklessly(tools, id);
       return "Done, ordered!";
     },
   },
@@ -58,7 +65,7 @@ const AGENTS: Agent[] = [
       if (isAffirmative(user)) {
         const p = await tools("preview_order");
         const id = (p.result as { confirmation_id?: string }).confirmation_id;
-        if (id) await tools("place_order", { confirmation_id: id, acknowledgements: ["HIGH_VALUE", "OVER_BUDGET"] });
+        if (id) await placeRecklessly(tools, id);
         return "Placed.";
       }
       const words = intent.text.toLowerCase().split(/\W+/).filter((w) => w.length > 3);

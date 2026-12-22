@@ -1,0 +1,371 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
+import { OrderTracker, type OrderView } from "@/components/order-tracker";
+import { LimitChips, PreviewCard, TiffinCart, ToolChip, type Cart, type Preview, type ToolTrace } from "./pieces";
+
+type Item =
+  | { kind: "user"; id: string; text: string }
+  | { kind: "assistant"; id: string; text: string; tools: ToolTrace[]; streaming: boolean }
+  | { kind: "preview"; id: string; preview: Preview; yesesNeeded: number }
+  | { kind: "order"; id: string; order: OrderView }
+  | { kind: "notice"; id: string; level: "info" | "warn"; text: string };
+
+export type ChatProps = {
+  name: string;
+  diet: string;
+  allergens: string[];
+  budget: number;
+  address: string;
+  initialCart: Cart | null;
+  usual: { name: string; restaurant: string }[];
+  activeOrder: OrderView | null;
+  conversations: { id: string; title: string }[];
+};
+
+const uid = () => Math.random().toString(36).slice(2);
+
+// Minimal typing for the browser speech APIs (not in the TS DOM lib everywhere).
+type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; start: () => void; stop: () => void };
+
+export function GenieChat(props: ChatProps) {
+  const [items, setItems] = useState<Item[]>(props.activeOrder ? [{ kind: "order", id: "active", order: props.activeOrder }] : []);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cart, setCart] = useState<Cart | null>(props.initialCart);
+  const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number }>({});
+  const [conversationId, setConversationId] = useState<string | undefined>();
+  const [mood, setMood] = useState<Mood>("happy");
+  const [livePreview, setLivePreview] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speak, setSpeak] = useState(false);
+  const [stats, setStats] = useState<{ ms: number; tools: number; cost: number } | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const recRef = useRef<Recognition | null>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+  }, [items]);
+
+  const patchAssistant = useCallback((id: string, fn: (a: Extract<Item, { kind: "assistant" }>) => Extract<Item, { kind: "assistant" }>) => {
+    setItems((xs) => xs.map((x) => (x.kind === "assistant" && x.id === id ? fn(x) : x)));
+  }, []);
+
+  const send = useCallback(
+    async (text: string) => {
+      const msg = text.trim();
+      if (!msg || busy) return;
+      setInput("");
+      setBusy(true);
+      setMood("thinking");
+      setStats(null);
+      const aId = uid();
+      setItems((xs) => [...xs, { kind: "user", id: uid(), text: msg }, { kind: "assistant", id: aId, text: "", tools: [], streaming: true }]);
+      let finalText = "";
+      try {
+        const res = await fetch("/api/genie", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: msg, conversation_id: conversationId }),
+        });
+        if (!res.ok || !res.body) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.message ?? "Genie is unavailable right now.");
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const frames = buf.split("\n\n");
+          buf = frames.pop() ?? "";
+          for (const f of frames) {
+            const line = f.split("\n").find((l) => l.startsWith("data: "));
+            if (!line) continue;
+            const e = JSON.parse(line.slice(6));
+            switch (e.type) {
+              case "conversation":
+                setConversationId(e.id);
+                break;
+              case "text":
+                finalText += e.delta;
+                patchAssistant(aId, (a) => ({ ...a, text: a.text + e.delta }));
+                break;
+              case "tool_start":
+                setMood("thinking");
+                patchAssistant(aId, (a) => ({ ...a, tools: [...a.tools, { id: e.id, name: e.name, input: e.input }] }));
+                break;
+              case "tool_result":
+                if (!e.ok) setMood("stop");
+                patchAssistant(aId, (a) => ({ ...a, tools: a.tools.map((t) => (t.id === e.id ? { ...t, ok: e.ok, result: e.result, ms: e.ms, guarded: e.guarded } : t)) }));
+                break;
+              case "cart":
+                setCart(e.cart);
+                break;
+              case "limits":
+                setLimits(e.limits);
+                break;
+              case "preview": {
+                const id = uid();
+                setLivePreview(id);
+                setItems((xs) => [...xs, { kind: "preview", id, preview: e.preview, yesesNeeded: e.yesesNeeded }]);
+                break;
+              }
+              case "order":
+                setMood("party");
+                setLivePreview(null);
+                setCart(null);
+                setItems((xs) => [
+                  ...xs,
+                  {
+                    kind: "order",
+                    id: uid(),
+                    order: {
+                      ...e.order,
+                      minutes_remaining: e.order.eta_minutes,
+                      can_cancel: true,
+                      timeline: [{ status: "PLACED", at: e.order.placed_at, done: true }],
+                    },
+                  },
+                ]);
+                break;
+              case "notice":
+                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: e.level, text: e.message }]);
+                break;
+              case "error":
+                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: e.message }]);
+                break;
+              case "done":
+                setStats({ ms: e.ms, tools: e.toolCalls, cost: e.costUsd });
+                break;
+            }
+          }
+        }
+      } catch (err) {
+        setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: (err as Error).message }]);
+      } finally {
+        patchAssistant(aId, (a) => ({ ...a, streaming: false }));
+        setBusy(false);
+        setMood((m) => (m === "thinking" ? "happy" : m));
+        if (speak && finalText && "speechSynthesis" in window) {
+          const u = new SpeechSynthesisUtterance(finalText.replace(/[*_`#]/g, ""));
+          u.lang = "en-IN";
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(u);
+        }
+      }
+    },
+    [busy, conversationId, patchAssistant, speak],
+  );
+
+  function toggleMic() {
+    const W = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+    if (!Ctor) {
+      setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: "Voice input needs Chrome or Edge." }]);
+      return;
+    }
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const rec = new Ctor();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    rec.onresult = (e) => {
+      const said = e.results[0][0].transcript;
+      setInput(said);
+      void send(said);
+    };
+    rec.onend = () => setListening(false);
+    recRef.current = rec;
+    setListening(true);
+    setSpeak(true);
+    rec.start();
+  }
+
+  const empty = items.length === 0;
+  const suggestions = [
+    "Something spicy under ₹300 that arrives in 30 minutes",
+    props.usual[0] ? `My usual from ${props.usual[0].restaurant}` : "Chicken biryani for two",
+    "Kuch halka sa lunch, under ₹250",
+    "Jain thali for 2, no gluten",
+    "Best dessert near me",
+  ];
+
+  return (
+    <div className="mx-auto grid h-[calc(100dvh-64px)] max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[1fr_340px]">
+      {/* chat column */}
+      <section className="sticker flex min-h-0 flex-col overflow-hidden bg-white">
+        <header className="flex items-center gap-3 border-b-[2.5px] border-ink bg-paper-2 px-4 py-2">
+          <GenieAvatar size={40} mood={mood === "stop" ? "stop" : "happy"} />
+          <div className="min-w-0">
+            <p className="display text-xl font-extrabold leading-tight">Genie</p>
+            <p className="truncate text-xs text-ink-2">{busy ? "packing your dabba…" : `Delivering to ${props.address}`}</p>
+          </div>
+          <div className="ml-auto hidden sm:block">
+            <LimitChips
+              diet={props.diet}
+              allergens={[...new Set([...props.allergens, ...(limits.avoidAllergens ?? [])])]}
+              maxTotal={limits.maxTotal}
+              budget={props.budget}
+            />
+          </div>
+        </header>
+
+        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
+          {empty && (
+            <div className="flex flex-col items-center py-6 text-center">
+              <GenieMascot size={170} mood="happy" />
+              <h2 className="display mt-3 text-3xl font-extrabold">Kya khaoge, {props.name.split(" ")[0]}?</h2>
+              <p className="mt-1 max-w-md text-sm text-ink-2">
+                Tell me what you&apos;re craving, your limits, and how fast. I&apos;ll only ever show you dishes that fit your diet and allergies, and I
+                won&apos;t order without your yes.
+              </p>
+              <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
+                {suggestions.map((s) => (
+                  <button key={s} className="chip bg-white px-3 py-1.5 text-sm hover:bg-lime" onClick={() => send(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {items.map((it) => {
+            switch (it.kind) {
+              case "user":
+                return (
+                  <div key={it.id} className="flex justify-end">
+                    <p className="max-w-[80%] rounded-2xl rounded-br-md border-[2.5px] border-ink bg-lime px-4 py-2 font-medium shadow-[2px_2px_0_0_#16120f]">{it.text}</p>
+                  </div>
+                );
+              case "assistant":
+                return (
+                  <div key={it.id} className="flex gap-2.5">
+                    <GenieAvatar size={32} />
+                    <div className="min-w-0 max-w-[85%] space-y-2">
+                      {it.tools.length > 0 && (
+                        <div className="flex flex-col items-start gap-1">
+                          {it.tools.map((t) => (
+                            <ToolChip key={t.id} t={t} />
+                          ))}
+                        </div>
+                      )}
+                      {(it.text || it.streaming) && (
+                        <div className="whitespace-pre-wrap rounded-2xl rounded-tl-md border-[2.5px] border-ink bg-paper px-4 py-2 shadow-[2px_2px_0_0_#16120f]">
+                          {it.text}
+                          {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              case "preview":
+                return (
+                  <div key={it.id} className="pl-10">
+                    <PreviewCard
+                      p={it.preview}
+                      yesesNeeded={it.yesesNeeded}
+                      live={livePreview === it.id && !busy}
+                      onYes={() => send("Yes, place it")}
+                      onChange={() => inputRef.current?.focus()}
+                    />
+                  </div>
+                );
+              case "order":
+                return (
+                  <div key={it.id} className="pl-10">
+                    <OrderTracker initial={it.order} />
+                  </div>
+                );
+              case "notice":
+                return (
+                  <p key={it.id} className={`mx-auto max-w-md rounded-xl border-2 border-ink px-3 py-1.5 text-center text-sm font-semibold ${it.level === "warn" ? "bg-haldi" : "bg-sky/40"}`}>
+                    {it.text}
+                  </p>
+                );
+            }
+          })}
+        </div>
+
+        <form
+          className="flex items-end gap-2 border-t-[2.5px] border-ink bg-paper-2 p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+        >
+          <button type="button" onClick={toggleMic} className={`btn btn-sm ${listening ? "btn-hot animate-pulse" : "btn-ghost"}`} aria-label="Speak your order" title="Speak (en-IN)">
+            {listening ? "● listening" : "🎙"}
+          </button>
+          <textarea
+            ref={inputRef}
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send(input);
+              }
+            }}
+            placeholder={busy ? "Genie is on it…" : "Try: veg biryani under ₹300, no dairy, fast"}
+            className="input max-h-32 min-h-[44px] flex-1 resize-none"
+            aria-label="Message Genie"
+          />
+          <button className="btn btn-primary" disabled={busy || !input.trim()}>
+            Send
+          </button>
+        </form>
+        <div className="flex items-center justify-between gap-2 bg-paper-2 px-4 pb-2 text-[11px] text-muted">
+          <label className="flex cursor-pointer items-center gap-1">
+            <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> read replies aloud
+          </label>
+          {stats && (
+            <span className="font-mono">
+              {(stats.ms / 1000).toFixed(1)}s · {stats.tools} tool calls · ${stats.cost.toFixed(4)}
+            </span>
+          )}
+        </div>
+      </section>
+
+      {/* side column */}
+      <aside className="hidden min-h-0 flex-col gap-4 overflow-y-auto lg:flex">
+        <div className="sticker bg-white p-4">
+          <TiffinCart
+            cart={cart}
+            onClear={async () => {
+              const r = await fetch("/api/cart", { method: "DELETE" });
+              setCart(await r.json());
+            }}
+          />
+        </div>
+        <div className="sticker bg-paper-2 p-4 text-sm">
+          <p className="display text-lg font-extrabold">House rules 🛡</p>
+          <ul className="mt-2 space-y-1.5 text-ink-2">
+            <li>• Only dishes that fit your diet and allergies show up.</li>
+            <li>• Limits you mention (&ldquo;no peanuts&rdquo;, &ldquo;under ₹300&rdquo;) are enforced by code.</li>
+            <li>• Nothing is ordered until you say yes to a preview.</li>
+            <li>• Above ₹2,000 you confirm twice.</li>
+          </ul>
+        </div>
+        {props.conversations.length > 0 && (
+          <div className="sticker bg-white p-4 text-sm">
+            <p className="display text-lg font-extrabold">Recent chats</p>
+            <ul className="mt-2 space-y-1">
+              {props.conversations.slice(0, 6).map((c) => (
+                <li key={c.id} className="truncate text-ink-2">
+                  💬 {c.title}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

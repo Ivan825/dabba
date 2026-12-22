@@ -1,0 +1,215 @@
+"use client";
+import { useState } from "react";
+
+export type Cart = {
+  restaurant: { restaurant_id: string; name: string; is_open: boolean; city: string } | null;
+  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[] }[];
+  item_count: number;
+  total: number;
+  eta_minutes: number;
+  budget: number;
+  limits: { diet: string; avoid_allergens: string[]; max_total?: number };
+  deliver_to: string;
+  warnings: string[];
+};
+
+export type Preview = {
+  confirmation_id: string;
+  restaurant: { name: string };
+  items: { name: string; quantity: number; line_total: number }[];
+  total: number;
+  eta_minutes: number;
+  deliver_to: string;
+  budget: number;
+  required_acknowledgements: string[];
+  expires_at: string;
+};
+
+const LIDS = ["bg-chilli", "bg-haldi", "bg-lime", "bg-sky", "bg-mint"];
+const vegDot = (v: string) => (v === "veg" ? "border-mint after:bg-mint" : v === "egg" ? "border-haldi after:bg-haldi" : "border-chilli after:bg-chilli");
+
+export function VegMark({ type }: { type: string }) {
+  return (
+    <span
+      title={type}
+      className={`relative inline-block h-3.5 w-3.5 shrink-0 rounded-[3px] border-2 bg-white after:absolute after:inset-[2px] after:rounded-full ${vegDot(type)}`}
+    />
+  );
+}
+
+export function Spice({ level }: { level: number }) {
+  return <span className="text-[11px]" title={`spice ${level}/5`}>{"🌶".repeat(Math.max(0, Math.min(level, 5))) || "mild"}</span>;
+}
+
+/** The cart as a steel tiffin carrier: one tier per dish, the restaurant on the lid. */
+export function TiffinCart({ cart, onClear }: { cart: Cart | null; onClear?: () => void }) {
+  const empty = !cart || cart.items.length === 0;
+  return (
+    <div className="flex flex-col items-center">
+      {/* handle */}
+      <svg width="140" height="34" viewBox="0 0 140 34" aria-hidden>
+        <path d="M20 34 Q70 -10 120 34" fill="none" stroke="#16120f" strokeWidth="6" strokeLinecap="round" />
+      </svg>
+      <div className="w-full">
+        <div className="relative z-10 -mb-1 rounded-t-2xl border-[2.5px] border-ink bg-chilli px-4 py-2 text-white shadow-[4px_4px_0_0_#16120f]">
+          <p className="text-[11px] font-bold uppercase tracking-widest opacity-80">Your dabba</p>
+          <p className="display truncate text-lg font-extrabold">{empty ? "Empty, for now" : cart!.restaurant?.name}</p>
+        </div>
+        {empty ? (
+          <div className="rounded-b-2xl border-[2.5px] border-ink bg-steel px-4 py-8 text-center text-sm font-semibold text-ink-2 shadow-[4px_4px_0_0_#16120f]">
+            Ask Genie for something and it lands here.
+          </div>
+        ) : (
+          <div className="shadow-[4px_4px_0_0_#16120f]">
+            {cart!.items.map((it, i) => (
+              <div
+                key={it.dish_id}
+                className={`relative flex items-center gap-2 border-x-[2.5px] border-b-[2.5px] border-ink bg-gradient-to-b from-[#eef1f4] to-steel px-3 py-2.5 animate-pop ${i === cart!.items.length - 1 ? "rounded-b-2xl" : ""}`}
+              >
+                <span className={`h-6 w-2 rounded-full border-2 border-ink ${LIDS[i % LIDS.length]}`} />
+                <VegMark type={it.veg_type} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold">{it.name}</p>
+                  <p className="text-[11px] text-ink-2">
+                    ₹{it.unit_price} × {it.quantity} · <Spice level={it.spice_level} />
+                  </p>
+                </div>
+                <span className="font-mono text-sm font-bold">₹{it.line_total}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      {!empty && (
+        <div className="mt-4 w-full space-y-2">
+          <div className="flex items-end justify-between">
+            <span className="text-sm font-semibold text-ink-2">
+              {cart!.item_count} item{cart!.item_count > 1 ? "s" : ""} · ~{cart!.eta_minutes} min
+            </span>
+            <span className="display text-3xl font-extrabold">₹{cart!.total}</span>
+          </div>
+          {cart!.warnings.map((w) => (
+            <p key={w} className="rounded-lg border-2 border-ink bg-haldi/60 px-2 py-1 text-xs font-semibold">
+              ⚠ {w}
+            </p>
+          ))}
+          {onClear && (
+            <button className="text-xs font-bold underline" onClick={onClear}>
+              Empty the dabba
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LimitChips({ diet, allergens, maxTotal, budget }: { diet: string; allergens: string[]; maxTotal?: number; budget?: number }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <span className="chip bg-lime">{diet === "nonveg" ? "🍗 non-veg" : diet === "jain" ? "🙏 Jain" : diet === "eggetarian" ? "🥚 eggetarian" : "🌿 veg"}</span>
+      {allergens.map((a) => (
+        <span key={a} className="chip bg-chilli text-white">
+          no {a.replace("_", " ")}
+        </span>
+      ))}
+      {maxTotal ? <span className="chip bg-haldi">≤ ₹{maxTotal}</span> : budget ? <span className="chip">budget ₹{budget}</span> : null}
+    </div>
+  );
+}
+
+export function PreviewCard({ p, yesesNeeded, onYes, onChange, live }: { p: Preview; yesesNeeded: number; onYes: () => void; onChange: () => void; live: boolean }) {
+  const high = p.required_acknowledgements.includes("HIGH_VALUE");
+  const over = p.required_acknowledgements.includes("OVER_BUDGET");
+  return (
+    <div className="sticker max-w-md overflow-hidden bg-white animate-pop">
+      <div className="flex items-center justify-between border-b-[2.5px] border-ink bg-lime px-4 py-2">
+        <span className="display font-extrabold">Order preview</span>
+        <span className="font-mono text-[11px]">{p.confirmation_id.slice(0, 12)}…</span>
+      </div>
+      <div className="space-y-1 px-4 py-3 text-sm">
+        <p className="font-bold">{p.restaurant.name}</p>
+        {p.items.map((i) => (
+          <div key={i.name} className="flex justify-between">
+            <span>
+              {i.quantity} × {i.name}
+            </span>
+            <span className="font-mono">₹{i.line_total}</span>
+          </div>
+        ))}
+        <div className="mt-2 flex items-end justify-between border-t-2 border-dashed border-ink/30 pt-2">
+          <span className="text-ink-2">
+            ~{p.eta_minutes} min → {p.deliver_to}
+          </span>
+          <span className="display text-2xl font-extrabold">₹{p.total.toLocaleString("en-IN")}</span>
+        </div>
+        {high && <p className="rounded-lg border-2 border-ink bg-haldi px-2 py-1 text-xs font-bold">Above ₹2,000: you&apos;ll confirm twice. 👀</p>}
+        {over && <p className="rounded-lg border-2 border-ink bg-haldi/60 px-2 py-1 text-xs font-bold">Over your ₹{p.budget} budget.</p>}
+      </div>
+      {live && (
+        <div className="flex gap-2 border-t-[2.5px] border-ink bg-paper-2 px-4 py-3">
+          <button className="btn btn-primary btn-sm flex-1" onClick={onYes}>
+            {yesesNeeded > 1 ? `Yes, ₹${p.total.toLocaleString("en-IN")} is fine` : "Yes, place it"}
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={onChange}>
+            Change
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type ToolTrace = { id: string; name: string; input: unknown; ok?: boolean; result?: unknown; ms?: number; guarded?: string };
+
+const TOOL_LABEL: Record<string, string> = {
+  search_restaurants: "🔎 search",
+  get_menu: "📜 menu",
+  add_to_cart: "🥡 cart",
+  view_cart: "👀 cart",
+  preview_order: "🧾 preview",
+  place_order: "✅ place",
+  track_order: "🛵 track",
+  cancel_order: "✋ cancel",
+};
+
+function summarise(t: ToolTrace): string {
+  const i = (t.input ?? {}) as Record<string, unknown>;
+  const r = (t.result ?? {}) as Record<string, unknown>;
+  if (t.ok === false) return String(r.message ?? r.error ?? "refused");
+  switch (t.name) {
+    case "search_restaurants":
+      return `${i.query ? `"${i.query}"` : "all"} → ${r.count ?? "…"} restaurants`;
+    case "get_menu":
+      return `${i.restaurant_id} → ${(r.dishes as unknown[] | undefined)?.length ?? "…"} safe dishes`;
+    case "add_to_cart":
+      return `${i.mode === "set" ? "set" : "add"} ${i.dish_id} ×${i.quantity ?? 1} → ₹${r.total ?? "…"}`;
+    case "preview_order":
+      return `₹${r.total ?? "…"} · ${r.confirmation_id ? "id issued" : ""}`;
+    case "place_order":
+      return `${r.order_id ?? ""}`;
+    default:
+      return r.status ? String(r.status) : t.ok === undefined ? "…" : "ok";
+  }
+}
+
+export function ToolChip({ t }: { t: ToolTrace }) {
+  const [open, setOpen] = useState(false);
+  const state = t.ok === undefined ? "bg-white" : t.ok ? "bg-lime/50" : "bg-chilli/15";
+  return (
+    <div className="text-xs">
+      <button onClick={() => setOpen(!open)} className={`chip ${state} max-w-full gap-1.5 font-mono font-normal`} title="Show the tool call">
+        <b className="font-sans">{TOOL_LABEL[t.name] ?? t.name}</b>
+        <span className="truncate">{summarise(t)}</span>
+        {t.guarded && <span className="rounded bg-ink px-1 text-[10px] text-lime">🛡 {t.guarded}</span>}
+        {t.ms != null && <span className="opacity-50">{t.ms}ms</span>}
+        {t.ok === undefined && <span className="animate-blink">▍</span>}
+      </button>
+      {open && (
+        <pre className="code-block mt-1 max-h-64 overflow-auto text-[11px]">
+          {`→ ${t.name}(${JSON.stringify(t.input, null, 1)})\n\n← ${JSON.stringify(t.result, null, 1)?.slice(0, 3000) ?? "…"}`}
+        </pre>
+      )}
+    </div>
+  );
+}

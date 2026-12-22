@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage } from "@/agent/gates";
 import { interpretQuery } from "@/lib/commerce/catalogue";
-import { fromDevanagari } from "@/lib/hindi";
+import { fromDevanagari, normaliseIndic, readNumberWords } from "@/lib/hindi";
 import { normaliseAllergens, uncheckedAllergens } from "@/lib/safety";
 
 describe("Devanagari is read by the same rules as Hinglish", () => {
@@ -71,5 +71,33 @@ describe("a relaxed suggestion needs the person's say-so", () => {
     expect(decideRelaxedAdd("D0001", offered).allow).toBe(true);
     expect(decideRelaxedAdd("D0420", new Map()).allow).toBe(true);
     expect(decideRelaxedAdd(undefined, offered).allow).toBe(true);
+  });
+});
+
+describe("amounts said in words, Hindi and Bengali", () => {
+  it.each([
+    ["teen sau ke andar", 300],
+    ["dhai sau tak", 250],
+    ["dedh sau se kam", 150],
+    ["sadhe teen sau ke andar", 350],
+    ["तीन सौ के अंदर", 300],
+    ["ढाई सौ तक", 250],
+    ["तिनशो টাকার মধ্যে".replace("तिनशो", "তিনশো"), 300],
+    ["দুশো টাকার মধ্যে", 200],
+    ["৩০০ টাকার মধ্যে", 300],
+  ])("%s → under ₹%i", (t, n) => expect(limitsFromMessage(t).maxTotal).toBe(n));
+
+  it("leaves 'kar do' and 'do samose' alone", () => {
+    expect(readNumberWords("haan kar do")).toBe("haan kar do");
+    expect(readNumberWords("do samose")).toBe("do samose");
+    expect(readNumberWords("do hazaar")).toBe("2000");
+  });
+
+  it("reads Bengali yes, no and allergies", () => {
+    expect(isAffirmative("হ্যাঁ")).toBe(true);
+    expect(isAffirmative("ঠিক আছে")).toBe(true);
+    expect(isAffirmative("না")).toBe(false);
+    expect(limitsFromMessage("চিনাবাদাম না, দুশো টাকার মধ্যে")).toMatchObject({ avoidAllergens: ["peanut"], maxTotal: 200 });
+    expect(normaliseIndic("নিরামিষ")).toBe("veg");
   });
 });

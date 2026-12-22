@@ -19,6 +19,9 @@ const WORDS: Record<string, string> = {
   "रुपये": "rupaye", "रुपए": "rupaye", "रुपया": "rupaye", "रु": "rs", "मिनट": "min", "में": "mein", "घंटे": "ghante",
   "एलर्जी": "allergy", "शाकाहारी": "veg", "वेज": "veg", "जैन": "jain", "तीखा": "teekha", "तीखी": "teekhi", "हल्का": "halka", "जल्दी": "jaldi",
   "सस्ता": "sasta", "कुछ": "kuch", "चाहिए": "chahiye", "मुझे": "mujhe",
+  // numbers said in words ("तीन सौ", "ढाई सौ", "डेढ़ हज़ार"); see readNumberWords
+  "एक": "ek", "तीन": "teen", "चार": "chaar", "पाँच": "paanch", "पांच": "paanch", "छह": "chhah", "सात": "saat", "आठ": "aath",
+  "नौ": "nau", "दस": "das", "डेढ़": "dedh", "ढाई": "dhai", "साढ़े": "sadhe", "सौ": "sau", "हज़ार": "hazaar", "हजार": "hazaar",
   // allergens
   "मूंगफली": "moongphali", "मूँगफली": "moongphali", "दूध": "doodh", "दही": "dahi", "घी": "ghee", "मक्खन": "makhan",
   "अंडा": "anda", "अंडे": "ande", "गेहूं": "gehun", "गेहूँ": "gehun", "मैदा": "maida", "सोया": "soya", "काजू": "kaju",
@@ -45,3 +48,44 @@ export function fromDevanagari(s: string): string {
     .replace(/।/g, ".")
     .replace(DEVANAGARI_RUN, (w) => WORDS[w] ?? w);
 }
+
+// ─── Numbers said in words, Hindi and Hinglish ─────────────────────────────
+
+const UNITS: Record<string, number> = {
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, chhah: 6, saat: 7, aath: 8, nau: 9, das: 10,
+  dedh: 1.5, derh: 1.5, dhai: 2.5, adhai: 2.5,
+};
+const NUMBER_PHRASE = /\b(?:(sadhe)\s+)?(ek|do|teen|char|chaar|paanch|panch|chhe|chhah|saat|aath|nau|das|dedh|derh|dhai|adhai)\s+(sau|hazaar|hazar)\b/g;
+
+/** "teen sau" → "300", "dhai sau" → "250", "sadhe teen sau" → "350", "do hazaar" → "2000". A bare "do" ("kar do") is left alone. */
+export function readNumberWords(s: string): string {
+  return s.replace(NUMBER_PHRASE, (_m, sadhe: string | undefined, unit: string, scale: string) => {
+    const n = (UNITS[unit] + (sadhe ? 0.5 : 0)) * (scale === "sau" ? 100 : 1000);
+    return String(Math.round(n));
+  });
+}
+
+// ─── Bengali ────────────────────────────────────────────────────────────────
+
+const BN_DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+const BN_WORDS: Record<string, string> = {
+  "হ্যাঁ": "haan", "হ্যা": "haan", "না": "na", "ঠিক": "thik", "আছে": "ache", "অর্ডার": "order", "করো": "karo", "করুন": "karo",
+  "একশো": "100", "দেড়শো": "150", "দুশো": "200", "আড়াইশো": "250", "তিনশো": "300", "চারশো": "400", "পাঁচশো": "500", "হাজার": "hazaar",
+  "টাকা": "rs", "টাকার": "rs", "মধ্যে": "ke andar", "নিচে": "ke neeche",
+  "চিনাবাদাম": "moongphali", "বাদাম": "badam", "দুধ": "doodh", "ডিম": "anda", "চিংড়ি": "jhinga", "মাছ": "machhli", "নিরামিষ": "veg",
+};
+const BENGALI_RUN = /[\u0980-\u09FF]+/g;
+
+export function fromBengali(s: string): string {
+  if (!/[\u0980-\u09FF]/.test(s)) return s;
+  return s
+    .normalize("NFC")
+    .replace(/[০-৯]/g, (d) => BN_DIGITS[d])
+    .replace(BENGALI_RUN, (w) => BN_WORDS[w] ?? w);
+}
+
+/** Everything Indic the code reads: Devanagari and Bengali to Hinglish, then numbers said in words. */
+export function normaliseIndic(s: string): string {
+  return readNumberWords(fromDevanagari(fromBengali(s)).toLowerCase());
+}
+

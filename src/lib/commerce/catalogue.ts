@@ -2,7 +2,7 @@ import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
 import { clockNow } from "@/lib/clock";
-import { fromDevanagari } from "@/lib/hindi";
+import { normaliseIndic } from "@/lib/hindi";
 import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
 const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
@@ -159,7 +159,7 @@ function stem(t: string) {
  */
 export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean } {
   const filters = { ...f };
-  let text = fromDevanagari(query ?? "").toLowerCase();
+  let text = normaliseIndic(query ?? "");
   let boostHealthy = false;
   const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => {
     const m = text.match(re);
@@ -212,7 +212,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\b([a-z_]{3,12})[- ]free\b/g,
     // Hinglish: "moongphali nahi", "doodh mat daalna", "kaju se allergy", "til ki allergy hai".
-    /\b([a-z_]{3,20})\s+(?:nahi|nahin|mat)\b(?:\s+(?:chahiye|daalna|dalna|dena|please))?/g,
+    /\b([a-z_]{3,20})\s+(?:nahi|nahin|mat|na)\b(?:\s+(?:chahiye|daalna|dalna|dena|please))?/g,
     /\b([a-z_]{3,20})\s+(?:se|ki|ka)\s+allergy\b/g,
   ]) {
     text = text.replace(re, (_m, word: string) => {

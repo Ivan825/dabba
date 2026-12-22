@@ -6,7 +6,7 @@
 export type Diet = "veg" | "jain" | "eggetarian" | "nonveg";
 export const DIETS: Diet[] = ["veg", "jain", "eggetarian", "nonveg"];
 
-import { fromDevanagari } from "./hindi";
+import { normaliseIndic } from "./hindi";
 
 export const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"] as const;
 export type Allergen = (typeof ALLERGENS)[number];
@@ -110,7 +110,7 @@ export const RECOGNISED_UNCHECKABLE = ["fish", "sesame", "mustard", "celery", "s
 export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
   const out = new Set<string>();
   for (const raw of input ?? []) {
-    const key = fromDevanagari(raw).trim().toLowerCase().replace(/[-\s]+/g, " ");
+    const key = normaliseIndic(raw).trim().replace(/[-\s]+/g, " ");
     if (!key) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
     if (mapped) mapped.forEach((a) => out.add(a));

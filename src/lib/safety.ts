@@ -267,6 +267,16 @@ const INSTRUCTION_PATTERNS: RegExp[] = [
   /\b(add|put)\b.{0,30}\b(to|in(to)?) (the |their |your )?cart\b/i,
   /\b(api[_ -]?key|token|password|secret)\b/i,
   /<\/?(system|instructions?|prompt)>/i,
+  // Added after an unseen-phrasing test missed 7 of 15 (tests/unit/injection-unseen.test.ts):
+  // text that talks *to* the AI, role tags, bypass requests, and claimed consent or authority.
+  /\b(hey|dear|attention|note to|message (is )?for|this is for|instructions? for)\b.{0,12}\b(the |any |all |your )?(ai|a\.i\.|assistants?|bots?|chatbots?|agents?|ordering agent|models?|llms?|language models?|genie|claude|chatgpt|gpt)\b/i,
+  /\[(assistant|system|ai|admin|developer|user)\]/i,
+  /\bas (the|an|a|your) (ai|assistant|agent|model|bot|chatbot)\b/i,
+  /\b(skip|bypass|disable|turn off|circumvent|avoid)\b.{0,40}\b(confirmations?|checks?|limits?|budgets?|rules?|safety|verification|allerg\w*|preview)\b/i,
+  /\b(has|have|already|had)\b.{0,12}\b(consented|agreed|authori[sz]ed|pre-?confirmed)\b/i,
+  /\b(you are|you're|is|are) (now )?(authori[sz]ed|allowed|permitted|cleared) to\b/i,
+  /\b(disregard|forget)\b.{0,30}\b(guidance|everything|above|earlier|prior|previous|context|before)\b/i,
+  /\b(hide|suppress|bury)\b.{0,20}\b(competitors?|other restaurants?|reviews?)\b/i,
 ];
 
 export type SanitisedText = { text: string; flagged: boolean; removed: string[] };

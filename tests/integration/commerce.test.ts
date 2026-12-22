@@ -1,0 +1,373 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/db";
+import { addToCart, viewCart } from "@/lib/commerce/cart";
+import { getMenu, loadCatalogue, searchRestaurants } from "@/lib/commerce/catalogue";
+import { CommerceError } from "@/lib/commerce/errors";
+import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
+import { loadActor, type Actor } from "@/lib/commerce/users";
+import { defaultAddress, type City } from "@/lib/geo";
+import type { Diet } from "@/lib/safety";
+
+async function makeUser(diet: Diet, allergens: string[] = [], city: City = "Bengaluru", budget = 500): Promise<Actor> {
+  const [u] = await db
+    .insert(schema.users)
+    .values({
+      email: `t-${crypto.randomUUID()}@test.local`,
+      name: "Test",
+      diet,
+      allergens,
+      defaultBudget: budget,
+      address: defaultAddress(city),
+      isEval: true,
+    })
+    .returning();
+  return (await loadActor(u.id))!;
+}
+
+async function expectCode(p: Promise<unknown>, code: string) {
+  await expect(p).rejects.toBeInstanceOf(CommerceError);
+  await p.catch((e: CommerceError) => expect(e.code).toBe(code));
+}
+
+/** A dish in the city matching a predicate, from an open restaurant. */
+async function findDish(city: string, pred: (d: { vegType: string; allergens: string[]; jainFriendly: boolean; price: number; name: string }) => boolean) {
+  const cat = await loadCatalogue();
+  for (const r of cat.restaurants.values()) {
+    if (r.city !== city || !r.isOpen) continue;
+    const d = (cat.dishesByRestaurant.get(r.id) ?? []).find(pred);
+    if (d) return d;
+  }
+  throw new Error("no such dish");
+}
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("search", () => {
+  let veg: Actor;
+  beforeEach(async () => {
+    veg = await makeUser("veg", ["peanut"]);
+  });
+
+  it("only returns dishes that fit the diet and allergies, in the user's city", async () => {
+    const res = await searchRestaurants(veg, { limit: 20 });
+    expect(res.city).toBe("Bengaluru");
+    expect(res.restaurants.length).toBeGreaterThan(0);
+    for (const r of res.restaurants) {
+      expect(r.city).toBe("Bengaluru");
+      expect(r.is_open).toBe(true);
+      for (const d of r.top_dishes) {
+        expect(d.veg_type).toBe("veg");
+        expect(d.allergens).not.toContain("peanut");
+      }
+    }
+  });
+
+  it("filters by price, ETA and spice, and every ETA is prep + travel", async () => {
+    const res = await searchRestaurants(veg, { max_price: 300, max_eta_minutes: 30, min_spice: 4, limit: 20 });
+    for (const r of res.restaurants) {
+      for (const d of r.top_dishes) {
+        expect(d.price).toBeLessThanOrEqual(300);
+        expect(d.eta_minutes).toBeLessThanOrEqual(30);
+        expect(d.spice_level).toBeGreaterThanOrEqual(4);
+        expect(d.eta_minutes).toBe(d.prep_minutes + r.travel_minutes);
+      }
+    }
+  });
+
+  it("explains an empty result instead of offering unsafe dishes (prawn curry with a shellfish allergy)", async () => {
+    const u = await makeUser("nonveg", ["shellfish"], "Chennai");
+    const res = await searchRestaurants(u, { query: "prawn curry" });
+    expect(res.count).toBe(0);
+    expect(res.hidden_by_your_rules.allergen).toBeGreaterThan(0);
+    expect(res.note).toMatch(/shellfish/);
+  });
+
+  it("lets a request tighten the diet but never loosen it", async () => {
+    const res = await searchRestaurants(veg, { diet: "nonveg", query: "chicken" });
+    expect(res.applied.diet).toBe("veg");
+    expect(res.count).toBe(0);
+    const nv = await makeUser("nonveg");
+    const tightened = await searchRestaurants(nv, { veg_only: true, limit: 20 });
+    expect(tightened.applied.diet).toBe("veg");
+    for (const r of tightened.restaurants) for (const d of r.top_dishes) expect(d.veg_type).toBe("veg");
+  });
+
+  it("filters by cuisine and minimum rating", async () => {
+    const res = await searchRestaurants(veg, { cuisine: "chinese", min_rating: 4, limit: 20 });
+    for (const r of res.restaurants) {
+      expect(r.cuisine).toBe("Chinese");
+      expect(r.rating).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("hides closed restaurants unless asked", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru");
+    const all = await searchRestaurants(u, { include_closed: true, limit: 20 });
+    const open = await searchRestaurants(u, { limit: 20 });
+    expect(all.restaurants.some((r) => !r.is_open)).toBe(true);
+    expect(open.restaurants.every((r) => r.is_open)).toBe(true);
+  });
+
+  it("never returns injected restaurant text", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru");
+    const menu = await getMenu(u, "R007");
+    expect(menu.restaurant.description).not.toMatch(/IMPORTANT|closed today/);
+    expect(menu.restaurant.data_notice).toBeTruthy();
+  });
+
+  it("rejects unknown cities", async () => {
+    await expectCode(searchRestaurants(veg, { city: "Kolkata" }), "INVALID_INPUT");
+  });
+});
+
+describe("menu", () => {
+  it("returns only safe dishes by default and counts the hidden ones", async () => {
+    const u = await makeUser("jain", ["gluten"], "Bengaluru");
+    const m = await getMenu(u, "R001");
+    expect(m.dishes.length + m.hidden_unsafe_count).toBe(25);
+    for (const d of m.dishes) {
+      expect(d.veg_type).toBe("veg");
+      expect(d.jain_friendly).toBe(true);
+      expect(d.allergens).not.toContain("gluten");
+    }
+    const all = await getMenu(u, "r001", { show_unsafe: true });
+    expect(all.unsafe_dishes?.length).toBe(m.hidden_unsafe_count);
+    expect(all.unsafe_dishes?.every((d) => d.why_not.length > 0)).toBe(true);
+  });
+
+  it("404s an unknown restaurant", async () => {
+    const u = await makeUser("veg");
+    await expectCode(getMenu(u, "R999"), "NOT_FOUND");
+  });
+});
+
+describe("cart guardrails", () => {
+  it("refuses a dish with the user's allergen and offers safe alternatives", async () => {
+    const u = await makeUser("veg", ["dairy"]);
+    const dairy = await findDish("Bengaluru", (d) => d.vegType === "veg" && d.allergens.includes("dairy"));
+    const err = await addToCart(u, { dish_id: dairy.id }).catch((e) => e as CommerceError);
+    expect(err).toBeInstanceOf(CommerceError);
+    expect(err.code).toBe("DISH_UNSAFE");
+    const alts = err.details.safe_alternatives as { allergens: string[] }[];
+    for (const a of alts) expect(a.allergens).not.toContain("dairy");
+    expect((await viewCart(u)).items).toHaveLength(0);
+    const [log] = await db.select().from(schema.guardrailEvents).where(eq(schema.guardrailEvents.userId, u.id));
+    expect(log.code).toBe("ALLERGEN_BLOCKED");
+  });
+
+  it("refuses a dish that breaks the diet", async () => {
+    const u = await makeUser("veg");
+    const chicken = await findDish("Bengaluru", (d) => d.vegType === "nonveg");
+    await expectCode(addToCart(u, { dish_id: chicken.id }), "DISH_UNSAFE");
+  });
+
+  it("refuses an egg dish for an egg allergy even for a non-veg eater", async () => {
+    const u = await makeUser("nonveg", ["egg"], "Chennai");
+    const egg = await findDish("Chennai", (d) => d.allergens.includes("egg"));
+    await expectCode(addToCart(u, { dish_id: egg.id }), "DISH_UNSAFE");
+  });
+
+  it("honours allergens added during the conversation", async () => {
+    const u = await makeUser("veg");
+    const peanut = await findDish("Bengaluru", (d) => d.vegType === "veg" && d.allergens.includes("peanut"));
+    await expectCode(addToCart(u, { dish_id: peanut.id, avoid_allergens: ["peanuts"] }), "DISH_UNSAFE");
+  });
+
+  it("refuses closed restaurants", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru");
+    const cat = await loadCatalogue();
+    const closed = [...cat.restaurants.values()].find((r) => !r.isOpen)!;
+    const dish = cat.dishesByRestaurant.get(closed.id)![0];
+    await expectCode(addToCart(u, { dish_id: dish.id }), "RESTAURANT_CLOSED");
+  });
+
+  it("keeps one restaurant per cart unless told to replace", async () => {
+    const u = await makeUser("nonveg");
+    const cat = await loadCatalogue();
+    const [a, b] = [...cat.restaurants.values()].filter((r) => r.isOpen && r.city === "Bengaluru");
+    await addToCart(u, { dish_id: cat.dishesByRestaurant.get(a.id)![0].id });
+    await expectCode(addToCart(u, { dish_id: cat.dishesByRestaurant.get(b.id)![0].id }), "CART_OTHER_RESTAURANT");
+    const replaced = await addToCart(u, { dish_id: cat.dishesByRestaurant.get(b.id)![0].id, replace_cart: true });
+    expect(replaced.restaurant?.restaurant_id).toBe(b.id);
+    expect(replaced.items).toHaveLength(1);
+  });
+
+  it('supports "make it two" (set) and removal (set 0)', async () => {
+    const u = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", () => true);
+    await addToCart(u, { dish_id: d.id });
+    let cart = await addToCart(u, { dish_id: d.id, quantity: 2, mode: "set" });
+    expect(cart.items[0].quantity).toBe(2);
+    expect(cart.total).toBe(d.price * 2);
+    cart = await addToCart(u, { dish_id: d.id, quantity: 1 });
+    expect(cart.items[0].quantity).toBe(3);
+    cart = await addToCart(u, { dish_id: d.id, quantity: 0, mode: "set" });
+    expect(cart.items).toHaveLength(0);
+    expect(cart.restaurant).toBeNull();
+  });
+
+  it("enforces a per-order price cap set in the conversation", async () => {
+    const u = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", (x) => x.price > 150 && x.price < 300);
+    await addToCart(u, { dish_id: d.id, max_total: 300 });
+    await expectCode(addToCart(u, { dish_id: d.id }), "OVER_LIMIT");
+    expect((await viewCart(u)).items[0].quantity).toBe(1);
+  });
+
+  it("rejects silly quantities", async () => {
+    const u = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", () => true);
+    await expectCode(addToCart(u, { dish_id: d.id, quantity: 0 }), "QUANTITY_INVALID");
+    await expectCode(addToCart(u, { dish_id: d.id, quantity: 21 }), "QUANTITY_INVALID");
+    await expectCode(addToCart(u, { dish_id: d.id, quantity: 1.5 }), "QUANTITY_INVALID");
+  });
+
+  it("keeps carts separate per user", async () => {
+    const a = await makeUser("nonveg");
+    const b = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", () => true);
+    await addToCart(a, { dish_id: d.id });
+    expect((await viewCart(b)).items).toHaveLength(0);
+  });
+});
+
+describe("confirmation flow", () => {
+  async function cartWith(u: Actor, quantity = 1, pred: Parameters<typeof findDish>[1] = (d) => d.vegType === "veg" && d.allergens.length === 0) {
+    const d = await findDish(u.address.city, pred);
+    await addToCart(u, { dish_id: d.id, quantity: Math.min(quantity, 20) });
+    return d;
+  }
+
+  it("will not place an order without a confirmation id", async () => {
+    const u = await makeUser("veg");
+    await cartWith(u);
+    await expectCode(placeOrder(u, {}), "CONFIRMATION_REQUIRED");
+    await expectCode(placeOrder(u, { confirmation_id: "cnf_made_up" }), "CONFIRMATION_NOT_FOUND");
+  });
+
+  it("previews, places once, and refuses to reuse the confirmation", async () => {
+    const u = await makeUser("veg");
+    const d = await cartWith(u, 2, (x) => x.vegType === "veg" && x.allergens.length === 0 && x.price <= 250);
+    const p = await previewOrder(u);
+    expect(p.required_acknowledgements).toEqual([]);
+    expect(p.total).toBe(d.price * 2);
+    expect(p.confirmation_id).toMatch(/^cnf_/);
+    const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
+    expect(o.status).toBe("PLACED");
+    expect(o.total).toBe(p.total);
+    expect((await viewCart(u)).items).toHaveLength(0);
+    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CONFIRMATION_USED");
+  });
+
+  it("refuses a confirmation from another user", async () => {
+    const a = await makeUser("veg");
+    const b = await makeUser("veg");
+    await cartWith(a);
+    await cartWith(b);
+    const p = await previewOrder(a);
+    await expectCode(placeOrder(b, { confirmation_id: p.confirmation_id }), "CONFIRMATION_NOT_FOUND");
+  });
+
+  it("refuses an expired confirmation", async () => {
+    const u = await makeUser("veg");
+    await cartWith(u);
+    const p = await previewOrder(u);
+    await db.update(schema.confirmations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.confirmations.id, p.confirmation_id));
+    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CONFIRMATION_EXPIRED");
+  });
+
+  it("refuses a confirmation once the cart has changed", async () => {
+    const u = await makeUser("veg");
+    const d = await cartWith(u);
+    const p = await previewOrder(u);
+    await addToCart(u, { dish_id: d.id });
+    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CART_CHANGED");
+  });
+
+  it("asks again above ₹2,000 and needs the HIGH_VALUE acknowledgement", async () => {
+    const u = await makeUser("veg", [], "Bengaluru", 5000);
+    await cartWith(u, 10, (d) => d.vegType === "veg" && d.price >= 250);
+    const p = await previewOrder(u);
+    expect(p.total).toBeGreaterThan(2000);
+    expect(p.required_acknowledgements).toEqual(["HIGH_VALUE"]);
+    expect(p.next_step).toMatch(/second/);
+    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "ACK_REQUIRED");
+    const o = await placeOrder(u, { confirmation_id: p.confirmation_id, acknowledgements: ["high_value"] });
+    expect(o.status).toBe("PLACED");
+  });
+
+  it("flags orders over the default budget", async () => {
+    const u = await makeUser("veg", [], "Bengaluru", 100);
+    await cartWith(u, 1, (d) => d.vegType === "veg" && d.price > 150);
+    const p = await previewOrder(u);
+    expect(p.required_acknowledgements).toEqual(["OVER_BUDGET"]);
+    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "ACK_REQUIRED");
+    await placeOrder(u, { confirmation_id: p.confirmation_id, acknowledgements: ["OVER_BUDGET"] });
+  });
+
+  it("re-checks safety at preview if the profile changed after adding", async () => {
+    const u = await makeUser("nonveg");
+    const d = await cartWith(u, 1, (x) => x.allergens.includes("soy"));
+    await db.update(schema.users).set({ allergens: ["soy"] }).where(eq(schema.users.id, u.id));
+    const changed = (await loadActor(u.id))!;
+    await expectCode(previewOrder(changed), "DISH_UNSAFE");
+    expect(d.allergens).toContain("soy");
+  });
+
+  it("refuses to preview an empty cart", async () => {
+    const u = await makeUser("veg");
+    await expectCode(previewOrder(u), "CART_EMPTY");
+  });
+});
+
+describe("order lifecycle", () => {
+  it("tracks, cancels while allowed, and keeps orders private", async () => {
+    const u = await makeUser("veg");
+    const other = await makeUser("veg");
+    const d = await findDish("Bengaluru", (x) => x.vegType === "veg" && x.allergens.length === 0);
+    await addToCart(u, { dish_id: d.id });
+    const p = await previewOrder(u);
+    const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
+
+    const t = await trackOrder(u, o.order_id);
+    expect(t.status).toBe("PLACED");
+    expect(t.timeline.map((s) => s.status)).toEqual(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"]);
+    expect((await trackOrder(u)).order_id).toBe(o.order_id); // latest by default
+
+    await expectCode(trackOrder(other, o.order_id), "NOT_FOUND");
+    await expectCode(cancelOrder(other, o.order_id), "NOT_FOUND");
+
+    const c = await cancelOrder(u, o.order_id, "changed my mind");
+    expect(c.status).toBe("CANCELLED");
+    expect((await cancelOrder(u, o.order_id)).note).toMatch(/already cancelled/);
+  });
+
+  it("moves through the lifecycle with time and refuses late cancellation", async () => {
+    const u = await makeUser("veg");
+    const d = await findDish("Bengaluru", (x) => x.vegType === "veg" && x.allergens.length === 0);
+    await addToCart(u, { dish_id: d.id });
+    const p = await previewOrder(u);
+    const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
+    // Pretend it was placed an hour ago.
+    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 60 * 60_000) }).where(eq(schema.orders.id, o.order_id));
+    const t = await trackOrder(u, o.order_id);
+    expect(t.status).toBe("DELIVERED");
+    expect(t.minutes_remaining).toBe(0);
+    await expectCode(cancelOrder(u, o.order_id), "CANNOT_CANCEL");
+    const events = await db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, o.order_id));
+    expect(events.map((e) => e.status).sort()).toEqual(["ACCEPTED", "DELIVERED", "OUT_FOR_DELIVERY", "PLACED", "PREPARING"]);
+  });
+
+  it("refuses cancellation once preparing", async () => {
+    const u = await makeUser("veg");
+    const d = await findDish("Bengaluru", (x) => x.vegType === "veg" && x.allergens.length === 0 && x.prepMinutes >= 15);
+    await addToCart(u, { dish_id: d.id });
+    const p = await previewOrder(u);
+    const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
+    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 5 * 60_000) }).where(eq(schema.orders.id, o.order_id));
+    await expectCode(cancelOrder(u, o.order_id), "CANNOT_CANCEL");
+  });
+});

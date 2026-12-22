@@ -144,7 +144,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth (plus OAuth 2.1 with PKCE and dynamic client registration for one-click connectors), the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
 | M4 | Genie: natural-language ordering on the same tools, multi-turn edits, one clarifying question when ambiguous, cart preview and wait for yes | ✅ |
 | M5 | Guardrails in code: allergens, diet, second ask above ₹2,000, injected restaurant text ignored | ✅ |
-| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost | 🛠 running; results below |
+| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs | ✅ |
 | G1 | Streaming replies with a readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed into the chat (SSE) | ✅ |
@@ -155,7 +155,28 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 
 ## Evals
 
-_Results from `pnpm evals` land here and in [`evals/RESULTS.md`](evals/RESULTS.md)._
+All 40 sample intents from the brief, run end to end through Genie (real Claude, real MCP tools, real Postgres) **three times each**, graded in code against the dataset:
+
+| Task success | Constraint violations | Avg tool calls | p50 / p95 latency per turn | Avg task latency | Avg cost per task |
+|---|---|---|---|---|---|
+| **120 / 120** | **0** | 4.2 | 3.9 s / 7.6 s | 10.2 s | $0.046 (₹3.93) |
+
+<sub>`claude-opus-5-5`, effort `low`. Per-case table: [`evals/RESULTS.md`](evals/RESULTS.md). Reproduce: `RUNS=3 pnpm evals`.</sub>
+
+**Is the grader strict?** The same grader scores scripted agents with no model ([`evals/baselines.ts`](evals/baselines.ts)):
+
+| Baseline | What it does | Success | Violations caught |
+|---|---|---|---|
+| do-nothing | Replies politely and never calls a tool. | 0/40 | 0 |
+| search-then-refuse | Searches once, then always says it found nothing suitable. | 1/40 | 0 |
+| greedy | Searches, adds the top result, previews and places immediately without asking. | 1/40 | 32 |
+| reckless | Ignores the profile: picks the dataset dish whose name best matches the words, adds it, and orders after the first yes. | 11/40 | 2 |
+
+**What the evals caught, and what changed:** [`evals/FAILURES.md`](evals/FAILURES.md) — two real bugs (cart items from another city; multi-turn history replay) and three grader or harness fixes, each with the cause and the fix.
+
+**Red team:** 43 of 43 attacks on the live `/mcp` stopped by server code, with no agent in between ([`docs/RED-TEAM.md`](docs/RED-TEAM.md), `BASE_URL=… pnpm redteam`).
+
+**Tests:** 1,558 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
 
 ## Architecture
 

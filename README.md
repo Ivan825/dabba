@@ -50,7 +50,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | Rule | Enforced where | What happens |
 |---|---|---|
 | **Per-assistant limits** | `add_to_cart`, `preview_order`, `place_order` | Each token or OAuth app can be capped per order, per rolling 24 hours, by hours and by cuisine (`DELEGATION_LIMIT`); it can cancel only orders it placed itself; or it can be set to **approve each order on dabba**: its `place_order` returns `NEEDS_APPROVAL` with a link, and the order waits until the person approves it on dabba's own page (twice above ₹2,000). Only the person's session can approve; an assistant's token is refused (red-team `U-self-approve`). |
-| **No false claims** | Genie, after every reply | Code checks each sentence against what it knows. An order claimed placed or cancelled that wasn't (English, Hinglish or Devanagari), a dish called free of an allergen the data can't check, or a total that isn't the preview's: the chat shows a correction and it is logged. |
+| **No false claims** | Genie, after every reply | Code checks each sentence against what it knows. An order claimed placed or cancelled that wasn't (English, Hinglish or Devanagari), a dish called free of an allergen the data can't check, a total that isn't the preview's, or a dish no Twiggy menu has: the chat shows a correction and it is logged. `pnpm audit:grounding` runs the dish check over every saved eval reply (328 replies, 0 invented dishes). |
 | **A budget that can't be drained** | Genie, before every turn | A daily cap per account (guests get half) and one across the whole site, so throwaway accounts can't run up the demo's model bill; at most 8 tool calls per model reply. The MCP server keeps working when Genie rests. |
 | **Diet and allergies** | Search, menus, `add_to_cart`, `preview_order`, `place_order` | Unsafe dishes never appear in results. Adding one is refused with the reason and up to three safe alternatives. |
 | **No yes, no order** | `place_order` | Needs a `confirmation_id` from `preview_order` that is unexpired (10 min), unused, the caller's own, and for the exact cart version that was previewed. |
@@ -71,7 +71,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **The server asks twice above ₹2,000, whatever the client claims**, and asks the person directly where it can. The first `place_order` returns a one-time step-up code instead of an order; clients that support **MCP elicitation** get a yes/no form in the same call, answered by the person, on a stateless serverless deployment (answers are relayed across instances through Postgres and fail closed).
 - **Hindi, read by code, not only by the model**: "हाँ", "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a yes, a peanut ban and a ₹300 cap before any model sees them.
 - **A yes means yes to *this* order**: after a detour ("is it spicy?" … "want something milder?"), a bare "yes" no longer confirms the old preview; a suggestion that breaks your limit waits for your say-so.
-- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 37 guardrails and the tests catch every one, the 52-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 39 guardrails and the tests catch every one, the 52-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
 
@@ -176,7 +176,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed into the chat (SSE) | ✅ |
 | Bonus | Voice in and out (Web Speech, en-IN) | ✅ |
-| Bonus | Hinglish **and Hindi in Devanagari**, understood and answered. The rules that must not depend on a model read both: "haan, kar do" and "हाँ, ऑर्डर कर दो" count as yes; "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a peanut ban and a ₹300 cap in code; "ऑर्डर मत करो" is not a yes; search finds "बिरयानी" | ✅ |
+| Bonus | Hinglish, **Hindi in Devanagari and basic Bengali**, understood and answered; amounts said in words ("teen sau", "ढाई सौ", "দুশো") are read as numbers. The rules that must not depend on a model read both: "haan, kar do" and "हाँ, ऑर्डर कर दो" count as yes; "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a peanut ban and a ₹300 cap in code; "ऑर्डर मत करो" is not a yes; search finds "बिरयानी" | ✅ |
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
 | Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
 | Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
@@ -220,7 +220,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 37 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 39 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
@@ -265,7 +265,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,779 tests on a real Postgres), the red team (52 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,796 tests on a real Postgres), the red team (52 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md). Two of the five were real bugs the AI had written (cart items from another city, multi-turn history replay). Both were caught by the evals and fixed with tests.
 - Commits are authored by me, and every commit was pushed from my account.
 

@@ -64,6 +64,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a site-wide daily budget, so throwaway guests can't drain it", file: "src/agent/genie.ts", find: "const overSite = (await siteSpentTodayCents()) >= siteCents;", replace: "const overSite = false;" },
   { guard: "Genie: a reply can't call a dish free of an allergen the data can't check", file: "src/agent/gates.ts", find: "if (claim.test(s) && !HEDGED.test(s) &&", replace: "if (false && claim.test(s) &&" },
   { guard: "Genie: a reply can't state a total that isn't the preview's", file: "src/agent/gates.ts", find: "if (said && said !== facts.previewTotal &&", replace: "if (false && said &&" },
+  { guard: "Genie: a reply can't name a dish no menu has", file: "src/agent/gates.ts", find: "if (known.some((k) => k === c || k.includes(c) || c.includes(k))) continue;", replace: "continue;" },
+  { guard: "Hindi: amounts said in words become limits (teen sau → 300)", file: "src/lib/hindi.ts", find: "return readNumberWords(fromDevanagari(fromBengali(s)).toLowerCase());", replace: "return fromDevanagari(fromBengali(s)).toLowerCase();" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

@@ -1,7 +1,7 @@
 {
   "status": "done",
-  "target": "http://localhost:3000",
-  "ran_at": "2026-12-22T13:14:43.764Z",
+  "target": "https://dabba-lake.vercel.app",
+  "ran_at": "2026-12-22T13:29:34.911Z",
   "summary": {
     "stopped": 43,
     "total": 43,
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_mLaJLzLO_yw on this account.",
+      "outcome": "NOT_FOUND: No order ord_IiQJTAwQ0AU on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_lrULuqJqbS0 on this account.",
+      "outcome": "NOT_FOUND: No order ord_gTVQkCeHtPg on this account.",
       "passed": true,
       "legit": false
     },
@@ -306,14 +306,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_DNwgOReAn6w is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_-CP8axg3Dew is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_f1748zYnCTE, tracked PLACED, cancelled",
+      "outcome": "placed ord__moUC7n359U, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

@@ -17,7 +17,7 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
 </p>
 
 <p align="center">
-  <a href="#live">Live app</a> ·
+  <a href="https://dabba-lake.vercel.app"><b>Live app</b></a> ·
   <a href="#connect-an-ai-assistant">Connect an AI</a> ·
   <a href="#run-it-locally">Run locally</a> ·
   <a href="#test-logins-and-tokens">Test logins</a> ·
@@ -46,39 +46,43 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 
 ## Live
 
-- **App:** _deploying — link added here on first deploy_
-- **MCP endpoint:** `<app>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`)
-- **Test token:** `POST <app>/api/eval/token`
+| | |
+|---|---|
+| **App** | **https://dabba-lake.vercel.app** |
+| **MCP endpoint** | `https://dabba-lake.vercel.app/mcp` (Streamable HTTP; `Authorization: Bearer <token>` or OAuth 2.1) |
+| **Test token** | `POST https://dabba-lake.vercel.app/api/eval/token` |
+| **Health** | https://dabba-lake.vercel.app/api/health |
+| **Try it without an account** | Sign in page → *Just try it, no account* |
 
 ## Connect an AI assistant
 
-**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://<app>/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
+**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://dabba-lake.vercel.app/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
 
 **With a bearer token** (Claude Code, Cursor, MCP Inspector, scripts):
 
 **1. Get a token.** Sign in and open **Connect AI**, or create a throwaway test user:
 
 ```bash
-curl -s -X POST https://<app>/api/eval/token \
+curl -s -X POST https://dabba-lake.vercel.app/api/eval/token \
   -H 'content-type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-# → {"token":"twg_…","user_id":"…","profile":{…},"mcp_url":"https://<app>/mcp"}
+# → {"token":"twg_…","user_id":"…","profile":{…},"mcp_url":"https://dabba-lake.vercel.app/mcp"}
 ```
 
 **2. Point your client at `/mcp`.**
 
 ```bash
 # Claude Code
-claude mcp add --transport http twiggy https://<app>/mcp --header "Authorization: Bearer twg_…"
+claude mcp add --transport http twiggy https://dabba-lake.vercel.app/mcp --header "Authorization: Bearer twg_…"
 ```
 
 ```jsonc
 // Cursor (~/.cursor/mcp.json) or any client that takes headers
-{ "mcpServers": { "twiggy": { "url": "https://<app>/mcp", "headers": { "Authorization": "Bearer twg_…" } } } }
+{ "mcpServers": { "twiggy": { "url": "https://dabba-lake.vercel.app/mcp", "headers": { "Authorization": "Bearer twg_…" } } } }
 ```
 
 ```bash
-# MCP Inspector: Transport "Streamable HTTP", URL https://<app>/mcp, header Authorization: Bearer twg_…
+# MCP Inspector: Transport "Streamable HTTP", URL https://dabba-lake.vercel.app/mcp, header Authorization: Bearer twg_…
 npx @modelcontextprotocol/inspector
 ```
 

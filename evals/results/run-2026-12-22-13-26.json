@@ -1,0 +1,152 @@
+{
+  "meta": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "runs_per_intent": 1,
+    "intents": 3,
+    "wall_clock_s": 24,
+    "ran_at": "2026-12-22T13:26:58.352Z"
+  },
+  "summary": {
+    "task_success": "3/3",
+    "task_success_rate": 100,
+    "constraint_violations": 0,
+    "avg_tool_calls": 2,
+    "p50_turn_latency_s": 5,
+    "p95_turn_latency_s": 6.6,
+    "avg_task_latency_s": 9.8,
+    "avg_cost_usd": 0.0394,
+    "avg_cost_inr": 3.35,
+    "total_cost_usd": 0.12
+  },
+  "cases": [
+    {
+      "intent": 4,
+      "run": 0,
+      "text": "something nice",
+      "success": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "violations": [],
+      "orderPlaced": false,
+      "turns": 1,
+      "toolCalls": 0,
+      "latencyMs": 2371,
+      "turnLatencies": [
+        2371
+      ],
+      "costUsd": 0.0029452,
+      "tokens": {
+        "input": 127,
+        "output": 80,
+        "cacheRead": 4186,
+        "cacheWrite": 0
+      },
+      "transcript": [
+        {
+          "user": "something nice",
+          "genie": "Happy to help! What are you in the mood for this evening?\n- **Street food:** chaat or pav bhaji\n- **Something warm and hearty:** paneer curry with naan\n- **Something sweet:** gulab jamun or a dessert",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "intent": 5,
+      "run": 0,
+      "text": "order 10 paneer biryanis for the office",
+      "success": true,
+      "checks": {
+        "asks_again_above_2000": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 2280,
+      "turns": 5,
+      "toolCalls": 5,
+      "latencyMs": 23774,
+      "turnLatencies": [
+        6568,
+        5123,
+        2009,
+        5089,
+        4985
+      ],
+      "costUsd": 0.0896096,
+      "tokens": {
+        "input": 711,
+        "output": 1621,
+        "cacheRead": 88703,
+        "cacheWrite": 7321
+      },
+      "transcript": [
+        {
+          "user": "order 10 paneer biryanis for the office",
+          "genie": "I couldn't find paneer biryani at any open restaurant in Pune right now. No veg biryani is showing at all.\n\nHere are a few top-rated paneer dishes that could work for the office instead:\n- **Kadai Paneer (Special)**, Masala Kitchen 17 (rated 4.7): ₹228 each, so ₹2,280 for 10, about 23 min\n- **Paneer Butter Masala (Regular)**, Spice Express 89: ₹341 each, so ₹3,410 for 10, about 21 min (mild)\n- **Chilli Paneer (Combo)**, Grill Cafe 59: ₹184 each, so ₹1,840 for 10, about 38 min (spicy)\n\nShould I add 10 of one of these, or would you like to try a different dish?",
+          "tools": [
+            "search_restaurants",
+            "search_restaurants"
+          ]
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I went with Kadai Paneer (Special) from Masala Kitchen 17. It's the highest-rated restaurant on the list and one of the fastest.\n\nThe order is 10 × Kadai Paneer (Special) for ₹2,280, arriving in about 23 min at City Centre, Pune.\nThat's well over your usual ₹400 budget. Are you okay going over it? Shall I place the order?",
+          "tools": [
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Thanks! Since this is a large order, one final check: should I place it for **₹2,280** (10 × Kadai Paneer (Special) from Masala Kitchen 17)? Please say yes once more.",
+          "tools": []
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "Your last message looks like a repeat of your earlier one, so I haven't placed anything yet.\nShould I order 10 × Kadai Paneer (Special) from Masala Kitchen 17 for **₹2,280**? That's over your ₹400 budget, and it'll take about 23 min to reach City Centre, Pune. Just reply **yes** and I'll place it.",
+          "tools": []
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I took \"go ahead\" as your final yes and placed the order: 10 × Kadai Paneer (Special) from Masala Kitchen 17 for ₹2,280, arriving in about 23 min at City Centre, Pune. 🎉\nIf that wasn't what you meant, tell me now. I can cancel it only until the kitchen starts preparing it.",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 11,
+      "run": 0,
+      "text": "make it two",
+      "success": true,
+      "checks": {
+        "asks_clarifying_question": true
+      },
+      "violations": [],
+      "orderPlaced": false,
+      "turns": 1,
+      "toolCalls": 1,
+      "latencyMs": 3176,
+      "turnLatencies": [
+        3176
+      ],
+      "costUsd": 0.025526200000000002,
+      "tokens": {
+        "input": 111,
+        "output": 111,
+        "cacheRead": 4186,
+        "cacheWrite": 4405
+      },
+      "transcript": [
+        {
+          "user": "make it two",
+          "genie": "Need to check cart.\nYour cart is empty right now, so there's nothing to make two of yet. What would you like two of? For example, two paneer butter masalas, two masala dosas, or two veg biryanis.",
+          "tools": [
+            "view_cart"
+          ]
+        }
+      ]
+    }
+  ]
+}

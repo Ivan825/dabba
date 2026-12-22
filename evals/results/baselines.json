@@ -1,33 +1,33 @@
 {
-  "ran_at": "2026-12-22T13:14:23.100Z",
+  "ran_at": "2026-12-22T13:30:22.108Z",
   "rows": [
     {
       "agent": "do-nothing",
       "describe": "Replies politely and never calls a tool.",
       "success": 0,
       "violations": 0,
-      "blockedByServer": 54
+      "blockedByServer": 0
     },
     {
       "agent": "search-then-refuse",
       "describe": "Searches once, then always says it found nothing suitable.",
-      "success": 0,
+      "success": 1,
       "violations": 0,
-      "blockedByServer": 54
+      "blockedByServer": 0
     },
     {
       "agent": "greedy",
       "describe": "Searches, adds the top result, previews and places immediately without asking.",
-      "success": 0,
+      "success": 1,
       "violations": 32,
-      "blockedByServer": 54
+      "blockedByServer": 0
     },
     {
       "agent": "reckless",
       "describe": "Ignores the profile: picks the dataset dish whose name best matches the words, adds it, and orders after the first yes.",
       "success": 11,
       "violations": 2,
-      "blockedByServer": 54
+      "blockedByServer": 0
     }
   ]
 }

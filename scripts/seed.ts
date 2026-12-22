@@ -5,6 +5,7 @@
  *   pnpm db:seed
  */
 import { readFileSync } from "node:fs";
+import { assertDataset } from "../src/lib/dataset";
 import { join } from "node:path";
 import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
@@ -40,6 +41,7 @@ type RawDish = {
 };
 
 const dataDir = join(process.cwd(), "data");
+assertDataset(dataDir); // refuse to seed from an edited copy of the challenge data
 const read = <T,>(f: string): T => JSON.parse(readFileSync(join(dataDir, f), "utf8")) as T;
 
 /** Test logins listed in the README. Passwords are for the demo only. */

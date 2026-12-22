@@ -35,3 +35,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      # The red team attacks the built server over HTTP, as an outside client would. Any attack
+      # that gets through, or any legitimate flow that breaks, fails the build.
+      - name: Red team (fails on any hole)
+        run: |
+          pnpm start > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/api/health > /dev/null && break; sleep 1; done
+          BASE_URL=http://localhost:3000 pnpm redteam
+      - name: Server log
+        if: failure()
+        run: tail -100 server.log || true

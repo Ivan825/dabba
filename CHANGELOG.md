@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Red team gated in CI**: every push builds the app, starts it, and runs the full red team over HTTP; any attack that gets through, or a legitimate flow that breaks, fails the build.
+- **Dataset pinned by SHA-256**: the seed refuses an edited copy of the challenge data (a changed price, a dropped allergen, a new injected description); a test keeps the pins honest.
 - **⌘K / Ctrl+K palette** on every page: jump anywhere, search dishes, or type a craving and it goes straight to Genie (stated limits like "under 150" still apply in code). The craving is handed over through sessionStorage, never the URL, so a link can't make your browser talk to Genie.
 - **Origin validation on `/mcp`**, as the Streamable HTTP spec requires: foreign browser origins get 403 before the token is even read; no-Origin clients, the site itself, loopback developer tools and `MCP_ALLOWED_ORIGINS` pass, with CORS for allowed browser origins (the MCP Inspector's direct mode now works). Red-team `U-origin` (49/49) and two new mutations.
 - **OAuth client ID metadata documents** (CIMD): an `https://` client_id is fetched and checked (public addresses only, checked at connect time; no redirects; 5 s, 5 KB; client_id must match its URL; public clients only), cached for an hour and then used like a registered client. Advertised as `client_id_metadata_document_supported`. The consent page now shows the publishing host and where you'll be sent back. Example document at `/clients/example.json`. Four red-team attacks added (client_id at loopback, at the cloud metadata address via DNS, at a private IP literal, and a foreign redirect URI): 48/48 stopped on the live server.

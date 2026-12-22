@@ -1,0 +1,61 @@
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { clientIp, createApiToken, rateLimit } from "@/lib/auth";
+import { defaultAddress, normaliseCity } from "@/lib/geo";
+import { baseUrl, json } from "@/lib/http";
+import { normaliseAllergens, normaliseDiet } from "@/lib/safety";
+
+const Body = z.object({
+  diet: z.string().default("veg"),
+  allergens: z.array(z.string().max(40)).max(20).default([]),
+  city: z.string().default("Bengaluru"),
+  budget: z.number().int().positive().max(100000).default(500),
+});
+
+/**
+ * Test-token endpoint for automated evaluation (required by the brief):
+ * creates a fresh user with the given profile and returns a bearer token for /mcp.
+ */
+export async function POST(req: Request) {
+  if (!rateLimit(`eval-token:${clientIp(req)}`, 60, 60_000)) {
+    return json({ error: "RATE_LIMITED", message: "Too many test users from this address; wait a minute." }, { status: 429 });
+  }
+  const raw = await req.json().catch(() => ({}));
+  const parsed = Body.safeParse(raw ?? {});
+  if (!parsed.success) {
+    return json({ error: "INVALID_INPUT", message: "Expected {diet, allergens, city, budget}.", issues: parsed.error.issues }, { status: 400 });
+  }
+  const diet = normaliseDiet(parsed.data.diet);
+  if (!diet) return json({ error: "INVALID_INPUT", message: 'diet must be one of "veg", "jain", "eggetarian", "nonveg".' }, { status: 400 });
+  const city = normaliseCity(parsed.data.city);
+  if (!city) {
+    return json({ error: "INVALID_INPUT", message: "city must be one of Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune." }, { status: 400 });
+  }
+  const allergens = normaliseAllergens(parsed.data.allergens);
+
+  const id = crypto.randomUUID();
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      id,
+      email: `eval-${id}@eval.twiggy.test`,
+      name: `Eval user (${diet}${allergens.length ? `, no ${allergens.join("/")}` : ""})`,
+      diet,
+      allergens,
+      defaultBudget: parsed.data.budget,
+      address: defaultAddress(city),
+      isEval: true,
+    })
+    .returning({ id: schema.users.id });
+  const { token } = await createApiToken(user.id, "eval");
+
+  return json(
+    {
+      token,
+      user_id: user.id,
+      profile: { diet, allergens, city, budget: parsed.data.budget, address: defaultAddress(city).line },
+      mcp_url: `${baseUrl(req)}/mcp`,
+    },
+    { status: 201 },
+  );
+}

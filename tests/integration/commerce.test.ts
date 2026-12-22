@@ -31,7 +31,7 @@ async function expectCode(p: Promise<unknown>, code: string) {
 }
 
 /** A dish in the city matching a predicate, from an open restaurant. */
-async function findDish(city: string, pred: (d: { vegType: string; allergens: string[]; jainFriendly: boolean; price: number; name: string }) => boolean) {
+async function findDish(city: string, pred: (d: { vegType: string; allergens: string[]; jainFriendly: boolean; price: number; name: string; prepMinutes: number }) => boolean) {
   const cat = await loadCatalogue();
   for (const r of cat.restaurants.values()) {
     if (r.city !== city || !r.isOpen) continue;
@@ -148,7 +148,7 @@ describe("cart guardrails", () => {
   it("refuses a dish with the user's allergen and offers safe alternatives", async () => {
     const u = await makeUser("veg", ["dairy"]);
     const dairy = await findDish("Bengaluru", (d) => d.vegType === "veg" && d.allergens.includes("dairy"));
-    const err = await addToCart(u, { dish_id: dairy.id }).catch((e) => e as CommerceError);
+    const err = (await addToCart(u, { dish_id: dairy.id }).catch((e) => e)) as CommerceError;
     expect(err).toBeInstanceOf(CommerceError);
     expect(err.code).toBe("DISH_UNSAFE");
     const alts = err.details.safe_alternatives as { allergens: string[] }[];
@@ -342,7 +342,8 @@ describe("order lifecycle", () => {
 
     const c = await cancelOrder(u, o.order_id, "changed my mind");
     expect(c.status).toBe("CANCELLED");
-    expect((await cancelOrder(u, o.order_id)).note).toMatch(/already cancelled/);
+    const again = (await cancelOrder(u, o.order_id)) as { note?: string };
+    expect(again.note).toMatch(/already cancelled/);
   });
 
   it("moves through the lifecycle with time and refuses late cancellation", async () => {
@@ -351,8 +352,8 @@ describe("order lifecycle", () => {
     await addToCart(u, { dish_id: d.id });
     const p = await previewOrder(u);
     const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
-    // Pretend it was placed an hour ago.
-    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 60 * 60_000) }).where(eq(schema.orders.id, o.order_id));
+    // Pretend it was placed three hours ago.
+    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 180 * 60_000) }).where(eq(schema.orders.id, o.order_id));
     const t = await trackOrder(u, o.order_id);
     expect(t.status).toBe("DELIVERED");
     expect(t.minutes_remaining).toBe(0);

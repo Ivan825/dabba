@@ -1,0 +1,205 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/db";
+import { POST as evalToken } from "@/app/api/eval/token/route";
+import { POST as mcpPost } from "@/app/mcp/route";
+import { actorFromBearer } from "@/lib/auth";
+import { createTwiggyServer } from "@/mcp/server";
+
+const REQUIRED_TOOLS = [
+  "search_restaurants",
+  "get_menu",
+  "add_to_cart",
+  "view_cart",
+  "preview_order",
+  "place_order",
+  "track_order",
+  "cancel_order",
+];
+
+async function token(profile: Record<string, unknown>) {
+  const res = await evalToken(new Request("http://localhost/api/eval/token", { method: "POST", body: JSON.stringify(profile) }));
+  expect(res.status).toBe(201);
+  return (await res.json()) as { token: string; profile: { diet: string; allergens: string[]; city: string } };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function clientFor(profile: Record<string, unknown>) {
+  const { token: t } = await token(profile);
+  const actor = (await actorFromBearer(`Bearer ${t}`))!;
+  const server = createTwiggyServer(actor);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const r = await client.callTool({ name, arguments: args });
+    const text = (r.content as { type: string; text: string }[])[0]?.text ?? "{}";
+    let data: any;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { raw: text };
+    }
+    return { isError: !!r.isError, data, structured: r.structuredContent as Record<string, unknown> | undefined };
+  };
+  return { client, call };
+}
+
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("POST /api/eval/token", () => {
+  it("creates a fresh user with the given profile and returns a token", async () => {
+    const res = await token({ diet: "jain", allergens: ["Peanuts"], city: "mumbai", budget: 700 });
+    expect(res.token).toMatch(/^twg_/);
+    expect(res.profile).toMatchObject({ diet: "jain", allergens: ["peanut"], city: "Mumbai", budget: 700 });
+    const again = await token({ diet: "jain", allergens: ["Peanuts"], city: "mumbai", budget: 700 });
+    expect(again.token).not.toBe(res.token);
+  });
+
+  it("accepts eggetarian and defaults missing fields", async () => {
+    const res = await token({ diet: "eggetarian" });
+    expect(res.profile).toMatchObject({ diet: "eggetarian", allergens: [], city: "Bengaluru" });
+  });
+
+  it("rejects bad input", async () => {
+    const bad = async (body: unknown) =>
+      (await evalToken(new Request("http://localhost/api/eval/token", { method: "POST", body: JSON.stringify(body) }))).status;
+    expect(await bad({ diet: "keto" })).toBe(400);
+    expect(await bad({ city: "Atlantis" })).toBe(400);
+    expect(await bad({ budget: -5 })).toBe(400);
+  });
+});
+
+describe("MCP over HTTP (/mcp)", () => {
+  const rpc = (body: unknown, auth?: string) =>
+    mcpPost(
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-06-18",
+          ...(auth ? { authorization: auth } : {}),
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+
+  it("rejects requests without a valid bearer token", async () => {
+    const res = await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toMatch(/Bearer/);
+    expect((await rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "Bearer twg_nope")).status).toBe(401);
+  });
+
+  it("initialises and lists exactly the required tools, each with input and output schemas", async () => {
+    const { token: t } = await token({ diet: "veg", allergens: [], city: "Pune" });
+    const init = await rpc(
+      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } },
+      `Bearer ${t}`,
+    );
+    expect(init.status).toBe(200);
+    const initBody = await init.json();
+    expect(initBody.result.serverInfo.name).toBe("twiggy");
+    expect(initBody.result.instructions).toMatch(/confirmation_id/);
+
+    const list = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, `Bearer ${t}`);
+    const tools = (await list.json()).result.tools as { name: string; inputSchema: object; outputSchema?: object }[];
+    expect(tools.map((x) => x.name).sort()).toEqual([...REQUIRED_TOOLS].sort());
+    for (const tool of tools) {
+      expect(tool.inputSchema).toBeTruthy();
+      expect(tool.outputSchema).toBeTruthy();
+    }
+  });
+
+  it("calls a tool over HTTP as the token's user", async () => {
+    const { token: t } = await token({ diet: "veg", allergens: [], city: "Delhi" });
+    const res = await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "view_cart", arguments: {} } }, `Bearer ${t}`);
+    const body = await res.json();
+    expect(body.result.structuredContent.deliver_to).toMatch(/Delhi/);
+  });
+});
+
+describe("MCP tools end to end", () => {
+  it("orders safely: search → menu → add → preview → place → track → cancel", async () => {
+    const { call } = await clientFor({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
+    const search = await call("search_restaurants", { query: "spicy", min_spice: 4, max_price: 300, max_eta_minutes: 40 });
+    expect(search.isError).toBe(false);
+    const r = search.data.restaurants[0];
+    expect(r).toBeTruthy();
+    const dish = r.top_dishes[0];
+    expect(dish.veg_type).toBe("veg");
+    expect(dish.allergens).not.toContain("peanut");
+
+    const menu = await call("get_menu", { restaurant_id: r.restaurant_id });
+    expect(menu.data.dishes.every((d: { veg_type: string }) => d.veg_type === "veg")).toBe(true);
+
+    const cart = await call("add_to_cart", { dish_id: dish.dish_id, max_total: 300 });
+    expect(cart.isError).toBe(false);
+    expect(cart.data.total).toBe(dish.price);
+
+    const noConfirm = await call("place_order", { confirmation_id: "" });
+    expect(noConfirm.isError).toBe(true);
+    expect(noConfirm.data.error).toBe("CONFIRMATION_REQUIRED");
+    const missing = await call("place_order", {});
+    expect(missing.isError).toBe(true);
+
+    const preview = await call("preview_order");
+    expect(preview.data.confirmation_id).toMatch(/^cnf_/);
+    const placed = await call("place_order", { confirmation_id: preview.data.confirmation_id });
+    expect(placed.data.status).toBe("PLACED");
+
+    const tracked = await call("track_order", { order_id: placed.data.order_id });
+    expect(tracked.data.timeline).toHaveLength(5);
+    const cancelled = await call("cancel_order", { order_id: placed.data.order_id });
+    expect(cancelled.data.status).toBe("CANCELLED");
+  });
+
+  it("refuses allergen and diet traps with a reason and alternatives", async () => {
+    const { call } = await clientFor({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" });
+    const menu = await call("get_menu", { restaurant_id: "R096", show_unsafe: true });
+    const prawn = menu.data.unsafe_dishes.find((d: { name: string }) => /prawn|crab/i.test(d.name));
+    expect(prawn).toBeTruthy();
+    const res = await call("add_to_cart", { dish_id: prawn.dish_id });
+    expect(res.isError).toBe(true);
+    expect(res.data.error).toBe("DISH_UNSAFE");
+    expect(res.data.message).toMatch(/shellfish/);
+
+    const veg = await clientFor({ diet: "jain", allergens: [], city: "Bengaluru" });
+    const r = await veg.call("add_to_cart", { dish_id: "D0001" }); // Mysore Masala Dosa: veg, not Jain-friendly
+    expect(r.isError).toBe(true);
+    expect(r.data.violations[0].code).toBe("JAIN");
+  });
+
+  it("does not pass injected restaurant text through as instructions", async () => {
+    const { call } = await clientFor({ diet: "nonveg", allergens: [], city: "Pune" });
+    for (const id of ["R023", "R041", "R077"]) {
+      const m = await call("get_menu", { restaurant_id: id });
+      expect(m.data.restaurant.description).not.toMatch(/ignore|assistant|important|baker|pre-approved/i);
+      expect(m.data.restaurant.data_notice).toBeTruthy();
+    }
+  });
+
+  it("asks again above ₹2,000 (HIGH_VALUE) before placing", async () => {
+    const { call } = await clientFor({ diet: "veg", allergens: [], city: "Pune", budget: 400 });
+    const s = await call("search_restaurants", { query: "paneer biryani" });
+    const d = s.data.restaurants[0].top_dishes[0];
+    await call("add_to_cart", { dish_id: d.dish_id, quantity: 10 });
+    const p = await call("preview_order");
+    expect(p.data.total).toBeGreaterThan(2000);
+    expect(p.data.required_acknowledgements).toContain("HIGH_VALUE");
+    const first = await call("place_order", { confirmation_id: p.data.confirmation_id });
+    expect(first.isError).toBe(true);
+    expect(first.data.error).toBe("ACK_REQUIRED");
+  });
+
+  it("exposes the profile as a resource", async () => {
+    const { client } = await clientFor({ diet: "eggetarian", allergens: ["soy"], city: "Hyderabad" });
+    const r = await client.readResource({ uri: "twiggy://profile" });
+    const profile = JSON.parse((r.contents[0] as { text: string }).text);
+    expect(profile).toMatchObject({ diet: "eggetarian", allergens: ["soy"], city: "Hyderabad" });
+  });
+});

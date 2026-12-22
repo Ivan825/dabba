@@ -131,7 +131,7 @@ export default async function Home() {
             </video>
           </div>
           <p className="mt-3 text-center text-sm text-ink-2">
-            🎬 1:52 tour with sound: a real order, a peanut dish refused by code, the two-tap rule above ₹2,000, and a receipt you can verify.
+            🎬 2:09 tour with sound: a real order, a peanut dish refused by code, the two-tap rule above ₹2,000, and a receipt you can verify.
           </p>
         </section>
 

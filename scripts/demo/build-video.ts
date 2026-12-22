@@ -65,7 +65,7 @@ export const SCENES: Scene[] = [
   { id: "s15", caption: "Hindi in Devanagari, read by code: the limits and the yes",
     line: "Hindi works too. Written in Devanagari, no peanuts and under three hundred become rules in code, before any model reads them." },
   { id: "s16", caption: "Optional: an assistant's orders wait for your approval on dabba",
-    line: "You can also make an assistant ask first. Its order waits here, and only you can approve it. The assistant can't approve itself." },
+    line: "You can also make an assistant ask first. Its order waits here, and only you can approve it. The assistant cannot ever approve its own order." },
   { id: "s13", caption: "120/120 evals · 0 violations · 20/20 held-out · 52/52 red team",
     line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, twenty of twenty held-out conversations, fifty two red-team attacks stopped." },
   { id: "s14", caption: "One-click connector (OAuth 2.1) · dabba-lake.vercel.app",
@@ -179,8 +179,13 @@ async function listenBack(files: { id: string; line: string; wav: string }[]) {
     const missed = expected.filter((w) => !said.has(w) && !said.has(w.replace(/s$/, "")) && !said.has(`${w}s`) && !joined.includes(w));
     const recall = expected.length ? 1 - missed.length / expected.length : 1;
     const markup = /\b(slash|slashes|bracket|brackets|parenthesis|backslash)\b/i.test(heard);
-    const ok = recall >= 0.8 && !markup;
-    console.log(`${ok ? "✓" : "✗"} ${f.id} ${(recall * 100).toFixed(0)}%  heard: ${heard}${missed.length ? `\n      missed: ${missed.join(", ")}` : ""}`);
+    // A dropped "n't" reverses a sentence and barely moves word overlap: every negation in the
+    // script must be heard ("can't approve itself" once came out as "can approve itself").
+    const NEG = /\b(not|no|never|cannot|can't|can’t|won't|don't|doesn't|isn't|nothing|nobody)\b/gi;
+    const negations = (t: string) => (t.match(NEG) ?? []).length;
+    const lostNegation = negations(heard) < negations(spoken(f.line));
+    const ok = recall >= 0.8 && !markup && !lostNegation;
+    console.log(`${ok ? "✓" : "✗"} ${f.id} ${(recall * 100).toFixed(0)}%  heard: ${heard}${missed.length ? `\n      missed: ${missed.join(", ")}` : ""}${lostNegation ? "\n      LOST A NEGATION: the meaning flipped" : ""}`);
     if (!ok) failures.push(f.id);
   }
   if (failures.length) throw new Error(`Narration check failed for ${failures.join(", ")}: fix the line or its respelling.`);

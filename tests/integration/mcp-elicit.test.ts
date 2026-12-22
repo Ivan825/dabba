@@ -143,3 +143,70 @@ describe("MCP elicitation for the ₹2,000 second confirmation", () => {
     expect(data(m).error).toBe("SECOND_CONFIRMATION_REQUIRED");
   });
 });
+
+describe("MCP URL elicitation: approve on dabba's own page", () => {
+  async function personFor(token: string) {
+    const { actorFromBearer } = await import("@/lib/auth");
+    const { loadActor } = await import("@/lib/commerce/users");
+    const a = (await actorFromBearer(`Bearer ${token}`))!;
+    return (await loadActor(a.id))!;
+  }
+  /** place_order; when the page link arrives, run `then(url, id)`. */
+  async function placeWithPage(token: string, confirmationId: string, then: (url: string, id: string) => Promise<void>) {
+    const id = nextId++;
+    const res = await post(token, { jsonrpc: "2.0", id, method: "tools/call", params: { name: "place_order", arguments: { confirmation_id: confirmationId } } });
+    let link: Msg | undefined;
+    for await (const m of messages(res)) {
+      if (m.method === "elicitation/create") {
+        link = m;
+        const p = m.params as { mode: string; url: string };
+        await then(p.url, String(m.id));
+      }
+      if (m.id === id) return { result: m, link };
+    }
+    throw new Error("stream ended without a result");
+  }
+
+  it("sends the person to the approval page and places only after they approve there", async () => {
+    const token = await tokenFor({ diet: "veg", city: "Pune", budget: 5000 });
+    await initialise(token, { elicitation: { url: {} } });
+    const p = await bigCart(token);
+    const person = await personFor(token);
+    const { decideApproval } = await import("@/lib/commerce/approvals");
+    const { result, link } = await placeWithPage(token, p.confirmation_id, async (url, eid) => {
+      expect(url).toMatch(new RegExp(`/approve/${p.confirmation_id}$`));
+      await post(token, { jsonrpc: "2.0", id: eid, result: { action: "accept" } }); // the page was opened
+      await decideApproval(person, p.confirmation_id, "approve", { second: true }); // the person approves on it
+    });
+    expect((link?.params as { mode: string }).mode).toBe("url");
+    expect(data(result)).toMatchObject({ status: "PLACED", second_confirmation: expect.stringMatching(/approval page/) });
+  });
+
+  it("never treats the client's accept as approval: nothing is placed without the page", async () => {
+    process.env.MCP_ELICIT_URL_TIMEOUT_MS = "1500";
+    try {
+      const token = await tokenFor({ diet: "veg", city: "Pune", budget: 5000 });
+      await initialise(token, { elicitation: { url: {} } });
+      const p = await bigCart(token);
+      const { result } = await placeWithPage(token, p.confirmation_id, async (_url, eid) => {
+        await post(token, { jsonrpc: "2.0", id: eid, result: { action: "accept" } });
+      });
+      expect(data(result).error).toBe("SECOND_CONFIRMATION_REQUIRED");
+      expect(data(result).message).toMatch(/Approval page: timeout/);
+    } finally {
+      delete process.env.MCP_ELICIT_URL_TIMEOUT_MS;
+    }
+  });
+
+  it("stops at once when the person declines", async () => {
+    const token = await tokenFor({ diet: "veg", city: "Pune", budget: 5000 });
+    await initialise(token, { elicitation: { url: {} } });
+    const p = await bigCart(token);
+    const started = Date.now();
+    const { result } = await placeWithPage(token, p.confirmation_id, async (_url, eid) => {
+      await post(token, { jsonrpc: "2.0", id: eid, result: { action: "decline" } });
+    });
+    expect(data(result).message).toMatch(/Approval page: declined/);
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+});

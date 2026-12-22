@@ -3,7 +3,7 @@ import { actorFromBearer, rateLimit } from "@/lib/auth";
 import { baseUrl } from "@/lib/http";
 import { corsHeaders, originAllowed, requestOrigin } from "@/lib/origin";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
-import { askPersonToConfirm, capsFromInitialize, onlyResponses, rememberClientCaps, storeReplies } from "@/lib/mcp-elicit";
+import { askPersonToConfirm, askPersonViaPage, capsFromInitialize, onlyResponses, rememberClientCaps, storeReplies } from "@/lib/mcp-elicit";
 import { createTwiggyServer } from "@/mcp/server";
 
 /**
@@ -65,13 +65,32 @@ async function handle(incoming: Request): Promise<Response> {
 
   // Clients that can show a form get an SSE response, so the server can ask the person directly
   // (₹2,000 second confirmation). Everyone else gets plain JSON, as before.
-  const canElicit = !!actor.delegation?.clientCaps?.elicitationForm;
+  const caps = actor.delegation?.clientCaps;
+  const canElicitForm = !!caps?.elicitationForm;
+  const canElicitUrl = !!caps?.elicitationUrl;
+  const canElicit = canElicitForm || canElicitUrl;
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless: any instance can serve any request
     enableJsonResponse: !canElicit,
   });
+  const base = baseUrl(req);
   const server = createTwiggyServer(actor, {
-    ...(canElicit
+    ...(canElicitUrl
+      ? {
+          askOnPage: (confirmationId, total, relatedRequestId) =>
+            askPersonViaPage(
+              (m) => transport.send(m as JSONRPCMessage, { relatedRequestId }),
+              actor.id,
+              confirmationId,
+              {
+                url: `${base}/approve/${encodeURIComponent(confirmationId)}`,
+                message: `Approve this ₹${total.toLocaleString("en-IN")} Twiggy order on dabba. Only you can approve it there, signed in to your account.`,
+              },
+              { timeoutMs: Number(process.env.MCP_ELICIT_URL_TIMEOUT_MS ?? 100_000) },
+            ),
+        }
+      : {}),
+    ...(canElicitForm
       ? { askPerson: (form, relatedRequestId) => askPersonToConfirm((m) => transport.send(m as JSONRPCMessage, { relatedRequestId }), actor.id, form, { timeoutMs: Number(process.env.MCP_ELICIT_TIMEOUT_MS ?? 45_000) }) }
       : {}),
   });
@@ -88,8 +107,8 @@ async function handle(incoming: Request): Promise<Response> {
   }
 }
 
-/** Long enough for a person to answer the ₹2,000 confirmation form (45 s) and the order to be placed. */
-export const maxDuration = 60;
+/** Long enough for a person to answer the ₹2,000 form (45 s) or approve on dabba's page (100 s). */
+export const maxDuration = 120;
 
 export const POST = handle;
 export const GET = handle;

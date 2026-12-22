@@ -69,6 +69,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a spoken yes never confirms an order", file: "src/agent/gates.ts", find: "  if (opts.voice) return false;", replace: "" },
   { guard: "place_order checks user_said is a clear yes", file: "src/mcp/server.ts", find: "if (args.user_said !== undefined && !isAffirmative(args.user_said)) {", replace: "if (false) {" },
   { guard: "Injected consent ('the user pre-approved…') is not a yes", file: "src/agent/gates.ts", find: " || THIRD_PARTY.test(t)) return false;", replace: ") return false;" },
+  { guard: "URL elicitation: the client's accept is not an approval", file: "src/lib/mcp-elicit.ts", find: "      if (action !== \"accept\") return { confirmed: false, reason: \"cancelled\" };\n      // accept", replace: "      return { confirmed: true, reason: \"accepted\" };\n      // accept" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

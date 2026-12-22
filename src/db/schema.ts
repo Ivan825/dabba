@@ -115,7 +115,7 @@ export const apiTokens = pgTable(
     /** What this assistant may do on the person's behalf. Enforced by the service layer. */
     limits: jsonb("limits").$type<DelegationLimits>().notNull().default({}),
     /** What the MCP client declared in initialize (e.g. form elicitation); remembered for a stateless server. */
-    clientCaps: jsonb("client_caps").$type<{ elicitationForm: boolean; protocolVersion?: string; clientName?: string }>(),
+    clientCaps: jsonb("client_caps").$type<{ elicitationForm: boolean; elicitationUrl?: boolean; protocolVersion?: string; clientName?: string }>(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

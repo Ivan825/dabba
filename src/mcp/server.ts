@@ -5,6 +5,7 @@ import type { Confirmation } from "@/lib/mcp-elicit";
 import { addToCart, findMember, viewCart } from "@/lib/commerce/cart";
 import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
+import { requestPageApproval } from "@/lib/commerce/approvals";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { profileSummary, type Actor } from "@/lib/commerce/users";
 import { ALLERGENS, DIETS } from "@/lib/safety";
@@ -66,7 +67,10 @@ function asMember(actor: Actor, name?: string): Actor {
 /** Optional: ask the person directly through the client (MCP elicitation); see src/lib/mcp-elicit.ts. */
 export type AskPerson = (form: { message: string; label: string }, relatedRequestId: string | number) => Promise<Confirmation>;
 
-export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson } = {}) {
+/** Optional: send the person to dabba's approval page (MCP URL elicitation). */
+export type AskOnPage = (confirmationId: string, total: number, relatedRequestId: string | number) => Promise<Confirmation>;
+
+export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; askOnPage?: AskOnPage } = {}) {
   const server = new McpServer(
     {
       name: "twiggy",
@@ -221,7 +225,19 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson }
           // Above ₹2,000 the first call issues a step-up code. If the client can show a form, ask
           // the person directly; only their explicit yes uses the code. Anything else falls back
           // to the ordinary two-call step-up, unchanged.
-          if (!(e instanceof CommerceError) || e.code !== "SECOND_CONFIRMATION_REQUIRED" || !opts.askPerson) throw e;
+          if (!(e instanceof CommerceError)) throw e;
+          const confirmationId = String(args.confirmation_id);
+          // Clients that can open a URL: send the person to dabba's own approval page (preferred:
+          // they are signed in there and see exactly what they approve). Works for the ₹2,000
+          // second confirmation and for assistants set to "approve each order on dabba".
+          if ((e.code === "SECOND_CONFIRMATION_REQUIRED" || e.code === "NEEDS_APPROVAL") && opts.askOnPage) {
+            await requestPageApproval(actor, confirmationId);
+            const answer = await opts.askOnPage(confirmationId, Number(e.details.total), extra.requestId);
+            if (!answer.confirmed) throw new CommerceError(e.code, `${e.message} (Approval page: ${answer.reason}.)`, e.remedy, e.details);
+            const placed = await placeOrder(actor, args); // approved on the page: no step-up code needed
+            return { ...placed, second_confirmation: "approved by the person on dabba's approval page" };
+          }
+          if (e.code !== "SECOND_CONFIRMATION_REQUIRED" || !opts.askPerson) throw e;
           const total = Number(e.details.total);
           const answer = await opts.askPerson(
             { message: `Place this Twiggy order for ₹${total.toLocaleString("en-IN")}? It is above ₹2,000, so Twiggy asks you directly.`, label: `Yes, place the ₹${total.toLocaleString("en-IN")} order` },

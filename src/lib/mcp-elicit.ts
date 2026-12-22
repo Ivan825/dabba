@@ -19,7 +19,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 
-export type ClientCaps = { elicitationForm: boolean; protocolVersion?: string; clientName?: string };
+export type ClientCaps = { elicitationForm: boolean; elicitationUrl?: boolean; protocolVersion?: string; clientName?: string };
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
@@ -35,6 +35,7 @@ export function capsFromInitialize(message: unknown): ClientCaps | null {
   const info = isObj(p.clientInfo) ? p.clientInfo : {};
   return {
     elicitationForm,
+    elicitationUrl: isObj(elicitation) && isObj(elicitation.url),
     ...(typeof p.protocolVersion === "string" ? { protocolVersion: p.protocolVersion } : {}),
     ...(typeof info.name === "string" ? { clientName: info.name.slice(0, 80) } : {}),
   };
@@ -63,6 +64,15 @@ export async function storeReplies(userId: string, replies: Json[]) {
       .values({ id: r.id, userId, payload: r })
       .onConflictDoNothing();
   }
+}
+
+/** Collect (and remove) the client's answer to one of our requests, only if it came from this person. */
+async function takeReply(id: string, userId: string) {
+  const [row] = await db
+    .delete(schema.mcpReplies)
+    .where(and(eq(schema.mcpReplies.id, id), eq(schema.mcpReplies.userId, userId)))
+    .returning();
+  return row;
 }
 
 export type Confirmation = { confirmed: boolean; reason: "accepted" | "declined" | "cancelled" | "timeout" | "error" };
@@ -98,10 +108,7 @@ export async function askPersonToConfirm(
   }
   const deadline = Date.now() + (opts.timeoutMs ?? 45_000);
   while (Date.now() < deadline) {
-    const [row] = await db
-      .delete(schema.mcpReplies)
-      .where(and(eq(schema.mcpReplies.id, id), eq(schema.mcpReplies.userId, userId)))
-      .returning();
+    const row = await takeReply(id, userId);
     if (row) return readAnswer(row.payload as Json);
     await new Promise((r) => setTimeout(r, opts.pollMs ?? 400));
   }
@@ -116,3 +123,44 @@ export function readAnswer(reply: Json): Confirmation {
   if (action !== "accept") return { confirmed: false, reason: "cancelled" };
   return isObj(content) && content.confirm === true ? { confirmed: true, reason: "accepted" } : { confirmed: false, reason: "declined" };
 }
+
+/**
+ * URL mode: send the person to dabba's own approval page (signed in, twice above ₹2,000). The
+ * client's "accept" only means the page was opened, so it confirms nothing by itself: only the
+ * person's approval recorded on that page does. Decline or cancel stops early; otherwise this
+ * waits for the page until the timeout.
+ */
+export async function askPersonViaPage(
+  send: (message: Json) => Promise<void>,
+  userId: string,
+  confirmationId: string,
+  page: { url: string; message: string },
+  opts: { timeoutMs?: number; pollMs?: number } = {},
+): Promise<Confirmation> {
+  const id = `${ID_PREFIX}${randomBytes(12).toString("base64url")}`;
+  try {
+    await send({ jsonrpc: "2.0", id, method: "elicitation/create", params: { mode: "url", message: page.message, url: page.url, elicitationId: id } });
+  } catch {
+    return { confirmed: false, reason: "error" };
+  }
+  const deadline = Date.now() + (opts.timeoutMs ?? 100_000);
+  while (Date.now() < deadline) {
+    const [c] = await db
+      .select({ approvedAt: schema.confirmations.approvedAt, declinedAt: schema.confirmations.declinedAt })
+      .from(schema.confirmations)
+      .where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, userId)));
+    if (c?.approvedAt) return { confirmed: true, reason: "accepted" };
+    if (c?.declinedAt) return { confirmed: false, reason: "declined" };
+    const reply = await takeReply(id, userId);
+    if (reply) {
+      const r = (reply.payload as Json).result;
+      const action = isObj(r) ? r.action : undefined;
+      if (action === "decline") return { confirmed: false, reason: "declined" };
+      if (action !== "accept") return { confirmed: false, reason: "cancelled" };
+      // accept: the page is open; keep waiting for the person's answer on it.
+    }
+    await new Promise((res) => setTimeout(res, opts.pollMs ?? 500));
+  }
+  return { confirmed: false, reason: "timeout" };
+}
+

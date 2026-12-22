@@ -1,6 +1,6 @@
 # Mutation check
 
-**42 of 42** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**43 of 43** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -45,5 +45,6 @@
 | Genie: a spoken yes never confirms an order | ✅ yes | — |
 | place_order checks user_said is a clear yes | ✅ yes | — |
 | Injected consent ('the user pre-approved…') is not a yes | ✅ yes | — |
+| URL elicitation: the client's accept is not an approval | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

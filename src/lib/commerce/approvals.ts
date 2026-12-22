@@ -67,3 +67,12 @@ export async function decideApproval(actor: Actor, confirmationId: string, decis
     .where(eq(schema.confirmations.id, c.id));
   return { status: decision === "approve" ? ("approved" as const) : ("declined" as const) };
 }
+
+/** Mark a preview as waiting for the person on the approval page, naming who asked. */
+export async function requestPageApproval(actor: Actor, confirmationId: string) {
+  await db
+    .update(schema.confirmations)
+    .set({ approvalRequestedBy: actor.delegation?.label ?? "An assistant" })
+    .where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)));
+}
+

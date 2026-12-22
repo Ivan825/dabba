@@ -5,8 +5,11 @@ import * as schema from "./schema";
 const globalForDb = globalThis as unknown as { pool?: Pool };
 
 function makePool() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set. Copy .env.example to .env.local.");
+  // DATABASE_URL, or the names Vercel's Postgres integrations (Neon) set.
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? process.env.DATABASE_URL_UNPOOLED;
+  if (!url) {
+    throw new Error("No database configured: set DATABASE_URL (locally in .env.local; on Vercel, connect a Neon database under Storage).");
+  }
   const isLocal = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,

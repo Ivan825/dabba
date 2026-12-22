@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **More of Genie's reply checked against code**: a dish called free of an allergen the data can't check ("sesame-free"), or a stated total that isn't the preview's, now gets a correction like a false "placed" claim; hedged sentences ("we can't confirm it's sesame-free") are left alone.
+- **Genie budget caps that can't be drained**: a site-wide daily cap on top of the per-account one (guests get half), and at most 8 tool calls per model reply.
+- **Daily check of the live site** (GitHub Actions, 09:00 IST, and on demand): the full smoke test including signed-in pages.
 - **Allergens a dish's name implies are enforced, not only its label**: the dataset audit (`pnpm audit:data`) found one gap, every Bhel Puri (64 dishes) missing the gluten label that every Pani Puri has, so a gluten-free person was shown Bhel Puri as safe. Names that say puri, naan, paneer, prawn, kaju and the like now add a `may_contain` entry that every check treats as an allergen; labels are untouched.
 - **An assistant may cancel only orders it placed**; the person can still cancel any order on dabba. Assistant spend limits now cover a rolling 24 hours instead of resetting at midnight (no 23:59 + 00:01 double spend).
 - **Evals log which code guards fired** during the run (from the server's guardrail log), next to the pass rates.
@@ -32,7 +35,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
 - **Household orders**: people you order for, each with their own diet and allergies (Profile page). `for_member` on `search_restaurants`, `get_menu` and `add_to_cart`; each dish is checked against everyone it is for at add, preview and place; members can only be set by the person. Held-out case H16 and a mutation for it.
-- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (34/34 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (37/37 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
 - "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).

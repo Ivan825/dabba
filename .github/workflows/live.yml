@@ -1,0 +1,25 @@
+name: Live site
+
+# Checks the deployed demo every day through judging, and on demand: pages (public and signed in
+# as a demo account), deep health, OAuth and JWKS metadata, the client-metadata fetch, and an
+# eval-token → /mcp → search → preview flow. A failure shows up as a failed run on the Actions tab.
+on:
+  schedule:
+    - cron: "30 3 * * *" # 09:00 IST
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm smoke
+        env:
+          BASE_URL: https://dabba-lake.vercel.app

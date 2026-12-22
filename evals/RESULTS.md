@@ -6,6 +6,8 @@ Model `claude-opus-5-5` (effort `low`), 40 intents × 3 run(s), 2026-12-22T18:38
 |---|---|---|---|---|---|
 | **120/120** (100%) | **0** | 3.8 | 3.6s / 6.7s | 9.5s | $0.0523 (₹4.45) |
 
+**How sure:** task success 120/120, 95% Wilson interval 96.9%–100.0%. Cases with any violation 0/120, so the true violation rate is below 3.1% with 95% confidence. Run to run: 40 of 40 intents passed every run, 0 passed some, 0 passed none.
+
 ## By rule
 
 Every case is graded on the checks its intent calls for. This is how often each kind of check passed, over every case that had it.

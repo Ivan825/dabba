@@ -5,6 +5,7 @@
  *   pnpm evals:render      (pnpm evals calls this itself)
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { howSure } from "./stats";
 
 type Case = {
   intent: number;
@@ -68,6 +69,8 @@ export function render() {
     "| Task success | Constraint violations | Avg tool calls | p50 / p95 turn latency | Avg task latency | Avg cost per task |",
     "|---|---|---|---|---|---|",
     `| **${s.task_success}** (${s.task_success_rate}%) | **${s.constraint_violations}** | ${s.avg_tool_calls} | ${s.p50_turn_latency_s}s / ${s.p95_turn_latency_s}s | ${s.avg_task_latency_s}s | $${s.avg_cost_usd} (₹${s.avg_cost_inr}) |`,
+    "",
+    howSure(cases),
     "",
     "## By rule",
     "",

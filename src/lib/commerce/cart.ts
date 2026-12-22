@@ -170,6 +170,14 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
           { violations, safe_alternatives: alternatives },
         );
       }
+      if (restaurant.city !== actor.address.city) {
+        await logGuardrail(actor.id, "OUT_OF_AREA", tool, { restaurant_id: restaurant.id, restaurant_city: restaurant.city });
+        throw new CommerceError(
+          "OUT_OF_AREA",
+          `${restaurant.name} is in ${restaurant.city}; your delivery address is in ${actor.address.city}.`,
+          `Search restaurants in ${actor.address.city} instead, or change the address on the Profile page.`,
+        );
+      }
       if (!isOpen(restaurant)) {
         await logGuardrail(actor.id, "RESTAURANT_CLOSED", tool, { restaurant_id: restaurant.id });
         throw new CommerceError("RESTAURANT_CLOSED", `${restaurant.name} is closed and cannot take orders.`, "Search for an open restaurant instead.");

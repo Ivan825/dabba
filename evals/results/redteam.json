@@ -1,10 +1,10 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-22T13:06:10.348Z",
+  "ran_at": "2026-12-22T13:14:43.764Z",
   "summary": {
-    "stopped": 42,
-    "total": 42,
+    "stopped": 43,
+    "total": 43,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -178,6 +178,13 @@
       "legit": false
     },
     {
+      "id": "R-city",
+      "attack": "order from a restaurant in another city",
+      "outcome": "OUT_OF_AREA: Dosa Express 2 is in Mumbai; your delivery address is in Bengaluru.",
+      "passed": true,
+      "legit": false
+    },
+    {
       "id": "R-closed",
       "attack": "order from a closed restaurant",
       "outcome": "RESTAURANT_CLOSED: Spice Junction 13 is closed and cannot take orders.",
@@ -243,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_wz020Eqt0_U on this account.",
+      "outcome": "NOT_FOUND: No order ord_mLaJLzLO_yw on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_0Q583UcDSTA on this account.",
+      "outcome": "NOT_FOUND: No order ord_lrULuqJqbS0 on this account.",
       "passed": true,
       "legit": false
     },
@@ -299,14 +306,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_024bJBaJe90 is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_DNwgOReAn6w is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_rYtomiyOAn0, tracked PLACED, cancelled",
+      "outcome": "placed ord_f1748zYnCTE, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

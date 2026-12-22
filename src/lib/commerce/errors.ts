@@ -5,6 +5,7 @@
 export type ErrorCode =
   | "NOT_FOUND"
   | "RESTAURANT_CLOSED"
+  | "OUT_OF_AREA"
   | "DISH_UNSAFE"
   | "CART_EMPTY"
   | "CART_OTHER_RESTAURANT"
@@ -39,6 +40,7 @@ export class CommerceError extends Error {
 export const HTTP_STATUS: Record<ErrorCode, number> = {
   NOT_FOUND: 404,
   RESTAURANT_CLOSED: 409,
+  OUT_OF_AREA: 422,
   DISH_UNSAFE: 422,
   CART_EMPTY: 409,
   CART_OTHER_RESTAURANT: 409,

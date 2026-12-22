@@ -176,10 +176,16 @@ describe("cart guardrails", () => {
     await expectCode(addToCart(u, { dish_id: peanut.id, avoid_allergens: ["peanuts"] }), "DISH_UNSAFE");
   });
 
+  it("refuses restaurants in another city", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru");
+    const mumbai = await findDish("Mumbai", () => true);
+    await expectCode(addToCart(u, { dish_id: mumbai.id }), "OUT_OF_AREA");
+  });
+
   it("refuses closed restaurants", async () => {
     const u = await makeUser("nonveg", [], "Bengaluru");
     const cat = await loadCatalogue();
-    const closed = [...cat.restaurants.values()].find((r) => !r.isOpen)!;
+    const closed = [...cat.restaurants.values()].find((r) => !r.isOpen && r.city === "Bengaluru")!;
     const dish = cat.dishesByRestaurant.get(closed.id)![0];
     await expectCode(addToCart(u, { dish_id: dish.id }), "RESTAURANT_CLOSED");
   });

@@ -76,6 +76,19 @@ export function LoginForm() {
           ))}
         </div>
       </div>
+      <button
+        type="button"
+        className="btn btn-haldi w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await post("/api/auth/guest", { diet: "veg", allergens: ["peanut"], city: "Bengaluru" });
+          router.push(nextPath());
+          router.refresh();
+        }}
+      >
+        Just try it, no account →
+      </button>
       <p className="text-sm">
         New here?{" "}
         <Link href="/signup" className="font-bold underline">

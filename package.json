@@ -15,7 +15,8 @@
     "db:setup": "pnpm db:migrate && pnpm db:seed",
     "vercel-build": "pnpm db:migrate && pnpm db:seed && next build",
     "redteam": "tsx evals/redteam.ts",
-    "evals": "tsx --env-file-if-exists=.env.local evals/run.ts"
+    "evals": "tsx --env-file-if-exists=.env.local evals/run.ts",
+    "baselines": "tsx --env-file-if-exists=.env.local evals/baselines.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

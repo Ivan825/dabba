@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AddButton } from "@/components/add-button";
+import { StartGroupButton } from "@/components/start-group-button";
 import { Spice, TiffinCart, VegMark } from "@/components/genie/pieces";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
@@ -33,6 +34,7 @@ export default async function Menu({ params }: { params: Promise<{ id: string }>
             </p>
             <p className="mt-2 text-sm">{r.description}</p>
             {r.data_notice && <p className="mt-2 text-xs font-bold text-chilli">🛡 {r.data_notice}</p>}
+            {r.is_open && <StartGroupButton restaurantId={r.restaurant_id} />}
           </div>
           {menu.closed_notice && <p className="sticker mt-4 bg-steel p-3 font-semibold">{menu.closed_notice}</p>}
           <h2 className="display mt-6 text-2xl font-extrabold">Safe for you ({menu.dishes.length})</h2>

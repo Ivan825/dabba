@@ -15,6 +15,13 @@
       "when": 1797943655270,
       "tag": "0001_wakeful_thunderbird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797944875142,
+      "tag": "0002_hot_quentin_quire",
+      "breakpoints": true
     }
   ]
 }

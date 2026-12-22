@@ -340,3 +340,36 @@ export const conversationMessages = pgTable(
   },
   (t) => [uniqueIndex("conversation_messages_seq_idx").on(t.conversationId, t.seq)],
 );
+
+// ─── Group orders ────────────────────────────────────────────────────────────
+
+/** A shared link where friends add dishes to the host's cart. The order is still the host's. */
+export const groupOrders = pgTable("group_orders", {
+  id: text("id").primaryKey(), // grp_…
+  hostId: uuid("host_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id")
+    .notNull()
+    .references(() => restaurants.id),
+  status: text("status").$type<"open" | "closed">().notNull().default("open"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const groupItems = pgTable(
+  "group_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    guestName: text("guest_name").notNull(),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("group_items_group_idx").on(t.groupId)],
+);

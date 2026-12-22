@@ -140,7 +140,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Voice in and out (Web Speech, en-IN) | ✅ |
 | Bonus | Hinglish (understood and answered; "haan, kar do" counts as yes) | ✅ |
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
-| Bonus | Group orders from a shared link | 🛠 in progress |
+| Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host previews and confirms | ✅ |
 
 ## Evals
 

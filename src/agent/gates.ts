@@ -140,3 +140,25 @@ export function decideRelaxedAdd(dishId: string | undefined, offeredThisTurn: Re
   };
 }
 
+/** Words that name the order itself ("place it", "order kar do"): a yes to the preview even after a detour. */
+const EXPLICIT_PLACE = /\b(place (it|the order|my order|order)|order (it|now|karo|kar do|kardo)|book it|confirm (the |my )?order|go ahead and (order|place))\b/;
+export function isExplicitPlace(text: string): boolean {
+  return EXPLICIT_PLACE.test(norm(text));
+}
+
+/**
+ * Does this yes confirm the waiting preview? A bare "yes" only does when the preview (or the
+ * second ask above ₹2,000) was the last thing Genie asked about. After a detour ("is it spicy?"
+ * … "want something milder?") a bare "yes" answers that question, not the order; "place it"
+ * still names the order and counts.
+ */
+export function yesConfirmsPreview(pending: Pick<PendingConfirmation, "awaitingYes"> | null, text: string): boolean {
+  if (!pending || !isAffirmative(text)) return false;
+  return pending.awaitingYes !== false || isExplicitPlace(text);
+}
+
+/** After a turn: is the preview still the open question? */
+export function stillAwaitingYes(turn: { previewShown: boolean; askedAgain: boolean; countedYes: boolean; wanderedOff: boolean }): boolean {
+  return turn.previewShown || turn.askedAgain || (turn.countedYes && !turn.wanderedOff);
+}
+

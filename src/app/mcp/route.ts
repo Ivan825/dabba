@@ -2,6 +2,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { actorFromBearer, rateLimit } from "@/lib/auth";
 import { baseUrl } from "@/lib/http";
 import { corsHeaders, originAllowed, requestOrigin } from "@/lib/origin";
+import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import { askPersonToConfirm, capsFromInitialize, onlyResponses, rememberClientCaps, storeReplies } from "@/lib/mcp-elicit";
 import { createTwiggyServer } from "@/mcp/server";
 
 /**
@@ -17,7 +19,8 @@ function originRefused(req: Request): Response | null {
   );
 }
 
-async function handle(req: Request): Promise<Response> {
+async function handle(incoming: Request): Promise<Response> {
+  let req = incoming;
   // Checked before anything else, as the Streamable HTTP transport requires.
   const refused = originRefused(req);
   if (refused) return refused;
@@ -40,21 +43,53 @@ async function handle(req: Request): Promise<Response> {
     return Response.json({ jsonrpc: "2.0", error: { code: -32002, message: "Too many requests; slow down." }, id: null }, { status: 429, headers: cors });
   }
 
-  const server = createTwiggyServer(actor);
+  // Read the body once: elicitation replies are stored, initialize capabilities remembered.
+  let parsedBody: unknown;
+  if (req.method === "POST") {
+    const text = await req.text();
+    try {
+      parsedBody = JSON.parse(text);
+    } catch {
+      parsedBody = undefined;
+    }
+    const replies = onlyResponses(parsedBody);
+    if (replies) {
+      // A client answering one of our elicitations; the call waiting for it may be on another instance.
+      await storeReplies(actor.id, replies);
+      return new Response(null, { status: 202, headers: cors });
+    }
+    const caps = capsFromInitialize(Array.isArray(parsedBody) ? parsedBody[0] : parsedBody);
+    if (caps && actor.delegation) await rememberClientCaps(actor.delegation.tokenId, caps);
+    if (parsedBody === undefined) req = new Request(req.url, { method: "POST", headers: req.headers, body: text });
+  }
+
+  // Clients that can show a form get an SSE response, so the server can ask the person directly
+  // (₹2,000 second confirmation). Everyone else gets plain JSON, as before.
+  const canElicit = !!actor.delegation?.clientCaps?.elicitationForm;
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless: any instance can serve any request
-    enableJsonResponse: true,
+    enableJsonResponse: !canElicit,
+  });
+  const server = createTwiggyServer(actor, {
+    ...(canElicit
+      ? { askPerson: (form, relatedRequestId) => askPersonToConfirm((m) => transport.send(m as JSONRPCMessage, { relatedRequestId }), actor.id, form, { timeoutMs: Number(process.env.MCP_ELICIT_TIMEOUT_MS ?? 45_000) }) }
+      : {}),
   });
   await server.connect(transport);
   try {
-    const res = await transport.handleRequest(req);
+    const res = await transport.handleRequest(req, parsedBody !== undefined ? { parsedBody } : undefined);
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
   } finally {
-    // JSON responses are complete when returned, so the per-request server can go.
-    void server.close();
+    // A JSON response is complete when returned, so the per-request server can go. An SSE
+    // response is still being written (and may be waiting for the person); the transport closes
+    // its stream when the last response is sent.
+    if (!canElicit) void server.close();
   }
 }
+
+/** Long enough for a person to answer the ₹2,000 confirmation form (45 s) and the order to be placed. */
+export const maxDuration = 60;
 
 export const POST = handle;
 export const GET = handle;

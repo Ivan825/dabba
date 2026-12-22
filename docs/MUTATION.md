@@ -1,6 +1,6 @@
 # Mutation check
 
-**25 of 25** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**28 of 28** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -28,5 +28,8 @@
 | Genie: 'yes but…' is not a yes | ✅ yes | — |
 | Genie: a relaxed suggestion waits for the person | ✅ yes | — |
 | Hindi: "मूंगफली नहीं" is read as an allergy | ✅ yes | — |
+| Genie: a bare yes after a detour is not a yes to the order | ✅ yes | — |
+| Elicitation: only an explicit confirm: true counts | ✅ yes | — |
+| Elicitation: an answer only counts from the same person | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

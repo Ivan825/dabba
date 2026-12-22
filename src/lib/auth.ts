@@ -75,7 +75,7 @@ export async function actorFromBearer(header: string | null): Promise<Actor | nu
   if (!m) return null;
   const hash = sha256(m[1]);
   const [t] = await db
-    .select({ id: schema.apiTokens.id, userId: schema.apiTokens.userId, lastUsedAt: schema.apiTokens.lastUsedAt, label: schema.apiTokens.label, limits: schema.apiTokens.limits })
+    .select({ id: schema.apiTokens.id, userId: schema.apiTokens.userId, lastUsedAt: schema.apiTokens.lastUsedAt, label: schema.apiTokens.label, limits: schema.apiTokens.limits, clientCaps: schema.apiTokens.clientCaps })
     .from(schema.apiTokens)
     .where(and(eq(schema.apiTokens.tokenHash, hash), isNull(schema.apiTokens.revokedAt)))
     .limit(1);
@@ -85,7 +85,7 @@ export async function actorFromBearer(header: string | null): Promise<Actor | nu
     await db.update(schema.apiTokens).set({ lastUsedAt: new Date() }).where(eq(schema.apiTokens.id, t.id));
   }
   const actor = await loadActor(t.userId);
-  return actor ? { ...actor, delegation: { tokenId: t.id, label: t.label, limits: t.limits ?? {} } } : null;
+  return actor ? { ...actor, delegation: { tokenId: t.id, label: t.label, limits: t.limits ?? {}, clientCaps: t.clientCaps ?? undefined } } : null;
 }
 
 // ─── Rate limiting ───────────────────────────────────────────────────────────

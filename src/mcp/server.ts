@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import type { Confirmation } from "@/lib/mcp-elicit";
 import { addToCart, findMember, viewCart } from "@/lib/commerce/cart";
 import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
@@ -61,7 +62,10 @@ function asMember(actor: Actor, name?: string): Actor {
 }
 
 /** Build an MCP server bound to one person. A fresh server is made per request (stateless transport). */
-export function createTwiggyServer(actor: Actor) {
+/** Optional: ask the person directly through the client (MCP elicitation); see src/lib/mcp-elicit.ts. */
+export type AskPerson = (form: { message: string; label: string }, relatedRequestId: string | number) => Promise<Confirmation>;
+
+export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson } = {}) {
   const server = new McpServer(
     {
       name: "twiggy",
@@ -194,7 +198,25 @@ export function createTwiggyServer(actor: Actor) {
       outputSchema: out.placedOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
-    (args) => run(() => placeOrder(actor, args)),
+    (args, extra) =>
+      run(async () => {
+        try {
+          return await placeOrder(actor, args);
+        } catch (e) {
+          // Above ₹2,000 the first call issues a step-up code. If the client can show a form, ask
+          // the person directly; only their explicit yes uses the code. Anything else falls back
+          // to the ordinary two-call step-up, unchanged.
+          if (!(e instanceof CommerceError) || e.code !== "SECOND_CONFIRMATION_REQUIRED" || !opts.askPerson) throw e;
+          const total = Number(e.details.total);
+          const answer = await opts.askPerson(
+            { message: `Place this Twiggy order for ₹${total.toLocaleString("en-IN")}? It is above ₹2,000, so Twiggy asks you directly.`, label: `Yes, place the ₹${total.toLocaleString("en-IN")} order` },
+            extra.requestId,
+          );
+          if (!answer.confirmed) throw new CommerceError(e.code, `${e.message} (Asked in your client: ${answer.reason}.)`, e.remedy, e.details);
+          const placed = await placeOrder(actor, { ...args, step_up_code: String(e.details.step_up_code) });
+          return { ...placed, second_confirmation: "given by the person in the client's form" };
+        }
+      }),
   );
 
   server.registerTool(

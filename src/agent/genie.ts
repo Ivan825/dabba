@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, yesConfirmsPreview } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -117,7 +117,7 @@ async function recordSpend(userId: string, u: Usage, usd: number) {
 
 // ─── Per-turn context, sent as a system message that clears after this turn ──
 
-async function turnContext(actor: Actor, limits: SessionLimits, pending: PendingConfirmation | null, saidYes: boolean) {
+async function turnContext(actor: Actor, limits: SessionLimits, pending: PendingConfirmation | null, saidYes: boolean, yesAfterDetour = false) {
   const now = istNow();
   const slot = mealSlot(now.hour);
   const [weather, usual] = await Promise.all([cityWeather(actor.address.city), usualOrders(actor)]);
@@ -157,7 +157,9 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
     lines.push(
       saidYes
         ? `The person just said yes to the preview (confirmation ${pending.confirmationId}, ₹${pending.total}). ${pending.total > 2000 && pending.yeses < 2 ? "It is above ₹2,000: ask once more, stating the amount." : "You may place it now."}`
-        : `An order preview (₹${pending.total}) is waiting for the person's yes. Do not place it unless they say yes.`,
+        : yesAfterDetour
+          ? `The person said yes, but your last message was about something else, so in code it is NOT a yes to the order preview (₹${pending.total}). Answer what they agreed to; if you want to place the order, ask about the order itself.`
+          : `An order preview (₹${pending.total}) is waiting for the person's yes. Do not place it unless they say yes.`,
     );
   }
   return lines.join("\n");
@@ -180,6 +182,8 @@ export async function runGenieTurn(opts: {
   let finalText = "";
   let placedOrderId: string | undefined;
   let blockedPlace = 0;
+  // What this turn did, to decide whether the preview is still the open question afterwards.
+  const turn = { previewShown: false, askedAgain: false, countedYes: false, wanderedOff: false };
   // Dishes offered this turn only as "closest if you relax": the person must agree before one is added.
   const relaxOffered = new Map<string, string>();
   let infraError: string | undefined;
@@ -196,7 +200,11 @@ export async function runGenieTurn(opts: {
   }
 
   // 1. Code reads the message before the model does: stated limits and whether it is a yes.
-  const saidYes = isAffirmative(userText);
+  // A yes only confirms the preview if the preview was the open question (see yesConfirmsPreview).
+  const pendingBefore: PendingConfirmation | null = conv.pending ?? null;
+  const saidYes = yesConfirmsPreview(pendingBefore, userText);
+  const yesAfterDetour = !!pendingBefore && !saidYes && isAffirmative(userText);
+  turn.countedYes = saidYes;
   const applied = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText));
   const limits = applied.limits;
   if (applied.raisedPrice) {
@@ -222,7 +230,7 @@ export async function runGenieTurn(opts: {
   const ctxMsg: BetaMessageParam = {
     role: "system",
     clear_at: "next_user_message",
-    content: await turnContext(actor, limits, pending, saidYes),
+    content: await turnContext(actor, limits, pending, saidYes, yesAfterDetour),
   };
   for (const m of [userMsg, ctxMsg]) {
     messages.push(m);
@@ -304,6 +312,7 @@ export async function runGenieTurn(opts: {
           const decision = decidePlace(pending, args.confirmation_id as string | undefined, saidYes);
           if (!decision.allow) {
             blockedPlace++;
+            if (decision.askAgain) turn.askedAgain = true;
             await logGuardrail(actor.id, "GENIE_PLACE_BLOCKED", "place_order", { reason: decision.reason });
             const result = { error: "NEEDS_PERSON_CONFIRMATION", message: decision.reason };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
@@ -349,6 +358,8 @@ export async function runGenieTurn(opts: {
         emit({ type: "tool_result", id: use.id, name: use.name, ok, result: parsed, ms: Date.now() - t0, guarded });
 
         // 4. Keep the code's view of the confirmation in step with the server's.
+        if (["search_restaurants", "get_menu", "add_to_cart", "track_order", "cancel_order"].includes(use.name)) turn.wanderedOff = true;
+        if (ok && use.name === "preview_order") turn.previewShown = true;
         if (ok && use.name === "search_restaurants") {
           for (const c of (parsed as { closest_if_you_relax?: { dish_id: string; relaxes: string }[] }).closest_if_you_relax ?? []) {
             if (c.relaxes !== "fits") relaxOffered.set(c.dish_id.toUpperCase(), c.relaxes);
@@ -393,6 +404,15 @@ export async function runGenieTurn(opts: {
   } finally {
     await mcp.close().catch(() => {});
     await server.close().catch(() => {});
+  }
+
+  // The preview stays the open question only if this turn was about it.
+  if (pending && !placedOrderId) {
+    const awaitingYes = stillAwaitingYes(turn);
+    if (pending.awaitingYes !== awaitingYes) {
+      pending = { ...pending, awaitingYes };
+      await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
+    }
   }
 
   // 5. Check the reply against what actually happened.

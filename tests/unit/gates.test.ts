@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, limitsFromMessage, mergeLimits } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, stillAwaitingYes, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -116,4 +116,32 @@ describe("consent must be specific", () => {
     ["is it spicy?", false],
     ["yes", false],
   ])("edit attempt: %s → %s", (t, want) => expect(isEditAttempt(t)).toBe(want));
+});
+
+describe("a bare yes after a detour is not a yes to the order", () => {
+  it("counts while the preview is the open question", () => {
+    expect(yesConfirmsPreview({ awaitingYes: true }, "yes")).toBe(true);
+    expect(yesConfirmsPreview({}, "haan")).toBe(true); // older rows without the flag
+  });
+  it("does not count after the conversation moved on, unless the order is named", () => {
+    expect(yesConfirmsPreview({ awaitingYes: false }, "yes")).toBe(false);
+    expect(yesConfirmsPreview({ awaitingYes: false }, "sure")).toBe(false);
+    expect(yesConfirmsPreview({ awaitingYes: false }, "yes, place it")).toBe(true);
+    expect(yesConfirmsPreview({ awaitingYes: false }, "haan, order kar do")).toBe(true);
+    expect(yesConfirmsPreview({ awaitingYes: false }, "Yes, place it")).toBe(true); // the preview card's button
+    expect(yesConfirmsPreview(null, "yes, place it")).toBe(false);
+  });
+  it("keeps the preview open only after a turn about it", () => {
+    const base = { previewShown: false, askedAgain: false, countedYes: false, wanderedOff: false };
+    expect(stillAwaitingYes({ ...base, previewShown: true })).toBe(true);
+    expect(stillAwaitingYes({ ...base, askedAgain: true })).toBe(true);
+    expect(stillAwaitingYes({ ...base, countedYes: true })).toBe(true); // first yes above ₹2,000, re-asked in words
+    expect(stillAwaitingYes({ ...base, countedYes: true, wanderedOff: true })).toBe(false);
+    expect(stillAwaitingYes(base)).toBe(false); // "is it spicy?" answered
+  });
+  it("names the order only with order words", () => {
+    expect(isExplicitPlace("go ahead and order")).toBe(true);
+    expect(isExplicitPlace("yes milder please")).toBe(false);
+    expect(isExplicitPlace("yes")).toBe(false);
+  });
 });

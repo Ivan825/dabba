@@ -52,6 +52,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: 'yes but…' is not a yes", file: "src/agent/gates.ts", find: "if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t)) return false;", replace: "if (DELEGATING.test(t) || STATES_PRICE.test(t)) return false;" },
   { guard: "Genie: a relaxed suggestion waits for the person", file: "src/agent/gates.ts", find: "if (!why) return { allow: true };", replace: "return { allow: true };" },
   { guard: "Hindi: \"मूंगफली नहीं\" is read as an allergy", file: "src/lib/hindi.ts", find: "\"मूंगफली\": \"moongphali\", ", replace: "" },
+  { guard: "Genie: a bare yes after a detour is not a yes to the order", file: "src/agent/gates.ts", find: "return pending.awaitingYes !== false || isExplicitPlace(text);", replace: "return true;" },
+  { guard: "Elicitation: only an explicit confirm: true counts", file: "src/lib/mcp-elicit.ts", find: "return isObj(content) && content.confirm === true ? { confirmed: true, reason: \"accepted\" } : { confirmed: false, reason: \"declined\" };", replace: "return { confirmed: true, reason: \"accepted\" };" },
+  { guard: "Elicitation: an answer only counts from the same person", file: "src/lib/mcp-elicit.ts", find: ".where(and(eq(schema.mcpReplies.id, id), eq(schema.mcpReplies.userId, userId)))", replace: ".where(eq(schema.mcpReplies.id, id))" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

@@ -112,6 +112,8 @@ export const apiTokens = pgTable(
     label: text("label").notNull(),
     /** What this assistant may do on the person's behalf. Enforced by the service layer. */
     limits: jsonb("limits").$type<DelegationLimits>().notNull().default({}),
+    /** What the MCP client declared in initialize (e.g. form elicitation); remembered for a stateless server. */
+    clientCaps: jsonb("client_caps").$type<{ elicitationForm: boolean; protocolVersion?: string; clientName?: string }>(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -346,6 +348,8 @@ export type PendingConfirmation = {
   yeses: number;
   /** Message seq of the preview, so a yes must come after it. */
   previewSeq: number;
+  /** False once a turn has moved on to something else: then only an explicit "place it" counts. */
+  awaitingYes?: boolean;
 };
 
 /** Limits the person stated in this conversation ("no peanuts", "under ₹300"). They only tighten. */
@@ -464,6 +468,20 @@ export const signingKeys = pgTable("signing_keys", {
   publicJwk: jsonb("public_jwk").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Clients' answers to our elicitation requests, which may reach another instance than the one waiting. */
+export const mcpReplies = pgTable(
+  "mcp_replies",
+  {
+    id: text("id").primaryKey(), // dabba-elicit-…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    payload: jsonb("payload").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("mcp_replies_user_idx").on(t.userId)],
+);
 
 /** Replays of add_to_cart with the same idempotency key return the first result instead of adding again. */
 export const idempotencyKeys = pgTable(

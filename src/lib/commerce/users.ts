@@ -15,7 +15,7 @@ export type Actor = {
   preferences: Preferences;
   household: HouseholdMember[];
   /** Set when an assistant acts through an MCP token: which one, and its limits. */
-  delegation?: { tokenId: string; label: string; limits: DelegationLimits };
+  delegation?: { tokenId: string; label: string; limits: DelegationLimits; clientCaps?: { elicitationForm: boolean; protocolVersion?: string; clientName?: string } };
 };
 
 export async function loadActor(userId: string): Promise<Actor | null> {

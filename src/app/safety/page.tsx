@@ -21,7 +21,7 @@ const RULES = [
   },
   {
     t: "Above ₹2,000, the server asks twice",
-    d: "The first place_order call places nothing, whatever it claims, and returns a one-time code bound to that preview. Only a second call with the code, after a second yes, places the order. Genie's code counts the two yeses; the in-chat card makes them two taps.",
+    d: "The first place_order call places nothing, whatever it claims, and returns a one-time code bound to that preview. Only a second call with the code, after a second yes, places the order. Genie's code counts the two yeses; the in-chat card makes them two taps; assistants that support MCP forms show you a yes/no question only you can answer.",
     code: "src/lib/commerce/orders.ts · placeOrder()",
   },
   {
@@ -31,7 +31,7 @@ const RULES = [
   },
   {
     t: "A yes is read by code",
-    d: "Genie decides whether you said yes with a deterministic check (English and Hinglish), not by asking the model. \"Yes but make it two\" is an edit, not a yes.",
+    d: "Genie decides whether you said yes with a deterministic check (English and Hinglish), not by asking the model. \"Yes but make it two\" is an edit, not a yes. After a detour (\"is it spicy?\" … \"want something milder?\"), a bare yes answers that question, not the order. Hindi in Devanagari (\"हाँ\") is read the same way.",
     code: "src/agent/gates.ts · isAffirmative()",
   },
   {

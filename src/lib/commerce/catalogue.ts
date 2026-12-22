@@ -329,8 +329,20 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     return b.score - a.score || b.r.rating - a.r.rating || a.travel - b.travel;
   });
 
+  // If nothing matched here, say whether the dish exists in other cities (and so is just not sold here).
+  let elsewhere: { city: string; restaurants: number }[] | undefined;
+  if (results.length === 0 && qTokens.length > 0) {
+    const counts = new Map<string, number>();
+    for (const r of cat.restaurants.values()) {
+      if (r.city === city) continue;
+      if ((cat.dishesByRestaurant.get(r.id) ?? []).some((d) => matchScore(qTokens, d, r) > 0)) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
+    }
+    if (counts.size) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
+  }
+
   return {
     city,
+    ...(elsewhere ? { not_sold_here_but_in: elsewhere } : {}),
     applied: {
       diet,
       avoid_allergens: avoid,
@@ -362,7 +374,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     hidden_by_your_rules: excluded,
     note:
       results.length === 0
-        ? explainEmpty(excluded, diet, avoid)
+        ? elsewhere && Object.values(excluded).every((n) => n === 0)
+          ? `Nothing like that is sold in ${city}; it is only on menus in ${elsewhere.map((e) => e.city).join(", ")}. Twiggy delivers within a city, so suggest something similar that is sold in ${city}.`
+          : explainEmpty(excluded, diet, avoid)
         : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
   };
 }

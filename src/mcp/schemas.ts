@@ -38,6 +38,7 @@ const restaurantCore = {
 
 export const searchOutput = z.looseObject({
   city: z.string().nullable(),
+  not_sold_here_but_in: z.array(z.object({ city: z.string(), restaurants: z.number() })).optional(),
   applied: z.looseObject({ diet: z.string(), avoid_allergens: z.array(z.string()) }),
   count: z.number(),
   restaurants: z.array(

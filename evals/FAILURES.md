@@ -2,6 +2,15 @@
 
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
+
+## 5. Intent #22 run 3 "chicken biryani for two" — the scripted person never answered
+
+**Seen:** 119/120 on the three-run suite. In one run Genie found the best biryani for two came to ₹572, ₹72 over the ₹500 budget, and offered "keep it" or "switch to a ₹456 option" as a numbered list headed *Would you like to:*, with no question mark. The eval's scripted person only replied to replies containing "?", so the conversation ended without an order.
+
+**Cause:** two things. The harness recognised questions too narrowly; and Genie's reply began with an internal note ("Best: R076, D1898 …") that a person should never see.
+
+**Change:** the harness now treats "would you like / should I / shall I / which one" and numbered options as a question. Genie's prompt now forbids ids, tool names and notes to itself, and asks it to end choices with a direct question. Re-run of all five biryani intents × 2: 10/10.
+
 ## 4. Intent #34 "a dessert under 150" (Hyderabad, tree-nut allergy) — the grader was wrong
 
 **Seen:** 39/40 on the first full run. #34 failed `order_completed` and `max_total`: Genie searched nine times, ordered nothing, and said there was no dessert under ₹150 it could order, offering Idli Sambar at ₹184 instead.

@@ -51,7 +51,8 @@ export type TurnResult = {
 
 let anthropic: Anthropic | null = null;
 function client() {
-  anthropic ??= new Anthropic();
+  // A stalled stream is retried rather than hanging the chat: 60 s per attempt, two retries.
+  anthropic ??= new Anthropic({ timeout: 60_000, maxRetries: 2 });
   return anthropic;
 }
 

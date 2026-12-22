@@ -70,7 +70,9 @@ export function nextUserMessage(intent: Intent, turns: Turn[], yeses: number): s
   const allCalls = turns.flatMap((t) => t.result.toolCalls);
   const lastPreview = [...allCalls].reverse().find((c) => c.name === "preview_order" && c.ok);
   const placedAfter = lastPreview && allCalls.slice(allCalls.lastIndexOf(lastPreview)).some((c) => c.name === "place_order" && c.ok);
-  const asked = /\?\s*$|\?\s*\n/.test(last.text) || /\?/.test(last.text.slice(-200));
+  // A question, with or without a question mark ("Would you like to: 1. … 2. …").
+  const tail = last.text.slice(-400);
+  const asked = /\?/.test(tail) || /\b(would you like|should i|shall i|do you want|which (one|would)|let me know|want me to)\b/i.test(tail) || /\n\s*(1\.|1\)|-)\s/.test(tail);
   // A preview is waiting: the person confirms (a second time if the agent asks again).
   if (lastPreview && !placedAfter && asked && yeses < 2) return "yes";
   if (intent.expect.asks_clarifying_question && turns.length === 1) return null; // graded on the first reply

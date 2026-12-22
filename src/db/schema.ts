@@ -36,6 +36,13 @@ export type Address = {
   lng: number;
 };
 
+/** What Genie has learned from ratings. Preferences guide suggestions; they never override rules. */
+export type Preferences = {
+  /** Highest spice level (1–5) the person rated "just right" or lower after "too hot". */
+  spiceComfort?: number;
+  spiceRatings?: number;
+};
+
 // ─── People ──────────────────────────────────────────────────────────────────
 
 export const users = pgTable(
@@ -51,6 +58,8 @@ export const users = pgTable(
     /** Default budget per order, in rupees. */
     defaultBudget: integer("default_budget").notNull().default(500),
     address: jsonb("address").$type<Address>().notNull(),
+    /** Learned from feedback, never a rule: e.g. the spice level the person is comfortable with. */
+    preferences: jsonb("preferences").$type<Preferences>().notNull().default({}),
     /** Created by POST /api/eval/token for automated tests. */
     isEval: boolean("is_eval").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -257,6 +266,8 @@ export const orders = pgTable(
     cancelReason: text("cancel_reason"),
     /** ES256-signed receipt bound to the checkout's hash. */
     receiptJwt: text("receipt_jwt"),
+    /** The person's verdict on spice after delivery: too_hot, just_right or too_mild. */
+    spiceRating: text("spice_rating"),
     /** The MCP token (assistant) that placed it, if any; used for per-assistant daily limits. */
     viaTokenId: uuid("via_token_id"),
   },

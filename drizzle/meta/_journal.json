@@ -50,6 +50,13 @@
       "when": 1797947001946,
       "tag": "0006_common_daimon_hellstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797947351666,
+      "tag": "0007_chilly_shard",
+      "breakpoints": true
     }
   ]
 }

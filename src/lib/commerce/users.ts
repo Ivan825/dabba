@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { Address, DelegationLimits } from "@/db/schema";
+import type { Address, DelegationLimits, Preferences } from "@/db/schema";
 import type { Diet } from "@/lib/safety";
 
 /** The signed-in person, as every commerce function sees them. */
@@ -12,6 +12,7 @@ export type Actor = {
   allergens: string[];
   defaultBudget: number;
   address: Address;
+  preferences: Preferences;
   /** Set when an assistant acts through an MCP token: which one, and its limits. */
   delegation?: { tokenId: string; label: string; limits: DelegationLimits };
 };
@@ -27,6 +28,7 @@ export async function loadActor(userId: string): Promise<Actor | null> {
     allergens: u.allergens,
     defaultBudget: u.defaultBudget,
     address: u.address,
+    preferences: u.preferences ?? {},
   };
 }
 
@@ -38,6 +40,7 @@ export function profileSummary(a: Actor) {
     default_budget: a.defaultBudget,
     delivery_address: a.address.line,
     city: a.address.city,
+    ...(a.preferences.spiceComfort ? { learned: { spice_comfort: a.preferences.spiceComfort, from_ratings: a.preferences.spiceRatings ?? 0 } } : {}),
   };
 }
 

@@ -38,6 +38,7 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
   const [o, setO] = useState<OrderView>(initial);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
+  const [rated, setRated] = useState<string | null>(null);
 
   useEffect(() => {
     if (o.status === "DELIVERED" || o.status === "CANCELLED") return;
@@ -118,6 +119,33 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
           </button>
         )}
       </div>
+      {o.status === "DELIVERED" && (
+        <div className="flex flex-wrap items-center gap-2 border-t-2 border-dashed border-ink/30 px-4 py-3 text-sm">
+          {rated ? (
+            <span className="font-semibold">Noted. Genie now aims for spice ≤ {rated} 🌶 for you.</span>
+          ) : (
+            <>
+              <span className="font-bold">How was the spice?</span>
+              {[
+                ["too_hot", "🥵 Too hot"],
+                ["just_right", "😋 Just right"],
+                ["too_mild", "😐 Too mild"],
+              ].map(([v, label]) => (
+                <button
+                  key={v}
+                  className="chip bg-white hover:bg-lime"
+                  onClick={async () => {
+                    const r = await fetch(`/api/orders/${o.order_id}/rate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ spice: v }) });
+                    if (r.ok) setRated(String((await r.json()).spice_comfort));
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="px-4 pb-3 text-sm font-semibold text-chilli">{error}</p>}
       {o.simulator_speed && o.simulator_speed > 1 && !cancelled && o.status !== "DELIVERED" && (
         <p className="px-4 pb-3 text-[11px] text-muted">Demo clock runs {o.simulator_speed}× faster than real time.</p>

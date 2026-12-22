@@ -119,6 +119,11 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
     `Person: ${actor.name}. Diet: ${actor.diet}. Allergies: ${actor.allergens.length ? actor.allergens.join(", ") : "none"}. Default budget: ₹${actor.defaultBudget}. Delivers to: ${actor.address.line}.`,
     `Local time ${now.label} IST (${slot})${weather ? `; ${actor.address.city} weather: ${weather.temperatureC}°C, ${weather.description}` : ""}. If the person asks for ideas: ${suggestionHint(slot, weather)}.`,
   ];
+  if (actor.preferences.spiceComfort) {
+    lines.push(
+      `Learned from ${actor.preferences.spiceRatings ?? 1} rating(s): comfortable up to spice ${actor.preferences.spiceComfort}/5. When they don't ask for a spice level, prefer dishes at or below it (pass max_spice) and mention it briefly; if they ask for spicier, do as asked.`,
+    );
+  }
   if (usual.length) {
     lines.push(`Their usual: ${usual.map((u) => `${u.name} from ${u.restaurant} (${u.restaurantId}, ${u.dishId}, ordered ${u.times}×)`).join("; ")}. Offer it when they ask for "the usual" or want ideas.`);
   }

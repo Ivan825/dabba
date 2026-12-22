@@ -33,7 +33,7 @@ function LimitsEditor({ token, onSaved }: { token: Token; onSaved: () => void })
       }}
     >
       <label>Max per order ₹<input className="input mt-1 py-1 text-xs" type="number" value={max} onChange={(e) => setMax(e.target.value)} placeholder="any" /></label>
-      <label>Max per day ₹<input className="input mt-1 py-1 text-xs" type="number" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="any" /></label>
+      <label>Max per 24 h ₹<input className="input mt-1 py-1 text-xs" type="number" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="any" /></label>
       <label>From hour (IST)<input className="input mt-1 py-1 text-xs" type="number" min={0} max={24} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="0" /></label>
       <label>To hour (IST)<input className="input mt-1 py-1 text-xs" type="number" min={0} max={24} value={to} onChange={(e) => setTo(e.target.value)} placeholder="24" /></label>
       <div className="flex flex-wrap gap-1 sm:col-span-4">

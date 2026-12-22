@@ -10,12 +10,6 @@ import { CommerceError } from "./errors";
 import { logGuardrail, type Actor } from "./users";
 
 const istHour = (d = new Date()) => new Date(d.getTime() + 5.5 * 3600_000).getUTCHours();
-function istDayStart(d = new Date()) {
-  const ist = new Date(d.getTime() + 5.5 * 3600_000);
-  ist.setUTCHours(0, 0, 0, 0);
-  return new Date(ist.getTime() - 5.5 * 3600_000);
-}
-
 export function describeLimits(a: Actor) {
   const l = a.delegation?.limits;
   if (!l || Object.keys(l).length === 0) return null;
@@ -64,9 +58,11 @@ export async function checkOrder(a: Actor, total: number, tool: string, now = ne
     const [{ spent }] = await db
       .select({ spent: sql<number>`coalesce(sum(${schema.orders.total}), 0)::int` })
       .from(schema.orders)
-      .where(and(eq(schema.orders.viaTokenId, d.tokenId), gte(schema.orders.placedAt, istDayStart(now)), ne(schema.orders.status, "CANCELLED")));
+      // A rolling 24 hours, not since midnight: otherwise an assistant could spend the whole
+      // limit at 23:59 and again at 00:01.
+      .where(and(eq(schema.orders.viaTokenId, d.tokenId), gte(schema.orders.placedAt, new Date(now.getTime() - 24 * 3600_000)), ne(schema.orders.status, "CANCELLED")));
     if (spent + total > l.dailySpend) {
-      await refuse("DELEGATION_DAILY", `${d.label} has spent ₹${spent} today; ₹${total} more would pass its ₹${l.dailySpend} daily limit.`);
+      await refuse("DELEGATION_DAILY", `${d.label} has spent ₹${spent} in the last 24 hours; ₹${total} more would pass its ₹${l.dailySpend} limit per 24 hours.`);
     }
   }
 }

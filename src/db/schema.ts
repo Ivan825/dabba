@@ -90,7 +90,7 @@ export const sessions = pgTable(
 export type DelegationLimits = {
   /** Most this assistant may spend on one order, in rupees. */
   maxOrderTotal?: number;
-  /** Most this assistant may spend per IST day, in rupees. */
+  /** Most this assistant may spend in any 24 hours (rolling), in rupees. */
   dailySpend?: number;
   /** Hours (IST, 0–24) during which it may place orders, e.g. [11, 15] for lunch only. */
   hours?: [number, number];

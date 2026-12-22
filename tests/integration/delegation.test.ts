@@ -5,7 +5,8 @@ import { actorFromBearer, createApiToken } from "@/lib/auth";
 import { addToCart } from "@/lib/commerce/cart";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
-import { placeOrder, previewOrder } from "@/lib/commerce/orders";
+import { cancelOrder, placeOrder, previewOrder } from "@/lib/commerce/orders";
+import { loadActor } from "@/lib/commerce/users";
 import type { DelegationLimits } from "@/db/schema";
 import { defaultAddress } from "@/lib/geo";
 
@@ -57,6 +58,40 @@ describe("per-assistant limits", () => {
     await placeOrder(a, { confirmation_id: p1.confirmation_id });
     await addToCart(a, { dish_id: d.id });
     expect(await code(previewOrder(a))).toBe("DELEGATION_LIMIT");
+  });
+
+  it("counts spend over a rolling 24 hours, not since midnight", async () => {
+    const a = await assistant({ dailySpend: 600 });
+    const { d } = await openDish((p) => p > 320 && p < 400);
+    await addToCart(a, { dish_id: d.id });
+    const p1 = await previewOrder(a);
+    const o1 = await placeOrder(a, { confirmation_id: p1.confirmation_id });
+    // 23 hours ago still counts…
+    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 23 * 3600_000) }).where(eq(schema.orders.id, o1.order_id));
+    await addToCart(a, { dish_id: d.id });
+    expect(await code(previewOrder(a))).toBe("DELEGATION_LIMIT");
+    // …25 hours ago doesn't.
+    await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 25 * 3600_000) }).where(eq(schema.orders.id, o1.order_id));
+    expect(await code(previewOrder(a))).toBe("ok");
+  });
+
+  it("an assistant may cancel only orders it placed", async () => {
+    const a = await assistant({});
+    const { d } = await openDish((p) => p < 400);
+    await addToCart(a, { dish_id: d.id });
+    const own = await placeOrder(a, { confirmation_id: (await previewOrder(a)).confirmation_id });
+
+    // The same person, through a second assistant and in their own session.
+    const { token: t2 } = await createApiToken(a.id, "Other assistant");
+    const other = (await actorFromBearer(`Bearer ${t2}`))!;
+    const person = (await loadActor(a.id))!;
+    await addToCart(person, { dish_id: d.id });
+    const mine = await placeOrder(person, { confirmation_id: (await previewOrder(person)).confirmation_id });
+
+    expect(await code(cancelOrder(other, own.order_id))).toBe("DELEGATION_LIMIT");
+    expect(await code(cancelOrder(a, mine.order_id))).toBe("DELEGATION_LIMIT");
+    expect(await code(cancelOrder(a, own.order_id))).toBe("ok");
+    expect(await code(cancelOrder(person, mine.order_id))).toBe("ok");
   });
 
   it("enforces allowed hours", async () => {

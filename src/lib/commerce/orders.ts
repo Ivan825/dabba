@@ -380,6 +380,15 @@ export async function trackOrder(actor: Actor, orderId?: string) {
 
 export async function cancelOrder(actor: Actor, orderId: string | undefined, reason?: string) {
   const o = await syncStatus(await findOrder(actor, orderId));
+  // An assistant may cancel only orders placed through its own token; the person can cancel any.
+  if (actor.delegation && o.viaTokenId !== actor.delegation.tokenId) {
+    await logGuardrail(actor.id, "DELEGATION_CANCEL_OTHERS", "cancel_order", { order_id: o.id, token: actor.delegation.label });
+    throw new CommerceError(
+      "DELEGATION_LIMIT",
+      `${actor.delegation.label} didn't place order ${o.id}, so it can't cancel it.`,
+      "The person can cancel it themselves on dabba (Orders), or with the assistant that placed it.",
+    );
+  }
   if (o.status === "CANCELLED") {
     return { ...orderView(o, await restaurantName(o.restaurantId)), note: "This order was already cancelled." };
   }

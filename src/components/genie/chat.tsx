@@ -5,6 +5,13 @@ import { ASK_EVENT, ASK_KEY } from "@/components/command-palette";
 import { OrderTracker, type OrderView } from "@/components/order-tracker";
 import { LimitChips, PreviewCard, ReplyActions, ReplyText, TiffinCart, ToolChip, type Cart, type Preview, type ToolTrace } from "./pieces";
 
+/** What /api/genie/conversations/:id?view=chat returns (see src/agent/history.ts). */
+type RestoredItem =
+  | { kind: "user"; id: string; text: string }
+  | { kind: "assistant"; id: string; text: string; tools: { id: string; name: string; input: unknown; ok: boolean; result: unknown }[] }
+  | { kind: "preview"; id: string; preview: unknown; live: boolean; yesesNeeded: number }
+  | { kind: "order"; id: string; order: OrderView };
+
 type Item =
   | { kind: "user"; id: string; text: string }
   | { kind: "assistant"; id: string; text: string; tools: ToolTrace[]; streaming: boolean; notes?: string[] }
@@ -101,6 +108,8 @@ export function GenieChat(props: ChatProps) {
             switch (e.type) {
               case "conversation":
                 setConversationId(e.id);
+                // Keep the conversation in the URL, so a reload brings it back.
+                if (!new URLSearchParams(window.location.search).get("c")) window.history.replaceState(null, "", `/app?c=${encodeURIComponent(e.id)}`);
                 break;
               case "text":
                 finalText += e.delta;
@@ -177,6 +186,31 @@ export function GenieChat(props: ChatProps) {
     },
     [busy, conversationId, patchAssistant, speak],
   );
+
+  // Reload or a recent chat: rebuild the conversation from the server (?c=…).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("c");
+    if (!id) return;
+    let cancelled = false;
+    void (async () => {
+      const r = await fetch(`/api/genie/conversations/${encodeURIComponent(id)}?view=chat`);
+      if (!r.ok || cancelled) return;
+      const v = (await r.json()) as { conversationId: string; items: RestoredItem[] };
+      setConversationId(v.conversationId);
+      setItems(
+        v.items.map((x): Item => {
+          if (x.kind === "assistant") return { ...x, streaming: false, tools: x.tools.map((t) => ({ ...t })) };
+          if (x.kind === "preview") return { kind: "preview", id: x.id, preview: x.preview as Preview, yesesNeeded: x.yesesNeeded };
+          return x as Item;
+        }),
+      );
+      const live = v.items.find((x) => x.kind === "preview" && x.live);
+      setLivePreview(live?.id ?? null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // A craving typed into the ⌘K palette: from another page via sessionStorage, or live via an event.
   useEffect(() => {
@@ -419,11 +453,18 @@ export function GenieChat(props: ChatProps) {
         </div>
         {props.conversations.length > 0 && (
           <div className="sticker bg-white p-4 text-sm">
-            <p className="display text-lg font-extrabold">Recent chats</p>
+            <div className="flex items-baseline justify-between">
+              <p className="display text-lg font-extrabold">Recent chats</p>
+              <a href="/app" className="text-xs font-bold underline">
+                New chat
+              </a>
+            </div>
             <ul className="mt-2 space-y-1">
               {props.conversations.slice(0, 6).map((c) => (
-                <li key={c.id} className="truncate text-ink-2">
-                  💬 {c.title}
+                <li key={c.id} className="truncate">
+                  <a href={`/app?c=${encodeURIComponent(c.id)}`} className={`text-ink-2 hover:underline ${c.id === conversationId ? "font-bold text-ink" : ""}`}>
+                    💬 {c.title}
+                  </a>
                 </li>
               ))}
             </ul>

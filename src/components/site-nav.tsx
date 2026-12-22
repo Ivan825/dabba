@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { currentActor } from "@/lib/auth";
+import { CommandPalette, PaletteButton } from "./command-palette";
 import { GenieAvatar } from "./genie-mascot";
 import { SignOutButton } from "./sign-out-button";
 
@@ -42,6 +43,7 @@ export async function SiteNav({ active }: { active?: string }) {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <PaletteButton />
           {actor ? (
             <>
               <Link href="/profile" className="chip bg-haldi hidden sm:inline-flex" title="Your profile">
@@ -61,6 +63,7 @@ export async function SiteNav({ active }: { active?: string }) {
           )}
         </div>
       </nav>
+      <CommandPalette signedIn={!!actor} />
       <div className="md:hidden flex gap-1 overflow-x-auto px-3 pb-2">
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={`chip ${active === l.href ? "bg-ink text-paper" : ""}`}>

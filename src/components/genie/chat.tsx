@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
+import { ASK_EVENT, ASK_KEY } from "@/components/command-palette";
 import { OrderTracker, type OrderView } from "@/components/order-tracker";
 import { LimitChips, PreviewCard, TiffinCart, ToolChip, type Cart, type Preview, type ToolTrace } from "./pieces";
 
@@ -176,6 +177,18 @@ export function GenieChat(props: ChatProps) {
     },
     [busy, conversationId, patchAssistant, speak],
   );
+
+  // A craving typed into the ⌘K palette: from another page via sessionStorage, or live via an event.
+  useEffect(() => {
+    const pending = sessionStorage.getItem(ASK_KEY);
+    if (pending) {
+      sessionStorage.removeItem(ASK_KEY);
+      void send(pending);
+    }
+    const onAsk = (e: Event) => void send(String((e as CustomEvent<string>).detail ?? ""));
+    window.addEventListener(ASK_EVENT, onAsk);
+    return () => window.removeEventListener(ASK_EVENT, onAsk);
+  }, [send]);
 
   function toggleMic() {
     const W = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };

@@ -51,7 +51,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **App** | **https://dabba-lake.vercel.app** |
 | **MCP endpoint** | `https://dabba-lake.vercel.app/mcp` (Streamable HTTP; `Authorization: Bearer <token>` or OAuth 2.1) |
 | **Test token** | `POST https://dabba-lake.vercel.app/api/eval/token` |
-| **Health** | https://dabba-lake.vercel.app/api/health |
+| **Health** | https://dabba-lake.vercel.app/api/health (add `?deep=1` to check the database) |
 | **Try it without an account** | Sign in page → *Just try it, no account* |
 
 ## Connect an AI assistant

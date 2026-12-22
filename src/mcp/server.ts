@@ -50,7 +50,13 @@ const allergenList = z
 /** Build an MCP server bound to one person. A fresh server is made per request (stateless transport). */
 export function createTwiggyServer(actor: Actor) {
   const server = new McpServer(
-    { name: "twiggy", title: "Twiggy", version: "1.0.0" },
+    {
+      name: "twiggy",
+      title: "Twiggy",
+      version: "1.0.0",
+      websiteUrl: "https://dabba-lake.vercel.app",
+      icons: [{ src: "https://dabba-lake.vercel.app/favicon.svg", mimeType: "image/svg+xml", sizes: ["any"] }],
+    },
     { instructions: SERVER_INSTRUCTIONS, capabilities: { logging: {} } },
   );
 

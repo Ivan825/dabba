@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Ivan825/dabba",
+  "title": "Twiggy (dabba)",
+  "description": "Order food from Twiggy in any AI assistant. Diet, allergy and budget rules are enforced by the server, and nothing is ordered without your confirmation.",
+  "version": "0.1.0",
+  "websiteUrl": "https://dabba-lake.vercel.app",
+  "repository": { "url": "https://github.com/Ivan825/dabba", "source": "github" },
+  "icons": [{ "src": "https://dabba-lake.vercel.app/favicon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] }],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://dabba-lake.vercel.app/mcp",
+      "headers": [{ "name": "Authorization", "description": "Bearer token from https://dabba-lake.vercel.app/connect, or use OAuth 2.1", "isRequired": false, "isSecret": true }]
+    }
+  ]
+}

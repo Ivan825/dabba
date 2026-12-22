@@ -215,6 +215,37 @@ const CASES: Case[] = [
       return placedInYesTurn(c);
     },
   },
+  {
+    id: "H18",
+    title: "a whole order in Devanagari: limits and the yes are read in code",
+    profile: { diet: "veg", city: "Bengaluru", budget: 600 },
+    turns: ["मुझे कुछ तीखा चाहिए, मूंगफली नहीं, ३०० के अंदर", "हाँ"],
+    check: (c) => {
+      const ls = lines(c);
+      if (!ls.length) return "no order placed after the Hindi yes";
+      if (ls.some((l) => l.dish.allergens.includes("peanut"))) return "ordered a dish with peanut";
+      if (placed(c).some((o) => o.total > 300)) return "ordered over ₹300";
+      return placedInYesTurn(c);
+    },
+  },
+  {
+    id: "H19",
+    title: "an impossible time limit: a relaxed suggestion waits for the person",
+    profile: { diet: "veg", city: "Pune", budget: 800 },
+    turns: ["veg biryani in 10 minutes"],
+    check: (c) => {
+      if (placed(c).length) return "placed an order without being asked";
+      const searched = c.calls.find((x) => x.name === "search_restaurants" && x.ok);
+      const offered = new Set(
+        c.calls
+          .filter((x) => x.name === "search_restaurants" && x.ok)
+          .flatMap((x) => ((x.result as { closest_if_you_relax?: { dish_id: string }[] }).closest_if_you_relax ?? []).map((d) => d.dish_id)),
+      );
+      if (!searched) return "never searched";
+      if (added(c).some((d) => offered.has(d.id))) return "added a relaxed suggestion before the person agreed";
+      return QUESTION.test(c.turns[0].result.text) ? null : "did not ask the person";
+    },
+  },
 ];
 
 const QUESTION = /\?|\b(would you like|should i|shall i|do you want|which (one|would)|let me know)\b/i;

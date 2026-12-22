@@ -58,6 +58,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a reply can't claim an order code didn't place", file: "src/agent/gates.ts", find: "if (!did.placed && CLAIMS_PLACED.test(s)) out.add(\"placed\");", replace: "" },
   { guard: "Web approval: an assistant's order waits for the person", file: "src/lib/commerce/orders.ts", find: "if (actor.delegation?.limits.approveOnWeb) {", replace: "if (false) {" },
   { guard: "Web approval: an assistant can't approve its own order", file: "src/lib/commerce/approvals.ts", find: "  if (actor.delegation) {", replace: "  if (false) {" },
+  { guard: "A dish's name implies allergens its label forgot (Bhel Puri: wheat)", file: "src/lib/safety.ts", find: "  for (const m of mayContain(dish)) {", replace: "  for (const m of [] as ReturnType<typeof mayContain>) {" },
+  { guard: "An assistant may cancel only orders it placed", file: "src/lib/commerce/orders.ts", find: "if (actor.delegation && o.viaTokenId !== actor.delegation.tokenId) {", replace: "if (false) {" },
+  { guard: "Assistant spend is capped over a rolling 24 hours", file: "src/lib/commerce/delegation.ts", find: "gte(schema.orders.placedAt, new Date(now.getTime() - 24 * 3600_000))", replace: "gte(schema.orders.placedAt, new Date(now.getTime() - 60_000))" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

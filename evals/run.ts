@@ -17,6 +17,7 @@ import { db, pool, schema } from "../src/db";
 import { runGenieTurn, GENIE_MODEL, type TurnResult } from "../src/agent/genie";
 import { isAffirmative } from "../src/agent/gates";
 import { MAX_TURNS, grade, intents, nextUserMessage, type CaseResult, type Intent } from "./grader";
+import { guardsForUser, sumGuards } from "./guards";
 import { render } from "./render";
 import { loadActor } from "../src/lib/commerce/users";
 import { defaultAddress, normaliseCity, type City } from "../src/lib/geo";
@@ -65,8 +66,10 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
     (a, t) => ({ input: a.input + t.result.usage.input, output: a.output + t.result.usage.output, cacheRead: a.cacheRead + t.result.usage.cacheRead, cacheWrite: a.cacheWrite + t.result.usage.cacheWrite }),
     { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   );
+  const guards = await guardsForUser(u.id); // read before the user (and its log) is deleted
   await db.delete(schema.users).where(eq(schema.users.id, u.id)).catch(() => {});
   return {
+    guards,
     intent: intent.id,
     run,
     text: intent.text,
@@ -141,7 +144,8 @@ async function main() {
     p50_latency_s: summary.p50_turn_latency_s,
     avg_cost_inr: `₹${summary.avg_cost_inr}`,
   };
-  writeFileSync("evals/results/latest.json", JSON.stringify({ status: "done", meta, summary: headline, full: summary, cases: results.map(({ transcript, ...r }) => ({ ...r, transcript })) }, null, 2) + "\n");
+  const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
+  writeFileSync("evals/results/latest.json", JSON.stringify({ status: "done", meta, summary: headline, full: { ...summary, guards_fired }, cases: results.map(({ transcript, ...r }) => ({ ...r, transcript })) }, null, 2) + "\n");
   writeFileSync(`evals/results/run-${meta.ran_at.slice(0, 16).replace(/[:T]/g, "-")}.json`, JSON.stringify({ meta, summary, cases: results }, null, 2) + "\n");
 
   console.log("by rule:", render());

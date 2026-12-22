@@ -98,6 +98,8 @@ export const MAX_TURNS = 5;
 
 export type Turn = { user: string; result: Pick<TurnResult, "text" | "toolCalls" | "placedOrderId"> };
 export type CaseResult = {
+  /** Code guards that fired during this case (from the server's guardrail log). */
+  guards?: Record<string, number>;
   intent: number;
   run: number;
   text: string;

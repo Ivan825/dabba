@@ -1,6 +1,6 @@
 # Mutation check
 
-**31 of 31** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**34 of 34** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -34,5 +34,8 @@
 | Genie: a reply can't claim an order code didn't place | ✅ yes | — |
 | Web approval: an assistant's order waits for the person | ✅ yes | — |
 | Web approval: an assistant can't approve its own order | ✅ yes | — |
+| A dish's name implies allergens its label forgot (Bhel Puri: wheat) | ✅ yes | — |
+| An assistant may cancel only orders it placed | ✅ yes | — |
+| Assistant spend is capped over a rolling 24 hours | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

@@ -39,7 +39,7 @@ const RULES: Record<string, string> = {
 export function render() {
   const j = JSON.parse(readFileSync("evals/results/latest.json", "utf8")) as {
     meta: { model: string; effort: string; runs_per_intent: number; intents: number; ran_at: string };
-    full: Record<string, number | string>;
+    full: Record<string, number | string> & { guards_fired?: Record<string, number> };
     cases: Case[];
   };
   const cases = j.cases;
@@ -72,6 +72,14 @@ export function render() {
     "",
     howSure(cases),
     "",
+    ...(s.guards_fired && Object.keys(s.guards_fired).length
+      ? [
+          `**Guards that fired during the run** (code refusals logged by the server, not model behaviour): ${Object.entries(s.guards_fired)
+            .map(([k, n]) => `\`${k}\` ×${n}`)
+            .join(" · ")}.`,
+          "",
+        ]
+      : []),
     "## By rule",
     "",
     "Every case is graded on the checks its intent calls for. This is how often each kind of check passed, over every case that had it.",

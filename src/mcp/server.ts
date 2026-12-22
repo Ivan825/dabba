@@ -7,7 +7,12 @@ import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { profileSummary, type Actor } from "@/lib/commerce/users";
 import { ALLERGENS, DIETS } from "@/lib/safety";
+import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import * as out from "./schemas";
+import { WIDGET_URI, widgetHtml } from "./widget";
+
+/** Hosts with MCP Apps (Claude, ChatGPT, VS Code) render these tools' results as the Twiggy card. */
+const CARD = { ui: { resourceUri: WIDGET_URI }, "ui/resourceUri": WIDGET_URI, "openai/outputTemplate": WIDGET_URI };
 
 export const SERVER_INSTRUCTIONS = `Twiggy is a food delivery service in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.
 These tools act for one signed-in person. Their diet, allergies, budget and delivery address are already applied by the server.
@@ -97,6 +102,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "add_to_cart",
     {
+      _meta: CARD,
       title: "Add to cart, change a quantity, or remove",
       description:
         'Add a dish to the cart (one restaurant per cart). mode "add" (default) adds `quantity`; mode "set" sets the exact quantity, and quantity 0 removes the dish. Use "set" for edits like "make it two" or "remove the paneer". The server refuses dishes that break the diet or contain an allergen, closed restaurants, and totals over `max_total`, and returns safe alternatives. Pass max_total / avoid_allergens when the person states a limit for this order ("under ₹300", "no peanuts"); limits only ever tighten.',
@@ -117,6 +123,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "view_cart",
     {
+      _meta: CARD,
       title: "View the cart",
       description: "The current cart: items, total, ETA, delivery address, the limits in force, and any warnings.",
       inputSchema: {},
@@ -129,6 +136,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "preview_order",
     {
+      _meta: CARD,
       title: "Preview the order",
       description:
         "Price the cart and return a confirmation_id valid for 10 minutes. Nothing is ordered. Show the person the items, total, ETA and address and wait for an explicit yes before place_order. `required_acknowledgements` lists extra confirmations: HIGH_VALUE (total above ₹2,000: ask a second time) and OVER_BUDGET.",
@@ -142,6 +150,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "place_order",
     {
+      _meta: CARD,
       title: "Place the order",
       description:
         "Place the order previewed by preview_order. Requires that preview's confirmation_id; it fails if the id is missing, expired, already used, from another account, or the cart changed since. Only call after the person said yes to the preview. Pass acknowledgements only for checks the person explicitly confirmed.",
@@ -162,6 +171,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "track_order",
     {
+      _meta: CARD,
       title: "Track an order",
       description: "Status (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED), timeline and minutes remaining. Defaults to the latest order.",
       inputSchema: { order_id: z.string().max(40).optional() },
@@ -174,6 +184,7 @@ export function createTwiggyServer(actor: Actor) {
   server.registerTool(
     "cancel_order",
     {
+      _meta: CARD,
       title: "Cancel an order",
       description: "Cancel an order while it is PLACED or ACCEPTED. Once the kitchen is preparing it, it can no longer be cancelled. Confirm with the person first.",
       inputSchema: {
@@ -184,6 +195,15 @@ export function createTwiggyServer(actor: Actor) {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
     ({ order_id, reason }) => run(() => cancelOrder(actor, order_id, reason)),
+  );
+
+  // The in-chat card (MCP Apps). Self-contained HTML; needs no network access of its own.
+  registerAppResource(
+    server,
+    "Twiggy order card",
+    WIDGET_URI,
+    { description: "Cart, order preview with a Place order button, and live tracking." },
+    async () => ({ contents: [{ uri: WIDGET_URI, mimeType: RESOURCE_MIME_TYPE, text: widgetHtml(), _meta: { ui: { prefersBorder: false } } }] }),
   );
 
   // Read-only context for clients that support resources, without adding more tools.

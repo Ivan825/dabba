@@ -16,10 +16,12 @@
     "vercel-build": "pnpm db:migrate && pnpm db:seed && next build",
     "redteam": "tsx evals/redteam.ts",
     "evals": "tsx --env-file-if-exists=.env.local evals/run.ts",
-    "baselines": "tsx --env-file-if-exists=.env.local evals/baselines.ts"
+    "baselines": "tsx --env-file-if-exists=.env.local evals/baselines.ts",
+    "build:widget": "tsx scripts/build-widget.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",

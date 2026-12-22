@@ -197,6 +197,19 @@ describe("MCP tools end to end", () => {
     expect(first.data.error).toBe("ACK_REQUIRED");
   });
 
+  it("links result tools to the MCP Apps card and serves it as text/html;profile=mcp-app", async () => {
+    const { client } = await clientFor({ diet: "veg", allergens: [], city: "Pune" });
+    const { tools } = await client.listTools();
+    const withCard = tools.filter((t) => (t._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri === "ui://dabba/order-card.html").map((t) => t.name);
+    expect(withCard.sort()).toEqual(["add_to_cart", "cancel_order", "place_order", "preview_order", "track_order", "view_cart"]);
+    const r = await client.readResource({ uri: "ui://dabba/order-card.html" });
+    const c = r.contents[0] as { mimeType: string; text: string };
+    expect(c.mimeType).toBe("text/html;profile=mcp-app");
+    expect(c.text).toContain("__McpApps");
+    expect(c.text).toContain("place_order");
+    expect(c.text).not.toMatch(/<script[^>]+src=/); // self-contained: works under the default sandbox CSP
+  });
+
   it("exposes the profile as a resource", async () => {
     const { client } = await clientFor({ diet: "eggetarian", allergens: ["soy"], city: "Hyderabad" });
     const r = await client.readResource({ uri: "twiggy://profile" });

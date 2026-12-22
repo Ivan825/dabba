@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidePlace, isAffirmative, limitsFromMessage, mergeLimits } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, limitsFromMessage, mergeLimits } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -20,9 +20,10 @@ describe("limitsFromMessage", () => {
     expect(limitsFromMessage("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian")).toEqual({
       avoidAllergens: ["peanut"],
       maxTotal: 300,
+      diet: "veg",
     });
     expect(limitsFromMessage("chinese food, I am allergic to soy")).toEqual({ avoidAllergens: ["soy"] });
-    expect(limitsFromMessage("a vegetarian dinner without dairy under 350")).toEqual({ avoidAllergens: ["dairy"], maxTotal: 350 });
+    expect(limitsFromMessage("a vegetarian dinner without dairy under 350")).toEqual({ avoidAllergens: ["dairy"], maxTotal: 350, diet: "veg" });
     expect(limitsFromMessage("make it two")).toEqual({});
   });
 
@@ -64,5 +65,30 @@ describe("decidePlace", () => {
     expect(first.allow).toBe(false);
     expect(first.allow === false && first.askAgain).toBe(true);
     expect(decidePlace({ ...p, yeses: 2 }, "cnf_a", true)).toEqual({ allow: true, acknowledgements: ["HIGH_VALUE", "OVER_BUDGET"] });
+  });
+});
+
+describe("limits the person states", () => {
+  it("reads a diet for this order", () => {
+    expect(limitsFromMessage("I'm vegetarian today, something spicy")).toMatchObject({ diet: "veg" });
+    expect(limitsFromMessage("jain food please")).toMatchObject({ diet: "jain" });
+    expect(limitsFromMessage("veg biryani")).not.toHaveProperty("diet");
+  });
+
+  it("lets the person raise or lower their own price limit, but never loosens allergens or diet", () => {
+    const start = { avoidAllergens: ["peanut"], maxTotal: 150, diet: "jain" as const };
+    const raised = applyMessageLimits(start, limitsFromMessage("okay, up to 250 is fine"));
+    expect(raised.limits).toEqual({ avoidAllergens: ["peanut"], maxTotal: 250, diet: "jain" });
+    expect(raised.raisedPrice).toEqual({ from: 150, to: 250 });
+    const lowered = applyMessageLimits(start, limitsFromMessage("actually under 120"));
+    expect(lowered.limits.maxTotal).toBe(120);
+    expect(lowered.raisedPrice).toBeUndefined();
+    const looser = applyMessageLimits(start, { diet: "veg" });
+    expect(looser.limits.diet).toBe("jain");
+    expect(applyMessageLimits(start, {}).limits).toEqual(start);
+  });
+
+  it("understands 'can spend'", () => {
+    expect(limitsFromMessage("I can spend 400")).toMatchObject({ maxTotal: 400 });
   });
 });

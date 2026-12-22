@@ -139,6 +139,8 @@ erDiagram
 
 **MCP Apps card.** Result tools carry `_meta.ui.resourceUri = ui://dabba/order-card.html`; the resource is one self-contained HTML file (the ext-apps client bundle is inlined, because hosts sandbox cards with a CSP that allows inline scripts only and no network). The card's Place order button calls `place_order` through the host, so in Claude or ChatGPT the order can come from a person's tap rather than the model's next turn. The server's confirmation contract still applies to that call like any other.
 
+**No cookie auth on /mcp.** `/mcp` authenticates only by `Authorization: Bearer`, never by cookie, so a malicious web page cannot ride a signed-in browser session into it (the classic reason to check Origin/Host on local MCP servers). Origins are therefore not restricted, which keeps browser-based clients like MCP Inspector working.
+
 **Rate limits.** In-memory sliding windows per instance: a speed bump for `/api/eval/token`, sign-in and Genie, not a hard quota. Genie also has a per-user daily spend cap stored in Postgres.
 
 ## Repository map

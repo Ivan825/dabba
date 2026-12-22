@@ -164,6 +164,8 @@ export const dishes = pgTable(
 export type CartConstraints = {
   avoidAllergens?: string[];
   maxTotal?: number;
+  /** A stricter diet stated for this order ("I'm vegetarian today"). Never looser than the profile. */
+  diet?: "veg" | "jain" | "eggetarian" | "nonveg";
 };
 
 /** One open cart per user, from one restaurant at a time. */
@@ -335,7 +337,7 @@ export type PendingConfirmation = {
 };
 
 /** Limits the person stated in this conversation ("no peanuts", "under ₹300"). They only tighten. */
-export type SessionLimits = { avoidAllergens?: string[]; maxTotal?: number };
+export type SessionLimits = { avoidAllergens?: string[]; maxTotal?: number; diet?: "veg" | "jain" | "eggetarian" | "nonveg" };
 
 export const conversations = pgTable(
   "conversations",
@@ -447,3 +449,17 @@ export const signingKeys = pgTable("signing_keys", {
   publicJwk: jsonb("public_jwk").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Replays of add_to_cart with the same idempotency key return the first result instead of adding again. */
+export const idempotencyKeys = pgTable(
+  "idempotency_keys",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    response: jsonb("response").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);

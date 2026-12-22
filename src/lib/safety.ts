@@ -103,6 +103,13 @@ export function normaliseDiet(input: string | undefined | null): Diet | null {
   return null;
 }
 
+const DIET_STRICTNESS: Record<Diet, number> = { nonveg: 0, eggetarian: 1, veg: 2, jain: 3 };
+
+/** The stricter of two diets (a request can tighten the profile, never loosen it). */
+export function stricterDiet(a: Diet, b?: Diet | null): Diet {
+  return b && DIET_STRICTNESS[b] > DIET_STRICTNESS[a] ? b : a;
+}
+
 /** Does this dish fit the diet? Jain implies vegetarian and Jain-friendly. */
 export function dietAllows(diet: Diet, dish: Pick<DishFacts, "vegType" | "jainFriendly">): boolean {
   switch (diet) {

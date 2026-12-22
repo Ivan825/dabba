@@ -119,6 +119,8 @@ export function createTwiggyServer(actor: Actor) {
         replace_cart: z.boolean().optional().describe("Start a new cart if the current one is from another restaurant. Ask the person first."),
         avoid_allergens: allergenList.optional(),
         max_total: z.number().int().positive().max(100000).optional().describe("Hard cap on this order's total, in rupees."),
+        diet: z.enum(DIETS).optional().describe('A stricter diet the person stated for this order ("I\'m vegetarian today"). A looser one is ignored.'),
+        idempotency_key: z.string().max(100).optional().describe("Send the same key when retrying a call; the retry returns the first result instead of adding again."),
       },
       outputSchema: out.cartOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

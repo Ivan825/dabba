@@ -7,7 +7,7 @@ import { normaliseAllergens } from "@/lib/safety";
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
 import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
-import { clearCart, readCart, totals } from "./cart";
+import { clearCart, effectiveProfile, readCart, totals } from "./cart";
 import { checkOrder } from "./delegation";
 import { CommerceError } from "./errors";
 import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
@@ -34,7 +34,7 @@ export async function previewOrder(actor: Actor) {
   }
   // Re-check every line: the profile may have changed since the dish was added.
   for (const l of lines) {
-    const v = dishViolations(l.dish, actor, constraints.avoidAllergens);
+    const v = dishViolations(l.dish, effectiveProfile(actor, constraints));
     if (v.length) {
       await logGuardrail(actor.id, "UNSAFE_AT_PREVIEW", "preview_order", { dish_id: l.dishId, violations: v });
       throw new CommerceError("DISH_UNSAFE", v.map((x) => x.message).join(" "), `Remove ${l.name} (add_to_cart with mode "set", quantity 0).`, {
@@ -59,7 +59,7 @@ export async function previewOrder(actor: Actor) {
       total: { amount: t.total, currency: "INR" },
       deliver_to: actor.address.line,
       rules_checked: {
-        diet: actor.diet,
+        diet: effectiveProfile(actor, constraints).diet,
         avoid_allergens: normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]),
         in_delivery_city: true,
         restaurant_open: true,
@@ -186,7 +186,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       throw new CommerceError("OUT_OF_AREA", `${restaurant.name} does not deliver to ${c.address.city}.`);
     }
     for (const l of lines) {
-      if (dishViolations(l.dish, actor, constraints.avoidAllergens).length) {
+      if (dishViolations(l.dish, effectiveProfile(actor, constraints)).length) {
         await logGuardrail(actor.id, "UNSAFE_AT_PLACE", "place_order", { dish_id: l.dishId });
         throw new CommerceError("DISH_UNSAFE", `${l.name} is not safe for this profile.`, "Remove it and preview again.");
       }

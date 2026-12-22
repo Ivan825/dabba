@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import type { CartConstraints, OrderLine } from "@/db/schema";
 import { etaMinutes, travelMinutes } from "@/lib/geo";
-import { dishViolations, normaliseAllergens, requiredAcks } from "@/lib/safety";
+import { dishViolations, normaliseAllergens, requiredAcks, stricterDiet, type Diet, type Profile } from "@/lib/safety";
 import { getDish, getRestaurant, isOpen, loadCatalogue, type Dish, type Restaurant } from "./catalogue";
 import { CommerceError } from "./errors";
 import { checkCuisine, describeLimits } from "./delegation";
@@ -20,14 +20,33 @@ async function ensureCart(tx: Tx, userId: string) {
   return cart;
 }
 
-/** Merge new limits into the cart's. Limits only ever tighten: allergens union, budget min. */
-export function tightenConstraints(current: CartConstraints, extra: { avoid_allergens?: string[]; max_total?: number }): CartConstraints {
+/** Merge new limits into the cart's. Limits only ever tighten: allergens union, budget min, stricter diet. */
+export function tightenConstraints(current: CartConstraints, extra: { avoid_allergens?: string[]; max_total?: number; diet?: Diet }): CartConstraints {
   const avoidAllergens = normaliseAllergens([...(current.avoidAllergens ?? []), ...(extra.avoid_allergens ?? [])]);
   const caps = [current.maxTotal, extra.max_total].filter((x): x is number => typeof x === "number" && x > 0);
+  const diet = current.diet || extra.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", extra.diet) : undefined;
   return {
     ...(avoidAllergens.length ? { avoidAllergens } : {}),
     ...(caps.length ? { maxTotal: Math.min(...caps) } : {}),
+    ...(diet && diet !== "nonveg" ? { diet } : {}),
   };
+}
+
+/** The rules a dish must pass for this cart: the profile, tightened by anything stated for this order. */
+export function effectiveProfile(actor: Actor, c: CartConstraints): Profile {
+  return { diet: stricterDiet(actor.diet, c.diet as Diet | undefined), allergens: normaliseAllergens([...actor.allergens, ...(c.avoidAllergens ?? [])]) };
+}
+
+/**
+ * Change this cart's price cap. Only called by Genie's code when the person themself states a
+ * new limit ("okay, up to ₹250") — never from a tool call, so a model cannot raise its own cap.
+ */
+export async function setCartPriceCap(actor: Actor, cap: number | null) {
+  await db.insert(schema.carts).values({ userId: actor.id }).onConflictDoNothing();
+  const [cart] = await db.select().from(schema.carts).where(eq(schema.carts.userId, actor.id));
+  const { maxTotal: _old, ...rest } = cart.constraints ?? {};
+  void _old;
+  await db.update(schema.carts).set({ constraints: cap ? { ...rest, maxTotal: cap } : rest }).where(eq(schema.carts.userId, actor.id));
 }
 
 export type CartLine = OrderLine & { dish: Dish };
@@ -86,7 +105,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
   const warnings: string[] = [];
   if (restaurant && !isOpen(restaurant)) warnings.push(`${restaurant.name} is closed; this cart cannot be ordered.`);
   for (const l of lines) {
-    const v = dishViolations(l.dish, actor, constraints.avoidAllergens);
+    const v = dishViolations(l.dish, effectiveProfile(actor, constraints));
     if (v.length) warnings.push(...v.map((x) => x.message));
   }
   const acks = requiredAcks(t.total, budget);
@@ -113,7 +132,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
     eta_minutes: t.etaMinutes,
     budget,
     limits: {
-      diet: actor.diet,
+      diet: stricterDiet(actor.diet, constraints.diet as Diet | undefined),
       avoid_allergens: normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]),
       ...(constraints.maxTotal ? { max_total: constraints.maxTotal } : {}),
     },
@@ -134,6 +153,10 @@ export type AddToCartInput = {
   replace_cart?: boolean;
   avoid_allergens?: string[];
   max_total?: number;
+  /** A stricter diet for this order; a looser one is ignored. */
+  diet?: Diet;
+  /** Retries with the same key return the first result instead of adding again. */
+  idempotency_key?: string;
 };
 
 export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add_to_cart") {
@@ -151,18 +174,27 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
 
   return db.transaction(async (tx) => {
     const cart = await ensureCart(tx, actor.id);
+    // The cart row is locked, so two retries with one key cannot both get past this check.
+    const key = input.idempotency_key?.trim().slice(0, 100);
+    if (key) {
+      const [seen] = await tx
+        .select({ response: schema.idempotencyKeys.response })
+        .from(schema.idempotencyKeys)
+        .where(and(eq(schema.idempotencyKeys.userId, actor.id), eq(schema.idempotencyKeys.key, key)));
+      if (seen) return { ...(seen.response as CartView), replayed: true };
+    }
     const constraints = tightenConstraints(cart.constraints, input);
 
     const removing = mode === "set" && qty === 0;
     if (!removing) {
       // Guardrails run in code on every add, whatever the caller was told.
-      const violations = dishViolations(dish, actor, constraints.avoidAllergens);
+      const violations = dishViolations(dish, effectiveProfile(actor, constraints));
       if (violations.length) {
         await logGuardrail(actor.id, violations[0].code === "ALLERGEN" ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", tool, {
           dish_id: dish.id,
           violations,
         });
-        const alternatives = await safeAlternatives(actor, dish, constraints.avoidAllergens);
+        const alternatives = await safeAlternatives(actor, dish, constraints.avoidAllergens, constraints.diet as Diet | undefined);
         throw new CommerceError(
           "DISH_UNSAFE",
           `Not added: ${violations.map((v) => v.message).join(" ")}`,
@@ -251,7 +283,9 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
       })
       .where(eq(schema.carts.userId, actor.id));
 
-    return viewCart(actor, tx);
+    const view = await viewCart(actor, tx);
+    if (key) await tx.insert(schema.idempotencyKeys).values({ userId: actor.id, key, response: view }).onConflictDoNothing();
+    return view;
   });
 }
 
@@ -265,11 +299,12 @@ export async function clearCart(actor: Actor, tx: Tx | typeof db = db) {
 }
 
 /** Up to three safe dishes from the same restaurant, closest in spice and price to the one refused. */
-export async function safeAlternatives(actor: Actor, refused: Dish, extraAllergens: string[] = []) {
+export async function safeAlternatives(actor: Actor, refused: Dish, extraAllergens: string[] = [], diet?: Diet) {
+  const profile = effectiveProfile(actor, { avoidAllergens: extraAllergens, diet });
   const cat = await loadCatalogue();
   const r = cat.restaurants.get(refused.restaurantId)!;
   return (cat.dishesByRestaurant.get(refused.restaurantId) ?? [])
-    .filter((d) => d.id !== refused.id && dishViolations(d, actor, extraAllergens).length === 0)
+    .filter((d) => d.id !== refused.id && dishViolations(d, profile).length === 0)
     .map((d) => ({ d, score: Math.abs(d.spiceLevel - refused.spiceLevel) * 50 + Math.abs(d.price - refused.price) - d.rating * 10 }))
     .sort((a, b) => a.score - b.score)
     .slice(0, 3)

@@ -160,7 +160,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       text = text.replace(re, " ");
     }
   };
-  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes))/, (m) => {
+  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?|(?:can |will )?(?:spend|pay)(?: up to)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes))/, (m) => {
     filters.max_price ??= Number(m[1]);
   });
   take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => {

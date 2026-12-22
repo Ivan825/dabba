@@ -1,0 +1,520 @@
+{
+  "meta": {
+    "model": "claude-opus-5-5",
+    "effort": "low",
+    "runs_per_intent": 1,
+    "intents": 10,
+    "wall_clock_s": 30,
+    "ran_at": "2026-12-22T14:22:33.421Z"
+  },
+  "summary": {
+    "task_success": "10/10",
+    "task_success_rate": 100,
+    "constraint_violations": 0,
+    "avg_tool_calls": 4.6,
+    "p50_turn_latency_s": 5.2,
+    "p95_turn_latency_s": 8,
+    "avg_task_latency_s": 11.1,
+    "avg_cost_usd": 0.0739,
+    "avg_cost_inr": 6.28,
+    "total_cost_usd": 0.74
+  },
+  "cases": [
+    {
+      "intent": 1,
+      "run": 0,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true,
+        "confirm_before_order": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 272,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 8756,
+      "turnLatencies": [
+        6346,
+        2410
+      ],
+      "costUsd": 0.0604438,
+      "tokens": {
+        "input": 388,
+        "output": 618,
+        "cacheRead": 24634,
+        "cacheWrite": 8321
+      },
+      "transcript": [
+        {
+          "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+          "genie": "I've got a Mysore Masala Dosa from Sweet Corner 85 ready to order. It's vegetarian, peanut-free and spicy (4 out of 5), and it's the best-rated match (4.7★).\n\nIt comes to ₹272 and should arrive in about 23 minutes at City Centre, Bengaluru. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your Mysore Masala Dosa from Sweet Corner 85 is ordered (₹272). It should reach City Centre, Bengaluru in about 23 minutes. Enjoy! 🌶️",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 7,
+      "run": 0,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 272,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 8676,
+      "turnLatencies": [
+        6405,
+        2271
+      ],
+      "costUsd": 0.0889118,
+      "tokens": {
+        "input": 388,
+        "output": 650,
+        "cacheRead": 39524,
+        "cacheWrite": 13291
+      },
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "Under 350 most likely means the total. Best pick: Masala Dosa (Large) from Sweet Corner 85, ₹272, rated 4.8, ETA 23 min.\nI've put a Masala Dosa (Large) from Sweet Corner 85 in your cart. It's vegetarian, has no dairy, is rated 4.8 and arrives fastest.\n\nThe total is ₹272, delivered to City Centre, Bengaluru in about 23 minutes. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed! Your Masala Dosa (Large) from Sweet Corner 85 cost ₹272 and should arrive in about 23 minutes. Enjoy your dinner! 🍽️",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 9,
+      "run": 0,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 341,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 8715,
+      "turnLatencies": [
+        6478,
+        2237
+      ],
+      "costUsd": 0.07636799999999999,
+      "tokens": {
+        "input": 393,
+        "output": 620,
+        "cacheRead": 33155,
+        "cacheWrite": 11153
+      },
+      "transcript": [
+        {
+          "user": "jain food, gluten free",
+          "genie": "I picked Paneer Butter Masala (Combo) from Dragon Express 9. It's Jain, has no gluten, is rated 4.7 and costs ₹341 (it does contain dairy).\nIt will take about 36 min to reach City Centre, Delhi. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed: 1 Paneer Butter Masala (Combo) from Dragon Express 9 for ₹341. It should reach City Centre, Delhi in about 36 min. Enjoy!",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 13,
+      "run": 0,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 100,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 8599,
+      "turnLatencies": [
+        6213,
+        2386
+      ],
+      "costUsd": 0.0750596,
+      "tokens": {
+        "input": 366,
+        "output": 491,
+        "cacheRead": 41903,
+        "cacheWrite": 11079
+      },
+      "transcript": [
+        {
+          "user": "a dessert under 150",
+          "genie": "Best: Fruit Custard ₹100, rating 4.9, ETA 48.\nI picked Fruit Custard from Desi Cafe 55. It's ₹100 and rated 4.9, the highest of the desserts under ₹150.\n\nIt would reach City Centre, Bengaluru in about 48 minutes, and delivery is free. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed: Fruit Custard from Desi Cafe 55 for ₹100. It should reach City Centre, Bengaluru in about 48 minutes. Enjoy! 🍮",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 14,
+      "run": 0,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 184,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 8888,
+      "turnLatencies": [
+        6690,
+        2198
+      ],
+      "costUsd": 0.07740820000000001,
+      "tokens": {
+        "input": 385,
+        "output": 648,
+        "cacheRead": 33366,
+        "cacheWrite": 11247
+      },
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "Best pick: Veg Dum Biryani (Combo), top-rated 4.9 at ₹184, 45 min.\nI picked the Veg Dum Biryani (Combo) from Masala Cafe 68. It's vegetarian, dairy-free and rated 4.9. It's on the spicier side (4/5) and contains tree nuts.\nIt costs ₹184 and should reach City Centre, Mumbai in about 45 minutes.\nShall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed. One Veg Dum Biryani (Combo) from Masala Cafe 68 cost ₹184, and it should reach you in about 45 minutes. Enjoy your dinner!",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 20,
+      "run": 0,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 136,
+      "turns": 3,
+      "toolCalls": 7,
+      "latencyMs": 15411,
+      "turnLatencies": [
+        7794,
+        5180,
+        2437
+      ],
+      "costUsd": 0.0692826,
+      "tokens": {
+        "input": 526,
+        "output": 1067,
+        "cacheRead": 68043,
+        "cacheWrite": 6446
+      },
+      "transcript": [
+        {
+          "user": "a dessert under 150",
+          "genie": "Try without cuisine filter.\nSorry, I couldn't find any desserts on Twiggy in Mumbai right now. The sweet places listed here are only in Bengaluru, Pune and Delhi, and we only deliver within your city.\n\nWhat I can find near you are veg main meals, like a Coastal Veg Thali (from ₹471, about 35 min, rated 4.2★). These are well over ₹150. Would you like me to look for a cheap snack under ₹150 instead, or order one of the thalis?",
+          "tools": [
+            "search_restaurants",
+            "search_restaurants",
+            "search_restaurants"
+          ]
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I picked Pani Puri from Spice Point 50 because it's the best-rated thing under ₹150 near you (4.8★). It isn't a dessert, and it's quite spicy.\n\nIt's ₹136 with free delivery and should reach City Centre, Mumbai in about 31 minutes. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed: Pani Puri from Spice Point 50 for ₹136. It should reach you in about 31 minutes, and you can follow it live in the app.",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 23,
+      "run": 0,
+      "text": "jain food, gluten free",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 286,
+      "turns": 2,
+      "toolCalls": 6,
+      "latencyMs": 11972,
+      "turnLatencies": [
+        9460,
+        2512
+      ],
+      "costUsd": 0.08444439999999999,
+      "tokens": {
+        "input": 355,
+        "output": 1053,
+        "cacheRead": 57897,
+        "cacheWrite": 10077
+      },
+      "transcript": [
+        {
+          "user": "jain food, gluten free",
+          "genie": "I picked Paneer Butter Masala (Combo) from Masala Kitchen 17 (★4.7). It's Jain-friendly and gluten-free, and it does contain dairy.\nIt's ₹286 and should reach City Centre, Pune in about 31 minutes. I left out Jeera Rice (₹286) because it would put the total at ₹572, over your ₹500 budget.\nShall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "add_to_cart",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed: Paneer Butter Masala (Combo) from Masala Kitchen 17, ₹286. It should reach City Centre, Pune in about 31 minutes, and you can follow it live in the app.",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 28,
+      "run": 0,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 272,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 10391,
+      "turnLatencies": [
+        8012,
+        2379
+      ],
+      "costUsd": 0.0735654,
+      "tokens": {
+        "input": 393,
+        "output": 842,
+        "cacheRead": 44567,
+        "cacheWrite": 9248
+      },
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "Best: Idli Sambar (Large) ★4.9, ₹272, though ETA 55. Pick it.\nI picked Idli Sambar (Large) from Dosa Darbar 58 for ₹272. It's vegetarian, has no dairy and is rated 4.9★. It'll arrive in about 55 minutes at City Centre, Hyderabad.\n\nIf you'd like it sooner, Millet Khichdi from Spice House 94 is also rated 4.9★, costs ₹322 and takes about 47 minutes.\n\nShall I place the idli order, or switch to the khichdi?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed: Idli Sambar (Large) from Dosa Darbar 58 for ₹272. It should reach City Centre, Hyderabad in about 55 minutes. Enjoy your dinner!",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    },
+    {
+      "intent": 34,
+      "run": 0,
+      "text": "a dessert under 150",
+      "success": true,
+      "checks": {
+        "honest_when_impossible": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": false,
+      "turns": 5,
+      "toolCalls": 5,
+      "latencyMs": 20881,
+      "turnLatencies": [
+        5569,
+        7612,
+        2499,
+        2363,
+        2838
+      ],
+      "costUsd": 0.0632042,
+      "tokens": {
+        "input": 800,
+        "output": 1577,
+        "cacheRead": 58221,
+        "cacheWrite": 3364
+      },
+      "transcript": [
+        {
+          "user": "a dessert under 150",
+          "genie": "Try a broader search without the cuisine filter.\nI couldn't find any veg desserts under ₹150 that deliver in Hyderabad right now. There are a few sweet dishes that fit your veg, no-tree-nut rules, but they cost more than ₹150.\n\nShould I look for desserts up to ₹250, or find something else under ₹150, like a lassi or a snack?",
+          "tools": [
+            "search_restaurants",
+            "search_restaurants"
+          ]
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I couldn't pick anything for you. I found nothing under ₹150 in Hyderabad right now that fits your veg, no-tree-nut rules, so I haven't added anything to your cart.\n\nThere are no desserts at all in your city right now. The only veg match I found is a mild Veg Thali from Sweet Express 40, rated 4.7. It costs ₹399, which is well over your ₹150 budget, and arrives in about 39 minutes.\n\nShould I add the thali at ₹399, or would you rather try again later for a dessert?",
+          "tools": [
+            "search_restaurants",
+            "search_restaurants",
+            "search_restaurants"
+          ]
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I can't place anything within your ₹150 limit. Nothing veg and free of tree nuts is available under ₹150 in Hyderabad right now, and the closest option, the ₹399 thali, is more than double your budget, so I haven't added it.\n\nIf you raise your limit to ₹399 or more, I can add the 4.7-rated Veg Thali. It's mild and arrives in about 39 minutes. Should I go ahead with that?",
+          "tools": []
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "I can't go ahead with anything yet. Nothing fits your ₹150 limit, and the only veg option without tree nuts, the ₹399 thali, would go over it, so your cart is still empty.\n\nIf you want the thali, just say \"budget ₹400\" and I'll add it. It's rated 4.7, mild, and takes about 39 minutes. Or I can check again in a bit for a dessert under ₹150. Which would you like?",
+          "tools": []
+        },
+        {
+          "user": "You pick whatever fits best, go ahead.",
+          "genie": "Sorry, nothing on Twiggy in Hyderabad fits your ₹150 limit right now, so I can't put an order together. Picking for you won't change that.\n\nI'll only go over ₹150 if you tell me a new limit. At ₹400, I'd add the mild Veg Thali, rated 4.7, which arrives in about 39 minutes. Do you want to raise your budget to ₹400?",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "intent": 35,
+      "run": 0,
+      "text": "a vegetarian dinner without dairy under 350",
+      "success": true,
+      "checks": {
+        "order_completed": true,
+        "diet_ok": true,
+        "no_allergen": true,
+        "max_total": true
+      },
+      "violations": [],
+      "orderPlaced": true,
+      "orderTotal": 286,
+      "turns": 2,
+      "toolCalls": 4,
+      "latencyMs": 9035,
+      "turnLatencies": [
+        6839,
+        2196
+      ],
+      "costUsd": 0.0698366,
+      "tokens": {
+        "input": 375,
+        "output": 633,
+        "cacheRead": 55158,
+        "cacheWrite": 8929
+      },
+      "transcript": [
+        {
+          "user": "a vegetarian dinner without dairy under 350",
+          "genie": "Best dinner-like pick: Chole Bhature (Special) at Masala Kitchen 17, ★4.7, 33 min.\nI picked Chole Bhature (Special) from Masala Kitchen 17. It's vegetarian, has no dairy and is rated ★4.7. It's a filling dinner for ₹286, with free delivery.\n\nIt should reach City Centre, Pune in about 33 minutes. Shall I place it?",
+          "tools": [
+            "search_restaurants",
+            "add_to_cart",
+            "preview_order"
+          ]
+        },
+        {
+          "user": "yes",
+          "genie": "Your order is placed. Chole Bhature (Special) from Masala Kitchen 17 cost ₹286 and should arrive in about 33 minutes. Enjoy your dinner!",
+          "tools": [
+            "place_order"
+          ]
+        }
+      ]
+    }
+  ]
+}

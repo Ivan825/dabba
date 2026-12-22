@@ -33,7 +33,8 @@ export function GenieChat(props: ChatProps) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [cart, setCart] = useState<Cart | null>(props.initialCart);
-  const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number }>({});
+  const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number; diet?: string }>({});
+  const [savedRules, setSavedRules] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [mood, setMood] = useState<Mood>("happy");
   const [livePreview, setLivePreview] = useState<string | null>(null);
@@ -206,9 +207,25 @@ export function GenieChat(props: ChatProps) {
             <p className="display text-xl font-extrabold leading-tight">Genie</p>
             <p className="truncate text-xs text-ink-2">{busy ? "packing your dabba…" : `Delivering to ${props.address}`}</p>
           </div>
-          <div className="ml-auto hidden sm:block">
+          <div className="ml-auto hidden items-center gap-2 sm:flex">
+            {!savedRules && ((limits.avoidAllergens ?? []).some((a) => !props.allergens.includes(a)) || (limits.diet && limits.diet !== props.diet)) && (
+              <button
+                className="chip bg-white hover:bg-lime"
+                title="Make the rules you mentioned in this chat permanent"
+                onClick={async () => {
+                  const body = {
+                    allergens: [...new Set([...props.allergens, ...(limits.avoidAllergens ?? [])])],
+                    ...(limits.diet ? { diet: limits.diet } : {}),
+                  };
+                  const r = await fetch("/api/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+                  if (r.ok) setSavedRules(true);
+                }}
+              >
+                💾 Save to my profile
+              </button>
+            )}
             <LimitChips
-              diet={props.diet}
+              diet={limits.diet ?? props.diet}
               allergens={[...new Set([...props.allergens, ...(limits.avoidAllergens ?? [])])]}
               maxTotal={limits.maxTotal}
               budget={props.budget}

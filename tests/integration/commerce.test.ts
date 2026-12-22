@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
-import { addToCart, viewCart } from "@/lib/commerce/cart";
+import { addToCart, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { getMenu, loadCatalogue, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
@@ -388,5 +388,46 @@ describe("order lifecycle", () => {
     const o = await placeOrder(u, { confirmation_id: p.confirmation_id });
     await db.update(schema.orders).set({ placedAt: new Date(Date.now() - 5 * 60_000) }).where(eq(schema.orders.id, o.order_id));
     await expectCode(cancelOrder(u, o.order_id), "CANNOT_CANCEL");
+  });
+});
+
+describe("order-level limits and retries", () => {
+  it("enforces a diet stated for this order on top of the profile", async () => {
+    const u = await makeUser("nonveg");
+    const chicken = await findDish("Bengaluru", (d) => d.vegType === "nonveg");
+    await expectCode(addToCart(u, { dish_id: chicken.id, diet: "veg" }), "DISH_UNSAFE");
+    const veg = await findDish("Bengaluru", (d) => d.vegType === "veg");
+    const cart = await addToCart(u, { dish_id: veg.id, diet: "veg" });
+    expect(cart.limits.diet).toBe("veg");
+    // Once stated, it sticks to the cart even if a later call omits it.
+    await expectCode(addToCart(u, { dish_id: chicken.id }), "DISH_UNSAFE");
+  });
+
+  it("ignores a looser diet than the profile", async () => {
+    const u = await makeUser("veg");
+    const chicken = await findDish("Bengaluru", (d) => d.vegType === "nonveg");
+    await expectCode(addToCart(u, { dish_id: chicken.id, diet: "nonveg" }), "DISH_UNSAFE");
+  });
+
+  it("replays a retried add with the same idempotency key instead of adding twice", async () => {
+    const u = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", () => true);
+    const first = await addToCart(u, { dish_id: d.id, idempotency_key: "k-1" });
+    const again = await addToCart(u, { dish_id: d.id, idempotency_key: "k-1" });
+    expect(first.items[0].quantity).toBe(1);
+    expect(again.items[0].quantity).toBe(1);
+    expect((again as { replayed?: boolean }).replayed).toBe(true);
+    const other = await addToCart(u, { dish_id: d.id, idempotency_key: "k-2" });
+    expect(other.items[0].quantity).toBe(2);
+  });
+
+  it("lets only the person's code path raise a price cap", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru", 5000);
+    const d = await findDish("Bengaluru", (x) => x.price > 160 && x.price < 290);
+    await addToCart(u, { dish_id: d.id, max_total: 300 });
+    await expectCode(addToCart(u, { dish_id: d.id, max_total: 5000 }), "OVER_LIMIT");
+    await setCartPriceCap(u, 1000);
+    const cart = await addToCart(u, { dish_id: d.id });
+    expect(cart.items[0].quantity).toBe(2);
   });
 });

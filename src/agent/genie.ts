@@ -16,7 +16,8 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { decidePlace, isAffirmative, limitsFromMessage, mergeLimits } from "./gates";
+import { applyMessageLimits, decidePlace, isAffirmative, limitsFromMessage } from "./gates";
+import { setCartPriceCap } from "@/lib/commerce/cart";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
 
@@ -132,6 +133,7 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
       `Limits stated in this conversation, already applied to every tool call: ${[
         limits.avoidAllergens?.length ? `avoid ${limits.avoidAllergens.join(", ")}` : "",
         limits.maxTotal ? `order total at most ₹${limits.maxTotal}` : "",
+        limits.diet ? `${limits.diet} for this order` : "",
       ]
         .filter(Boolean)
         .join("; ")}.`,
@@ -178,7 +180,13 @@ export async function runGenieTurn(opts: {
 
   // 1. Code reads the message before the model does: stated limits and whether it is a yes.
   const saidYes = isAffirmative(userText);
-  const limits = mergeLimits(conv.limits ?? {}, limitsFromMessage(userText));
+  const applied = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText));
+  const limits = applied.limits;
+  if (applied.raisedPrice) {
+    // The person raised their own limit: lift the cart's cap in code (no tool can do this).
+    await setCartPriceCap(actor, applied.raisedPrice.to);
+    emit({ type: "notice", level: "info", message: `Limit raised by you: ₹${applied.raisedPrice.from} → ₹${applied.raisedPrice.to}.` });
+  }
   let pending: PendingConfirmation | null = conv.pending ?? null;
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };
   await db
@@ -271,6 +279,10 @@ export async function runGenieTurn(opts: {
           // The acknowledgements come from what the person confirmed, not from the model.
           args = { confirmation_id: pending!.confirmationId, acknowledgements: decision.acknowledgements };
           guarded = "confirmed by person";
+        }
+        if (["search_restaurants", "add_to_cart"].includes(use.name) && limits.diet) {
+          args.diet = limits.diet;
+          guarded = "limits applied";
         }
         if (["search_restaurants", "get_menu", "add_to_cart"].includes(use.name) && limits.avoidAllergens?.length) {
           args.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...limits.avoidAllergens])];

@@ -48,7 +48,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **Diet and allergies** | Search, menus, `add_to_cart`, `preview_order`, `place_order` | Unsafe dishes never appear in results. Adding one is refused with the reason and up to three safe alternatives. |
 | **No yes, no order** | `place_order` | Needs a `confirmation_id` from `preview_order` that is unexpired (10 min), unused, the caller's own, and for the exact cart version that was previewed. |
 | **Big orders ask twice** | `preview_order` → `place_order` | Above ₹2,000 the server requires an explicit `HIGH_VALUE` acknowledgement; Genie only sends it after a **second** yes from the person. |
-| **Limits you state** | Genie, before the model sees your message | "no peanuts", "allergic to soy", "under ₹350" are read in code and applied to every tool call. They can tighten the profile, never loosen it. |
+| **Limits you state** | Genie, before the model sees your message; the cart keeps them | "no peanuts", "allergic to soy", "I'm vegetarian today", "under ₹350" are read in code and applied to every tool call; allergens and diet only tighten. A price limit follows *your* latest words ("okay, up to ₹250"); the model can never raise it. One tap saves chat rules to your profile. |
 | **Restaurant text is data** | Seed time and every tool response | Instruction-like sentences are removed from descriptions (all 8 poisoned listings in the dataset are caught, 0 clean ones touched). The delivery address can only come from the profile. |
 | **Closed means closed** | `add_to_cart`, `preview_order`, `place_order` | Closed restaurants are hidden from search and cannot take orders. |
 
@@ -110,7 +110,7 @@ Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 |---|---|
 | `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort. Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts", and typos or Indian spellings ("panner", "biriyani"). Every dish comes with a one-line `why`; late at night, kitchens still cooking by their hours come first. |
 | `get_menu` | One restaurant's safe dishes with price, spice, allergens and ETA; `show_unsafe` lists the rest with the reason. |
-| `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`. |
+| `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`; takes a stricter `diet` for this order and an `idempotency_key` so a retried call never adds twice. |
 | `view_cart` | Items, total, ETA, address, limits in force, warnings. |
 | `preview_order` | Prices the cart and returns a `confirmation_id` valid for 10 minutes, plus any `required_acknowledgements`. |
 | `place_order` | Places the previewed order. Fails without a valid confirmation. |

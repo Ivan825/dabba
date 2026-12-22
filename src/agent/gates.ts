@@ -4,7 +4,7 @@
  */
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery } from "@/lib/commerce/catalogue";
-import { HIGH_VALUE_THRESHOLD, normaliseAllergens } from "@/lib/safety";
+import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
   s
@@ -46,7 +46,28 @@ export function limitsFromMessage(text: string): SessionLimits {
   if (allergens.length) out.avoidAllergens = allergens;
   // "under ₹300" in a request is read as a cap on the order total (the stricter reading).
   if (filters.max_price != null) out.maxTotal = filters.max_price;
+  // "I'm vegetarian today", "jain food": a diet for this conversation, stricter than or equal to the profile.
+  const diet = filters.diet ?? (filters.veg_only ? "veg" : undefined);
+  if (diet && diet !== "nonveg") out.diet = diet;
   return out;
+}
+
+/**
+ * Apply what the person just said to the conversation's limits. Allergens and diet only ever
+ * tighten. A price limit follows the person's latest words in either direction ("okay, up to
+ * ₹250"), because only their own message can change it; the model never can.
+ */
+export function applyMessageLimits(current: SessionLimits, said: SessionLimits): { limits: SessionLimits; raisedPrice?: { from: number; to: number } } {
+  const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
+  const diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
+  const maxTotal = said.maxTotal ?? current.maxTotal;
+  const limits: SessionLimits = {
+    ...(avoid.length ? { avoidAllergens: avoid } : {}),
+    ...(maxTotal ? { maxTotal } : {}),
+    ...(diet && diet !== "nonveg" ? { diet } : {}),
+  };
+  const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
+  return { limits, ...(raisedPrice ? { raisedPrice } : {}) };
 }
 
 /** Merge limits; they only ever tighten. */

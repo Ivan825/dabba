@@ -12,6 +12,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Typo-tolerant search** with an Indian-spelling skeleton (95.7% top-1 with one typo per dish name; `pnpm typos`).
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
+- A diet stated in chat ("I'm vegetarian today") is enforced on the cart, not just used for search; `add_to_cart` takes a stricter `diet` and an `idempotency_key`; chat-stated rules can be saved to the profile in one tap.
+
+### Fixed
+- A person could not raise their own price limit within a conversation (limits only ever tightened), even when Genie suggested it ("just say up to ₹200"). Now a price stated by the person replaces the conversation's cap in either direction, applied by code; allergens and diet still only tighten, and no tool call can raise a cap.
 
 ## [0.1.0] — 2026-12-22
 

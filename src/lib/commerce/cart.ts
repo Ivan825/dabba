@@ -5,6 +5,7 @@ import { etaMinutes, travelMinutes } from "@/lib/geo";
 import { dishViolations, normaliseAllergens, requiredAcks } from "@/lib/safety";
 import { getDish, getRestaurant, isOpen, loadCatalogue, type Dish, type Restaurant } from "./catalogue";
 import { CommerceError } from "./errors";
+import { checkCuisine, describeLimits } from "./delegation";
 import { logGuardrail, profileSummary, type Actor } from "./users";
 
 export const MAX_LINE_QUANTITY = 20;
@@ -120,6 +121,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
     cart_version: version,
     warnings,
     profile: profileSummary(actor),
+    ...(describeLimits(actor) ? { assistant_limits: describeLimits(actor) } : {}),
   };
 }
 
@@ -170,6 +172,7 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
           { violations, safe_alternatives: alternatives },
         );
       }
+      await checkCuisine(actor, restaurant.cuisine, tool);
       if (restaurant.city !== actor.address.city) {
         await logGuardrail(actor.id, "OUT_OF_AREA", tool, { restaurant_id: restaurant.id, restaurant_city: restaurant.city });
         throw new CommerceError(

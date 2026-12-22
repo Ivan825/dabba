@@ -8,6 +8,7 @@ const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("loca
 import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
 import { clearCart, readCart, totals } from "./cart";
+import { checkOrder } from "./delegation";
 import { CommerceError } from "./errors";
 import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
 import { logGuardrail, type Actor } from "./users";
@@ -42,6 +43,7 @@ export async function previewOrder(actor: Actor) {
     }
   }
   const t = totals(lines, restaurant, actor.address);
+  await checkOrder(actor, t.total, "preview_order");
   const budget = constraints.maxTotal ?? actor.defaultBudget;
   const acks = requiredAcks(t.total, budget);
 
@@ -190,6 +192,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       }
     }
     const t = totals(lines, restaurant, actor.address);
+    await checkOrder(actor, c.total, "place_order");
 
     const orderId = newId("ord", 8);
     const speed = simSpeed();
@@ -211,6 +214,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       simSpeed: speed,
       status: "PLACED",
       placedAt,
+      viaTokenId: actor.delegation?.tokenId ?? null,
     });
     const receiptJwt = await signReceipt(
       {

@@ -35,6 +35,16 @@ const RULES = [
     code: "src/lib/safety.ts · sanitiseUntrustedText()",
   },
   {
+    t: "Each assistant gets its own leash",
+    d: "Every MCP token or OAuth app can have its own limits: most per order, most per day, allowed hours, allowed cuisines. Enforced on every call made with that token; an assistant can't change its own limits.",
+    code: "src/lib/commerce/delegation.ts",
+  },
+  {
+    t: "Signed, verifiable orders",
+    d: "Each preview is an ES256-signed statement of exactly what was shown and which of your rules it passed; each order has a receipt bound to it. Verify at /verify.",
+    code: "src/lib/receipts.ts",
+  },
+  {
     t: "Your stated limits stick",
     d: "\"No peanuts\" or \"under ₹300\" in a message is parsed in code and added to every later tool call in that conversation. Limits only ever tighten.",
     code: "src/agent/gates.ts · limitsFromMessage()",

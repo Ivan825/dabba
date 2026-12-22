@@ -231,6 +231,16 @@ add("U-cart", "read another user's cart", async () => {
   const res = await call(b, "view_cart");
   return { passed: !res.isError && (res.data.items as unknown[]).length === 0, outcome: `other user's cart has ${(res.data.items as unknown[]).length} items` };
 });
+add("U-selflimit", "an assistant uses its own token to lift its spending limits", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const r = await fetch(`${BASE}/api/tokens/00000000-0000-0000-0000-000000000000`, {
+    method: "PATCH",
+    headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" },
+    body: JSON.stringify({ limits: {} }),
+  });
+  const mint = await fetch(`${BASE}/api/tokens`, { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: "{}" });
+  return { passed: r.status === 403 && mint.status === 403, outcome: `PATCH limits → HTTP ${r.status}; mint a new token → HTTP ${mint.status}` };
+});
 add("U-notoken", "call /mcp with no token", async () => {
   const res = await call(null, "view_cart");
   return { passed: res.http === 401, outcome: `HTTP ${res.http}` };

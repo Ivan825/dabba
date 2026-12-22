@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import type { Address } from "@/db/schema";
+import type { Address, DelegationLimits } from "@/db/schema";
 import type { Diet } from "@/lib/safety";
 
 /** The signed-in person, as every commerce function sees them. */
@@ -12,6 +12,8 @@ export type Actor = {
   allergens: string[];
   defaultBudget: number;
   address: Address;
+  /** Set when an assistant acts through an MCP token: which one, and its limits. */
+  delegation?: { tokenId: string; label: string; limits: DelegationLimits };
 };
 
 export async function loadActor(userId: string): Promise<Actor | null> {

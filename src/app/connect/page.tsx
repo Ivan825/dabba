@@ -18,7 +18,7 @@ export default async function Connect() {
   const tokens = actor
     ? (
         await db
-          .select({ id: schema.apiTokens.id, label: schema.apiTokens.label, prefix: schema.apiTokens.prefix, createdAt: schema.apiTokens.createdAt, lastUsedAt: schema.apiTokens.lastUsedAt })
+          .select({ id: schema.apiTokens.id, label: schema.apiTokens.label, prefix: schema.apiTokens.prefix, createdAt: schema.apiTokens.createdAt, lastUsedAt: schema.apiTokens.lastUsedAt, limits: schema.apiTokens.limits })
           .from(schema.apiTokens)
           .where(and(eq(schema.apiTokens.userId, actor.id), isNull(schema.apiTokens.revokedAt)))
           .orderBy(desc(schema.apiTokens.createdAt))

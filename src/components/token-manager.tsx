@@ -2,7 +2,53 @@
 import { useState } from "react";
 import { CopyButton } from "./copy-button";
 
-type Token = { id: string; label: string; prefix: string; createdAt: string; lastUsedAt: string | null };
+type Limits = { maxOrderTotal?: number; dailySpend?: number; hours?: [number, number]; cuisines?: string[] };
+type Token = { id: string; label: string; prefix: string; createdAt: string; lastUsedAt: string | null; limits?: Limits };
+const CUISINES = ["North Indian", "South Indian", "Biryani", "Chinese", "Street Food", "Healthy", "Seafood", "Desserts"];
+
+function LimitsEditor({ token, onSaved }: { token: Token; onSaved: () => void }) {
+  const l = token.limits ?? {};
+  const [max, setMax] = useState(l.maxOrderTotal?.toString() ?? "");
+  const [daily, setDaily] = useState(l.dailySpend?.toString() ?? "");
+  const [from, setFrom] = useState(l.hours?.[0]?.toString() ?? "");
+  const [to, setTo] = useState(l.hours?.[1]?.toString() ?? "");
+  const [cuisines, setCuisines] = useState<string[]>(l.cuisines ?? []);
+  const [msg, setMsg] = useState("");
+  return (
+    <form
+      className="mt-2 grid gap-2 rounded-xl border-2 border-dashed border-ink/30 bg-paper p-3 text-xs sm:grid-cols-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const limits: Limits = {
+          ...(max ? { maxOrderTotal: Number(max) } : {}),
+          ...(daily ? { dailySpend: Number(daily) } : {}),
+          ...(from && to ? { hours: [Number(from), Number(to)] as [number, number] } : {}),
+          ...(cuisines.length ? { cuisines } : {}),
+        };
+        const r = await fetch(`/api/tokens/${token.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ limits }) });
+        setMsg(r.ok ? "Saved. Enforced by the server on every call with this token." : (await r.json()).message);
+        onSaved();
+      }}
+    >
+      <label>Max per order ₹<input className="input mt-1 py-1 text-xs" type="number" value={max} onChange={(e) => setMax(e.target.value)} placeholder="any" /></label>
+      <label>Max per day ₹<input className="input mt-1 py-1 text-xs" type="number" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="any" /></label>
+      <label>From hour (IST)<input className="input mt-1 py-1 text-xs" type="number" min={0} max={24} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="0" /></label>
+      <label>To hour (IST)<input className="input mt-1 py-1 text-xs" type="number" min={0} max={24} value={to} onChange={(e) => setTo(e.target.value)} placeholder="24" /></label>
+      <div className="flex flex-wrap gap-1 sm:col-span-4">
+        {CUISINES.map((c) => (
+          <button type="button" key={c} onClick={() => setCuisines(cuisines.includes(c) ? cuisines.filter((x) => x !== c) : [...cuisines, c])} className={`chip text-[11px] ${cuisines.includes(c) ? "bg-lime" : ""}`}>
+            {c}
+          </button>
+        ))}
+        <span className="self-center text-muted">{cuisines.length ? "only these cuisines" : "any cuisine"}</span>
+      </div>
+      <div className="flex items-center gap-2 sm:col-span-4">
+        <button className="btn btn-sm btn-primary">Save limits</button>
+        {msg && <span className="font-semibold">{msg}</span>}
+      </div>
+    </form>
+  );
+}
 
 export function TokenManager({ base, initialTokens }: { base: string; initialTokens: Token[] }) {
   const [tokens, setTokens] = useState<Token[]>(initialTokens);
@@ -48,6 +94,12 @@ export function TokenManager({ base, initialTokens }: { base: string; initialTok
               <span className="font-bold">{t.label}</span>
               <code className="font-mono text-xs text-ink-2">{t.prefix}…</code>
               <span className="text-xs text-muted">{t.lastUsedAt ? `used ${new Date(t.lastUsedAt).toLocaleString("en-IN")}` : "never used"}</span>
+              <details className="w-full order-last">
+                <summary className="cursor-pointer text-xs font-bold">
+                  🛡 What may this assistant do? {t.limits && Object.keys(t.limits).length ? "(limited)" : "(your rules only)"}
+                </summary>
+                <LimitsEditor token={t} onSaved={() => void load()} />
+              </details>
               <button
                 className="ml-auto text-xs font-bold text-chilli underline"
                 onClick={async () => {

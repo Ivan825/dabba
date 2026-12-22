@@ -39,6 +39,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 
 | Rule | Enforced where | What happens |
 |---|---|---|
+| **Per-assistant limits** | `add_to_cart`, `preview_order`, `place_order` | Each token or OAuth app can be capped per order, per day, by hours and by cuisine (`DELEGATION_LIMIT`). |
 | **Diet and allergies** | Search, menus, `add_to_cart`, `preview_order`, `place_order` | Unsafe dishes never appear in results. Adding one is refused with the reason and up to three safe alternatives. |
 | **No yes, no order** | `place_order` | Needs a `confirmation_id` from `preview_order` that is unexpired (10 min), unused, the caller's own, and for the exact cart version that was previewed. |
 | **Big orders ask twice** | `preview_order` → `place_order` | Above ₹2,000 the server requires an explicit `HIGH_VALUE` acknowledgement; Genie only sends it after a **second** yes from the person. |
@@ -50,6 +51,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 
 - **The order card renders inside Claude and ChatGPT** (MCP Apps). `view_cart`, `preview_order`, `place_order` and `track_order` link to a sandboxed card (`ui://dabba/order-card.html`): the cart as a tiffin stack, a preview with a **Place order** button the *person* taps (twice above ₹2,000), and live tracking. Hosts without MCP Apps get the same data as text. Try it locally at `/dev/card`, a minimal MCP Apps host.
 - **Signed checkouts and receipts** (after AP2's checkout mandate). `preview_order` returns an ES256-signed statement of exactly what was shown and which of the person's rules it passed; `place_order` returns a receipt bound to that statement's hash. Verify either at [`/verify`](https://dabba-lake.vercel.app/verify) or against [`/.well-known/jwks.json`](https://dabba-lake.vercel.app/.well-known/jwks.json).
+- **A leash per assistant** (scoped delegation, like a spending mandate). Each MCP token or OAuth app can be limited separately: most per order, most per day, allowed hours (IST), allowed cuisines. "Cursor may order weekday lunch under ₹300; Claude may order anything within my rules." Enforced in the service layer on every call with that token; an assistant can't lift its own limits (red-team `U-selflimit`).
 - **One-click connector with OAuth 2.1** (PKCE, dynamic client registration) next to plain bearer tokens.
 - **A grader that proves it is strict**: scripted baselines score 0/40, and the evals found two real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 

@@ -72,6 +72,18 @@ export const sessions = pgTable(
   (t) => [index("sessions_user_idx").on(t.userId)],
 );
 
+/** Limits on one connected assistant (one MCP token or OAuth app). Empty means "the profile's rules only". */
+export type DelegationLimits = {
+  /** Most this assistant may spend on one order, in rupees. */
+  maxOrderTotal?: number;
+  /** Most this assistant may spend per IST day, in rupees. */
+  dailySpend?: number;
+  /** Hours (IST, 0–24) during which it may place orders, e.g. [11, 15] for lunch only. */
+  hours?: [number, number];
+  /** Cuisines it may order from; empty means any. */
+  cuisines?: string[];
+};
+
 /** Bearer tokens for the MCP server, one or more per user. Only the hash is stored. */
 export const apiTokens = pgTable(
   "api_tokens",
@@ -84,6 +96,8 @@ export const apiTokens = pgTable(
     /** First characters of the token, shown in the UI so people can tell tokens apart. */
     prefix: text("prefix").notNull(),
     label: text("label").notNull(),
+    /** What this assistant may do on the person's behalf. Enforced by the service layer. */
+    limits: jsonb("limits").$type<DelegationLimits>().notNull().default({}),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -243,6 +257,8 @@ export const orders = pgTable(
     cancelReason: text("cancel_reason"),
     /** ES256-signed receipt bound to the checkout's hash. */
     receiptJwt: text("receipt_jwt"),
+    /** The MCP token (assistant) that placed it, if any; used for per-assistant daily limits. */
+    viaTokenId: uuid("via_token_id"),
   },
   (t) => [
     index("orders_user_idx").on(t.userId, t.placedAt),

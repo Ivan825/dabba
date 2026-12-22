@@ -43,6 +43,13 @@
       "when": 1797946874340,
       "tag": "0005_awesome_iron_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797947001946,
+      "tag": "0006_common_daimon_hellstrom",
+      "breakpoints": true
     }
   ]
 }

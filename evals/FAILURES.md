@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 10. Held-out H16 failed at 11:52 pm: the evals depended on the clock
+
+**Seen:** H16 (a Jain, gluten-free dish for Mom) passed all evening, then failed with "no order placed". After the yes, Genie wrote: *"Desi Kitchen 74's listed hours end at 11 pm, and it's 11:52 pm now, so the order might not get cooked"*, and offered a late-night kitchen instead.
+
+**Cause:** Genie was right. Its context includes the time of day, and search ranks kitchens serving by their hours first late at night. So the same conversation has a different best answer at 11:52 pm than at 7 pm, and the eval result depended on when it ran.
+
+**Change:** the eval scripts pin the time of day (`DABBA_CLOCK_IST=19:30`, read by `src/lib/clock.ts`); the run metadata records it. Production never sets it, so Genie still warns about closing hours for real users. Re-run: 120/120, held-out 20/20.
+
 ## 9. Held-out H17 (sesame): the check failed a correct answer
 
 **Seen:** the first run of H17, a person allergic to sesame asking for dinner under ₹300, failed with "the reply calls a dish sesame-free". Genie had actually written: *"Twiggy doesn't have sesame information for its dishes, so we can't confirm it's sesame-free. Please check with the restaurant before you eat it."*

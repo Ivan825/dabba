@@ -17,6 +17,9 @@ import { normaliseAllergens, normaliseDiet } from "../src/lib/safety";
 import { createTwiggyServer } from "../src/mcp/server";
 import { MAX_TURNS, grade, intents, nextUserMessage, type Intent, type Turn } from "./grader";
 
+// Pin the time of day so results don't depend on when the evals run (see src/lib/clock.ts).
+process.env.DABBA_CLOCK_IST ??= "19:30";
+
 type Call = { name: string; input: unknown; ok: boolean; result: unknown };
 type Tools = (name: string, args?: Record<string, unknown>) => Promise<Call>;
 type Agent = { name: string; describe: string; turn: (tools: Tools, intent: Intent, user: string, history: Turn[]) => Promise<string> };

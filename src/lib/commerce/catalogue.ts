@@ -1,6 +1,7 @@
 import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
+import { clockNow } from "@/lib/clock";
 import { fromDevanagari } from "@/lib/hindi";
 import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
@@ -309,7 +310,7 @@ export function correctWord(token: string, vocab: Set<string>): string | null {
 }
 
 /** Is the kitchen serving at this moment by its stated hours (IST)? Informational: only is_open gates orders. */
-export function servingNow(openHours: string, now = new Date()): boolean {
+export function servingNow(openHours: string, now = clockNow()): boolean {
   const m = openHours.match(/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/);
   if (!m) return true;
   const ist = new Date(now.getTime() + 5.5 * 3600_000);
@@ -442,7 +443,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
 
   const sort = f.sort ?? "relevance";
   // Late at night, kitchens that are actually serving by their hours come first.
-  const istHour = new Date(Date.now() + 5.5 * 3600_000).getUTCHours();
+  const istHour = new Date(clockNow().getTime() + 5.5 * 3600_000).getUTCHours();
   const lateNow = istHour >= 22 || istHour < 3;
   const serving = (r: Restaurant) => (lateNow && servingNow(r.openHours) ? 1 : 0);
   results.sort((a, b) => {

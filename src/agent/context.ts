@@ -1,11 +1,12 @@
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Actor } from "@/lib/commerce/users";
+import { clockNow } from "@/lib/clock";
 import { LOCALITIES, normaliseCity } from "@/lib/geo";
 
 // ─── Time of day ─────────────────────────────────────────────────────────────
 
-export function istNow(now = new Date()) {
+export function istNow(now = clockNow()) {
   const ist = new Date(now.getTime() + 5.5 * 3600_000);
   return { hour: ist.getUTCHours(), minute: ist.getUTCMinutes(), label: ist.toISOString().slice(11, 16) };
 }

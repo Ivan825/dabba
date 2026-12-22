@@ -23,6 +23,9 @@ import { defaultAddress, normaliseCity, type City } from "../src/lib/geo";
 import { normaliseAllergens, normaliseDiet } from "../src/lib/safety";
 import { USD_INR } from "../src/agent/pricing";
 
+// Pin the time of day so results don't depend on when the evals run (see src/lib/clock.ts).
+process.env.DABBA_CLOCK_IST ??= "19:30";
+
 const RUNS = Number(process.env.RUNS ?? 1);
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 4);
 const only = process.env.INTENTS?.split(",").map(Number);
@@ -127,7 +130,7 @@ async function main() {
     avg_cost_inr: Math.round((totalCost / n) * USD_INR * 100) / 100,
     total_cost_usd: Math.round(totalCost * 100) / 100,
   };
-  const meta = { model: GENIE_MODEL, effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString() };
+  const meta = { model: GENIE_MODEL, effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString(), clock_ist: process.env.DABBA_CLOCK_IST };
   console.log("\n", summary, meta);
 
   mkdirSync("evals/results", { recursive: true });

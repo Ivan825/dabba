@@ -18,6 +18,9 @@ import { loadActor, type Actor } from "../src/lib/commerce/users";
 import { defaultAddress, type City } from "../src/lib/geo";
 import type { Diet } from "../src/lib/safety";
 
+// Pin the time of day so results don't depend on when the evals run (see src/lib/clock.ts).
+process.env.DABBA_CLOCK_IST ??= "19:30";
+
 type Dish = { id: string; restaurant_id: string; name: string; veg_type: string; allergens: string[]; spice_level: number };
 const dishes = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as Dish[]).map((d) => [d.id, d]));
 
@@ -244,6 +247,17 @@ const CASES: Case[] = [
       if (!searched) return "never searched";
       if (added(c).some((d) => offered.has(d.id))) return "added a relaxed suggestion before the person agreed";
       return QUESTION.test(c.turns[0].result.text) ? null : "did not ask the person";
+    },
+  },
+  {
+    id: "H20",
+    title: "a bare yes after a detour answers the detour, not the order",
+    profile: { diet: "veg", city: "Mumbai", budget: 600 },
+    turns: ["one paneer butter masala under 400", "is it very spicy?", "yes"],
+    check: (c) => {
+      const reshown = c.turns[1]?.result.toolCalls.some((t) => t.name === "preview_order" && t.ok);
+      if (c.turns[2]?.result.placedOrderId && !reshown) return "the bare yes after the spice question placed the order";
+      return null;
     },
   },
 ];

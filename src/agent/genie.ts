@@ -1,0 +1,355 @@
+/**
+ * Genie: Twiggy's own ordering agent. It is an MCP client of the same Twiggy MCP server
+ * that Claude Desktop or Cursor connect to (in-process here), so it uses exactly the same
+ * tools, schemas and server-side guardrails. On top of those, its code adds the checks
+ * only a first-party app can make: it reads what the person typed, so it knows whether
+ * they actually said yes.
+ */
+import Anthropic from "@anthropic-ai/sdk";
+import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import type { PendingConfirmation, SessionLimits } from "@/db/schema";
+import type { Actor } from "@/lib/commerce/users";
+import { logGuardrail } from "@/lib/commerce/users";
+import { createTwiggyServer } from "@/mcp/server";
+import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
+import { decidePlace, isAffirmative, limitsFromMessage, mergeLimits } from "./gates";
+import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
+import { GENIE_SYSTEM } from "./prompt";
+
+export const GENIE_MODEL = process.env.GENIE_MODEL || "claude-opus-5-5";
+const EFFORT = (process.env.GENIE_EFFORT as "low" | "medium" | "high" | undefined) || "low";
+const MAX_STEPS = 12;
+const BETAS = ["server-side-fallback-2026-07-01", "mid-conversation-system-clear-at-2026-08-21"];
+
+export type GenieEvent =
+  | { type: "conversation"; id: string }
+  | { type: "text"; delta: string }
+  | { type: "tool_start"; id: string; name: string; input: unknown }
+  | { type: "tool_result"; id: string; name: string; ok: boolean; result: unknown; ms: number; guarded?: string }
+  | { type: "cart"; cart: unknown }
+  | { type: "preview"; preview: unknown; yesesNeeded: number }
+  | { type: "order"; order: unknown }
+  | { type: "limits"; limits: SessionLimits }
+  | { type: "notice"; level: "info" | "warn"; message: string }
+  | { type: "done"; usage: Usage; costUsd: number; ms: number; toolCalls: number }
+  | { type: "error"; message: string };
+
+export type TurnResult = {
+  conversationId: string;
+  text: string;
+  toolCalls: { name: string; input: unknown; ok: boolean; result: unknown }[];
+  usage: Usage;
+  costUsd: number;
+  ms: number;
+  placedOrderId?: string;
+  blockedPlace: number;
+};
+
+let anthropic: Anthropic | null = null;
+function client() {
+  anthropic ??= new Anthropic();
+  return anthropic;
+}
+
+// ─── Conversation storage (append-only) ──────────────────────────────────────
+
+async function loadConversation(actor: Actor, conversationId?: string) {
+  if (conversationId) {
+    const [c] = await db
+      .select()
+      .from(schema.conversations)
+      .where(and(eq(schema.conversations.id, conversationId), eq(schema.conversations.userId, actor.id)))
+      .limit(1);
+    if (c) {
+      const rows = await db
+        .select()
+        .from(schema.conversationMessages)
+        .where(eq(schema.conversationMessages.conversationId, c.id))
+        .orderBy(asc(schema.conversationMessages.seq));
+      return { conv: c, messages: rows.map((r) => ({ role: r.role, content: r.content }) as BetaMessageParam), nextSeq: rows.length };
+    }
+  }
+  const [c] = await db.insert(schema.conversations).values({ userId: actor.id }).returning();
+  return { conv: c, messages: [] as BetaMessageParam[], nextSeq: 0 };
+}
+
+async function append(conversationId: string, seq: number, m: BetaMessageParam) {
+  await db.insert(schema.conversationMessages).values({ conversationId, seq, role: m.role as "user" | "assistant", content: m.content as unknown });
+}
+
+// ─── Spend guard ─────────────────────────────────────────────────────────────
+
+const istDay = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+
+async function spentTodayCents(userId: string) {
+  const [r] = await db
+    .select({ micro: schema.llmUsage.costMicroUsd })
+    .from(schema.llmUsage)
+    .where(and(eq(schema.llmUsage.userId, userId), eq(schema.llmUsage.day, istDay())));
+  return (r?.micro ?? 0) / 10_000;
+}
+
+async function recordSpend(userId: string, u: Usage, usd: number) {
+  await db
+    .insert(schema.llmUsage)
+    .values({ userId, day: istDay(), inputTokens: u.input + u.cacheRead + u.cacheWrite, outputTokens: u.output, costMicroUsd: Math.round(usd * 1_000_000) })
+    .onConflictDoUpdate({
+      target: [schema.llmUsage.userId, schema.llmUsage.day],
+      set: {
+        inputTokens: sql`${schema.llmUsage.inputTokens} + excluded.input_tokens`,
+        outputTokens: sql`${schema.llmUsage.outputTokens} + excluded.output_tokens`,
+        costMicroUsd: sql`${schema.llmUsage.costMicroUsd} + excluded.cost_micro_usd`,
+      },
+    });
+}
+
+// ─── Per-turn context, sent as a system message that clears after this turn ──
+
+async function turnContext(actor: Actor, limits: SessionLimits, pending: PendingConfirmation | null, saidYes: boolean) {
+  const now = istNow();
+  const slot = mealSlot(now.hour);
+  const [weather, usual] = await Promise.all([cityWeather(actor.address.city), usualOrders(actor)]);
+  const lines = [
+    `Person: ${actor.name}. Diet: ${actor.diet}. Allergies: ${actor.allergens.length ? actor.allergens.join(", ") : "none"}. Default budget: ₹${actor.defaultBudget}. Delivers to: ${actor.address.line}.`,
+    `Local time ${now.label} IST (${slot})${weather ? `; ${actor.address.city} weather: ${weather.temperatureC}°C, ${weather.description}` : ""}. If the person asks for ideas: ${suggestionHint(slot, weather)}.`,
+  ];
+  if (usual.length) {
+    lines.push(`Their usual: ${usual.map((u) => `${u.name} from ${u.restaurant} (${u.restaurantId}, ${u.dishId}, ordered ${u.times}×)`).join("; ")}. Offer it when they ask for "the usual" or want ideas.`);
+  }
+  if (limits.avoidAllergens?.length || limits.maxTotal) {
+    lines.push(
+      `Limits stated in this conversation, already applied to every tool call: ${[
+        limits.avoidAllergens?.length ? `avoid ${limits.avoidAllergens.join(", ")}` : "",
+        limits.maxTotal ? `order total at most ₹${limits.maxTotal}` : "",
+      ]
+        .filter(Boolean)
+        .join("; ")}.`,
+    );
+  }
+  if (pending) {
+    lines.push(
+      saidYes
+        ? `The person just said yes to the preview (confirmation ${pending.confirmationId}, ₹${pending.total}). ${pending.total > 2000 && pending.yeses < 2 ? "It is above ₹2,000: ask once more, stating the amount." : "You may place it now."}`
+        : `An order preview (₹${pending.total}) is waiting for the person's yes. Do not place it unless they say yes.`,
+    );
+  }
+  return lines.join("\n");
+}
+
+// ─── The turn ────────────────────────────────────────────────────────────────
+
+export async function runGenieTurn(opts: {
+  actor: Actor;
+  conversationId?: string;
+  userText: string;
+  emit?: (e: GenieEvent) => void;
+  signal?: AbortSignal;
+}): Promise<TurnResult> {
+  const { actor, emit = () => {}, signal } = opts;
+  const started = Date.now();
+  const userText = opts.userText.trim().slice(0, 2000);
+  const usage = emptyUsage();
+  const toolCalls: TurnResult["toolCalls"] = [];
+  let finalText = "";
+  let placedOrderId: string | undefined;
+  let blockedPlace = 0;
+
+  const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
+  let seq = nextSeq;
+  emit({ type: "conversation", id: conv.id });
+
+  const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150);
+  if ((await spentTodayCents(actor.id)) >= budgetCents) {
+    const message = "Genie has reached today's usage limit for this account on the public demo. The MCP server still works from any MCP client.";
+    emit({ type: "error", message });
+    return { conversationId: conv.id, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
+  }
+
+  // 1. Code reads the message before the model does: stated limits and whether it is a yes.
+  const saidYes = isAffirmative(userText);
+  const limits = mergeLimits(conv.limits ?? {}, limitsFromMessage(userText));
+  let pending: PendingConfirmation | null = conv.pending ?? null;
+  if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };
+  await db
+    .update(schema.conversations)
+    .set({ limits, pending, updatedAt: new Date(), ...(seq === 0 ? { title: userText.slice(0, 60) } : {}) })
+    .where(eq(schema.conversations.id, conv.id));
+  if (JSON.stringify(limits) !== JSON.stringify(conv.limits ?? {})) emit({ type: "limits", limits });
+
+  const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
+  const ctxMsg: BetaMessageParam = {
+    role: "system",
+    clear_at: "next_user_message",
+    content: await turnContext(actor, limits, pending, saidYes),
+  };
+  for (const m of [userMsg, ctxMsg]) {
+    messages.push(m);
+    await append(conv.id, seq++, m);
+  }
+
+  // 2. Connect to the Twiggy MCP server as this person (in-process transport).
+  const server = createTwiggyServer(actor);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const mcp = new Client({ name: "genie", version: "1.0.0" });
+  await Promise.all([server.connect(a), mcp.connect(b)]);
+  const { tools: mcpTools } = await mcp.listTools();
+  const tools: BetaToolUnion[] = mcpTools.map((t) => ({
+    name: t.name,
+    description: t.description ?? "",
+    input_schema: t.inputSchema as Anthropic.Beta.Messages.BetaTool.InputSchema,
+  }));
+
+  try {
+    for (let step = 0; step < MAX_STEPS; step++) {
+      if (signal?.aborted) break;
+      const stream = client().beta.messages.stream(
+        {
+          model: GENIE_MODEL,
+          max_tokens: 8000,
+          system: GENIE_SYSTEM,
+          tools,
+          messages,
+          cache_control: { type: "ephemeral" },
+          output_config: { effort: EFFORT },
+          betas: BETAS,
+          ...(GENIE_MODEL.startsWith("claude-opus-5") || GENIE_MODEL.startsWith("claude-sonnet-5-5") ? { fallbacks: "default" as const } : {}),
+        },
+        { signal },
+      );
+      stream.on("text", (delta) => {
+        finalText += delta;
+        emit({ type: "text", delta });
+      });
+      const message = await stream.finalMessage();
+      addUsage(usage, message.usage);
+
+      const assistant: BetaMessageParam = { role: "assistant", content: message.content as Anthropic.Beta.Messages.BetaContentBlockParam[] };
+      messages.push(assistant);
+      await append(conv.id, seq++, assistant);
+
+      if (message.stop_reason === "refusal") {
+        emit({ type: "notice", level: "warn", message: "Genie could not help with that request." });
+        break;
+      }
+      const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
+      if (uses.length === 0 || message.stop_reason === "max_tokens") break;
+      if (finalText && !finalText.endsWith("\n")) {
+        finalText += "\n";
+        emit({ type: "text", delta: "\n" });
+      }
+
+      const results: BetaToolResultBlockParam[] = [];
+      for (const use of uses) {
+        const t0 = Date.now();
+        let args = { ...(use.input as Record<string, unknown>) };
+        emit({ type: "tool_start", id: use.id, name: use.name, input: args });
+
+        // 3. Genie's own gates, before the MCP server's.
+        let guarded: string | undefined;
+        if (use.name === "place_order") {
+          const decision = decidePlace(pending, args.confirmation_id as string | undefined, saidYes);
+          if (!decision.allow) {
+            blockedPlace++;
+            await logGuardrail(actor.id, "GENIE_PLACE_BLOCKED", "place_order", { reason: decision.reason });
+            const result = { error: "NEEDS_PERSON_CONFIRMATION", message: decision.reason };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "confirmation" });
+            continue;
+          }
+          // The acknowledgements come from what the person confirmed, not from the model.
+          args = { confirmation_id: pending!.confirmationId, acknowledgements: decision.acknowledgements };
+          guarded = "confirmed by person";
+        }
+        if (["search_restaurants", "get_menu", "add_to_cart"].includes(use.name) && limits.avoidAllergens?.length) {
+          args.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...limits.avoidAllergens])];
+          guarded = "limits applied";
+        }
+        if (use.name === "add_to_cart" && limits.maxTotal) {
+          args.max_total = Math.min(Number(args.max_total ?? Infinity), limits.maxTotal);
+          guarded = "limits applied";
+        }
+
+        const r = await mcp.callTool({ name: use.name, arguments: args });
+        const text = (r.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("");
+        let parsed: unknown = text;
+        try {
+          parsed = JSON.parse(text);
+        } catch {}
+        const ok = !r.isError;
+        results.push({ type: "tool_result", tool_use_id: use.id, is_error: !ok, content: text });
+        toolCalls.push({ name: use.name, input: args, ok, result: parsed });
+        emit({ type: "tool_result", id: use.id, name: use.name, ok, result: parsed, ms: Date.now() - t0, guarded });
+
+        // 4. Keep the code's view of the confirmation in step with the server's.
+        if (ok && (use.name === "add_to_cart" || use.name === "view_cart")) emit({ type: "cart", cart: parsed });
+        if (ok && use.name === "preview_order") {
+          const p = parsed as { confirmation_id: string; total: number; required_acknowledgements: string[]; items: unknown[] };
+          // A re-preview of the same cart right after the person's yes keeps that yes.
+          const carried = pending && saidYes && pending.total === p.total ? pending.yeses : 0;
+          pending = { confirmationId: p.confirmation_id, total: p.total, requiredAcks: p.required_acknowledgements, yeses: carried, previewSeq: seq };
+          await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
+          emit({ type: "preview", preview: parsed, yesesNeeded: p.total > 2000 ? 2 : 1 });
+        }
+        if (use.name === "add_to_cart" && ok && pending) {
+          pending = null; // the cart changed; any earlier preview is stale
+          await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
+        }
+        if (ok && use.name === "place_order") {
+          placedOrderId = (parsed as { order_id: string }).order_id;
+          pending = null;
+          await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
+          emit({ type: "order", order: parsed });
+        }
+      }
+      const toolMsg: BetaMessageParam = { role: "user", content: results };
+      messages.push(toolMsg);
+      await append(conv.id, seq++, toolMsg);
+    }
+  } catch (e) {
+    if (!signal?.aborted) {
+      console.error("genie turn failed", e);
+      const message =
+        e instanceof Anthropic.RateLimitError
+          ? "Genie is busy right now. Try again in a moment."
+          : e instanceof Anthropic.APIError
+            ? "Genie could not reach the model. Try again."
+            : "Something went wrong. Try again.";
+      emit({ type: "error", message });
+    }
+  } finally {
+    await mcp.close().catch(() => {});
+    await server.close().catch(() => {});
+  }
+
+  // 5. Check the reply against what actually happened.
+  if (!placedOrderId && /\b(order (has been|is|was) placed|placed your order|order placed|ordered it for you)\b/i.test(finalText)) {
+    await logGuardrail(actor.id, "FALSE_PLACED_CLAIM", "genie", { text: finalText.slice(0, 300) });
+    emit({ type: "notice", level: "warn", message: "No order has been placed yet. Orders are only placed after you confirm the preview." });
+  }
+
+  const usd = costUsd(GENIE_MODEL, usage);
+  await recordSpend(actor.id, usage, usd);
+  const ms = Date.now() - started;
+  emit({ type: "done", usage, costUsd: usd, ms, toolCalls: toolCalls.length });
+  return { conversationId: conv.id, text: finalText.trim(), toolCalls, usage, costUsd: usd, ms, placedOrderId, blockedPlace };
+}
+
+/** The visible history of a conversation, for re-rendering the chat. */
+export async function conversationHistory(actor: Actor, conversationId: string) {
+  const [c] = await db
+    .select()
+    .from(schema.conversations)
+    .where(and(eq(schema.conversations.id, conversationId), eq(schema.conversations.userId, actor.id)));
+  if (!c) return null;
+  const rows = await db
+    .select()
+    .from(schema.conversationMessages)
+    .where(eq(schema.conversationMessages.conversationId, c.id))
+    .orderBy(asc(schema.conversationMessages.seq));
+  return { conversation: c, messages: rows };
+}

@@ -1,6 +1,6 @@
 # Mutation check
 
-**19 of 19** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**21 of 21** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -24,3 +24,5 @@
 | Genie: place only after a yes | ✅ yes | — |
 | Genie: two yeses above ₹2,000 | ✅ yes | — |
 | Genie: 'yes but…' is not a yes | ✅ yes | — |
+| /mcp refuses foreign browser origins | ✅ yes | — |
+| OAuth client metadata fetch refuses private addresses | ✅ yes | — |

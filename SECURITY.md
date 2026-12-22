@@ -16,6 +16,10 @@ Anything that lets a client order an unsafe dish, place an order without a valid
 
 The live demo at https://dabba-lake.vercel.app and this repository: `/mcp`, the OAuth endpoints, `/api/*`, Genie, and the guardrails in `src/lib`. Please don't run load tests against the live demo; it runs on free tiers.
 
+## Browser origins on /mcp
+
+The Streamable HTTP transport requires servers to validate `Origin`, so a web page can't drive the MCP server from someone's browser. `/mcp` refuses any browser origin other than its own, loopback (developer tools such as the MCP Inspector on your machine) and `MCP_ALLOWED_ORIGINS`, with 403, before it looks at the token. Clients that send no Origin (Claude Code, Cursor, desktop apps, claude.ai's connector backend) are unaffected. Allowed origins get CORS headers, so browser-based inspectors work. Red-team `U-origin`; `src/lib/origin.ts`.
+
 ## Fetching client metadata documents
 
 An OAuth client may use an `https://` URL as its client_id; the server then fetches that URL (`src/lib/oauth-cimd.ts`). Because a stranger picks the URL, the fetch is fenced: https only with a path and no credentials or query; every address the name resolves to must be public (checked inside the socket's own DNS lookup, so DNS rebinding can't swap in `127.0.0.1` or `169.254.169.254`); IP literals are refused; no redirects; 5 s timeout; 5 KB cap; JSON only; at most 20 fetches per host per minute. The document must name itself as its client_id, list valid redirect URIs and be a public client. The consent page shows the host that published the document and the place you'll be sent back to.

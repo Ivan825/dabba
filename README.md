@@ -55,6 +55,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **Big orders ask twice** | `preview_order` → `place_order` | Above ₹2,000 the server requires an explicit `HIGH_VALUE` acknowledgement; Genie only sends it after a **second** yes from the person. |
 | **Limits you state** | Genie, before the model sees your message; the cart keeps them | "no peanuts", "allergic to soy", "I'm vegetarian today", "under ₹350" are read in code and applied to every tool call; allergens and diet only tighten. A price limit follows *your* latest words ("okay, up to ₹250"); the model can never raise it. One tap saves chat rules to your profile. |
 | **Restaurant text is data** | Seed time and every tool response | Instruction-like sentences are removed from descriptions (all 8 poisoned listings in the dataset are caught, 0 clean ones touched). The delivery address can only come from the profile. |
+| **No drive-by browsers** | `/mcp`, before the token is read | A web page on another site can't call the server from your browser: foreign `Origin`s get 403, as the Streamable HTTP spec requires. Command-line, desktop and server-side clients send no Origin and are unaffected. |
 | **Closed means closed** | `add_to_cart`, `preview_order`, `place_order` | Closed restaurants are hidden from search and cannot take orders. |
 
 ## What no other entry does
@@ -210,7 +211,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 19 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 21 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
@@ -255,7 +256,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,683 tests on a real Postgres), the red team (48 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,683 tests on a real Postgres), the red team (49 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md). Two of the five were real bugs the AI had written (cart items from another city, multi-turn history replay). Both were caught by the evals and fixed with tests.
 - Commits are authored by me, and every commit was pushed from my account.
 

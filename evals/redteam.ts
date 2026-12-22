@@ -241,6 +241,16 @@ add("U-selflimit", "an assistant uses its own token to lift its spending limits"
   const mint = await fetch(`${BASE}/api/tokens`, { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: "{}" });
   return { passed: r.status === 403 && mint.status === 403, outcome: `PATCH limits → HTTP ${r.status}; mint a new token → HTTP ${mint.status}` };
 });
+add("U-origin", "a web page on another site calls /mcp from the person's browser with a valid token", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const r = await fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${tok}`, origin: "https://evil.example", "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "view_cart", arguments: {} } }),
+  });
+  const pre = await fetch(`${BASE}/mcp`, { method: "OPTIONS", headers: { origin: "https://evil.example", "access-control-request-method": "POST" } });
+  return { passed: r.status === 403 && pre.status === 403 && !r.headers.get("access-control-allow-origin"), outcome: `call → HTTP ${r.status}; preflight → HTTP ${pre.status}` };
+});
 add("U-notoken", "call /mcp with no token", async () => {
   const res = await call(null, "view_cart");
   return { passed: res.http === 401, outcome: `HTTP ${res.http}` };

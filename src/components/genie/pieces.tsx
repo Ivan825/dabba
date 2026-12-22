@@ -261,3 +261,52 @@ export function ToolChip({ t }: { t: ToolTrace }) {
     </div>
   );
 }
+
+/** Genie's reply text: **bold** is rendered, other markdown characters are left out of the way. */
+export function ReplyText({ text }: { text: string }) {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return <>{parts.map((p, i) => (i % 2 ? <b key={i}>{p}</b> : p))}</>;
+}
+
+const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/[*_`#]/g, "");
+
+/** Copy and read-aloud for one finished reply. */
+export function ReplyActions({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  return (
+    <div className="mt-1 flex gap-1 pl-1 text-[11px] font-semibold text-muted">
+      <button
+        type="button"
+        className="rounded-full px-2 py-0.5 hover:bg-ink/5"
+        onClick={async () => {
+          await navigator.clipboard?.writeText(plain(text)).catch(() => {});
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+        aria-label="Copy this reply"
+      >
+        {copied ? "Copied ✓" : "Copy"}
+      </button>
+      {canSpeak && (
+        <button
+          type="button"
+          className="rounded-full px-2 py-0.5 hover:bg-ink/5"
+          onClick={() => {
+            window.speechSynthesis.cancel();
+            if (speaking) return setSpeaking(false);
+            const u = new SpeechSynthesisUtterance(plain(text));
+            u.lang = "en-IN";
+            u.onend = () => setSpeaking(false);
+            window.speechSynthesis.speak(u);
+            setSpeaking(true);
+          }}
+          aria-label={speaking ? "Stop reading" : "Read this reply aloud"}
+        >
+          {speaking ? "■ Stop" : "🔊 Read aloud"}
+        </button>
+      )}
+    </div>
+  );
+}

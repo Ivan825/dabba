@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
 import { ASK_EVENT, ASK_KEY } from "@/components/command-palette";
 import { OrderTracker, type OrderView } from "@/components/order-tracker";
-import { LimitChips, PreviewCard, TiffinCart, ToolChip, type Cart, type Preview, type ToolTrace } from "./pieces";
+import { LimitChips, PreviewCard, ReplyActions, ReplyText, TiffinCart, ToolChip, type Cart, type Preview, type ToolTrace } from "./pieces";
 
 type Item =
   | { kind: "user"; id: string; text: string }
@@ -168,7 +168,7 @@ export function GenieChat(props: ChatProps) {
         setBusy(false);
         setMood((m) => (m === "thinking" ? "happy" : m));
         if (speak && finalText && "speechSynthesis" in window) {
-          const u = new SpeechSynthesisUtterance(finalText.replace(/[*_`#]/g, ""));
+          const u = new SpeechSynthesisUtterance(finalText.replace(/\*\*(.+?)\*\*/g, "$1").replace(/[*_`#]/g, ""));
           u.lang = "en-IN";
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(u);
@@ -312,10 +312,11 @@ export function GenieChat(props: ChatProps) {
                       )}
                       {(it.text || it.streaming) && (
                         <div className="whitespace-pre-wrap rounded-2xl rounded-tl-md border-[2.5px] border-ink bg-paper px-4 py-2 shadow-[2px_2px_0_0_#16120f]">
-                          {it.text}
+                          <ReplyText text={it.text} />
                           {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
                         </div>
                       )}
+                      {it.text && !it.streaming && <ReplyActions text={it.text} />}
                     </div>
                   </div>
                 );

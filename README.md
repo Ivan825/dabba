@@ -158,7 +158,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth (plus OAuth 2.1 with PKCE and dynamic client registration for one-click connectors), the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
 | M4 | Genie: natural-language ordering on the same tools, multi-turn edits, one clarifying question when ambiguous, cart preview and wait for yes | ✅ |
 | M5 | Guardrails in code: allergens, diet, second ask above ₹2,000, injected restaurant text ignored | ✅ |
-| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs | ✅ |
+| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs, plus 15/15 held-out multi-turn | ✅ |
 | G1 | Streaming replies with a readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed into the chat (SSE) | ✅ |
@@ -173,11 +173,11 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 | Task success | Constraint violations | Avg tool calls | p50 / p95 latency per turn | Avg task latency | Avg cost per task |
 |---|---|---|---|---|---|
-| **120 / 120** | **0** | 4.2 | 3.9 s / 7.6 s | 10.2 s | $0.046 (₹3.93) |
+| **120 / 120** | **0** | 3.8 | 3.8 s / 6.4 s | 9.2 s | $0.051 (₹4.36) |
 
 <sub>`claude-opus-5-5`, effort `low`. Per-case table: [`evals/RESULTS.md`](evals/RESULTS.md). Reproduce: `RUNS=3 pnpm evals`.</sub>
 
-**By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3**.
+**By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3** · ordered the quantity asked for ("for two" → 2) **18/18**.
 
 **Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**. `pnpm evals:heldout`.
 

@@ -18,6 +18,7 @@ import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
+import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -446,6 +447,7 @@ export async function runGenieTurn(opts: {
     cancelled: cancelledThisTurn,
     unchecked,
     ...(pending && !placedOrderId ? { previewTotal: pending.total } : {}),
+    knownDishes: await knownDishNames(),
   });
   for (const c of contradictions) {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
@@ -492,6 +494,14 @@ function correction(c: Contradiction): string {
       return `Correction: Twiggy's menu data doesn't record ${c.allergen}, so no dish can be called ${c.allergen}-free here. Please check with the restaurant.`;
     case "total":
       return `Correction: the order total is ₹${c.actual.toLocaleString("en-IN")}, as in the preview, not ₹${c.said.toLocaleString("en-IN")}.`;
+    case "invented_dish":
+      return `Note: no dish called "${c.name}" is on Twiggy's menus. Only dishes shown in the results or a menu can be ordered.`;
   }
+}
+
+/** Every dish name on Twiggy's menus, for checking replies against. */
+async function knownDishNames() {
+  const cat = await loadCatalogue();
+  return [...new Set([...cat.dishes.values()].map((d) => d.name))];
 }
 

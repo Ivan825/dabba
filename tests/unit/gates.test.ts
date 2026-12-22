@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -187,5 +187,21 @@ describe("Genie's reply is checked against what code knows", () => {
   });
   it("still catches false placed and cancelled claims", () => {
     expect(replyContradictions("Your order has been placed!", base)).toEqual([{ kind: "placed" }]);
+  });
+});
+
+describe("Genie can't name a dish no menu has", () => {
+  const menu = ["Kadai Paneer (Regular)", "Chicken Biryani (Large)", "Masala Dosa", "Veg Hakka Noodles (Combo)", "Gulab Jamun"];
+  it("flags invented dishes, in Title Case or bold", () => {
+    expect(inventedDishes("I'd suggest Chicken Fried Rice from Wok Express 12.", menu)).toEqual(["Chicken Fried Rice"]);
+    expect(inventedDishes("How about **Butter Naan** with it?", menu)).toEqual(["Butter Naan"]);
+  });
+  it("accepts real dishes with or without the size, and ignores restaurants and plain words", () => {
+    expect(inventedDishes("I picked **Kadai Paneer (Regular)** from Tadka Cafe 73.", menu)).toEqual([]);
+    expect(inventedDishes("Chicken Biryani is ready; Masala Dosa too. Biryani Express 31 is open.", menu)).toEqual([]);
+    expect(inventedDishes("Something spicy with paneer?", menu)).toEqual([]);
+  });
+  it("is part of the reply check", () => {
+    expect(replyContradictions("Try the Paneer Pizza.", { placed: false, cancelled: false, knownDishes: menu })).toEqual([{ kind: "invented_dish", name: "Paneer Pizza" }]);
   });
 });

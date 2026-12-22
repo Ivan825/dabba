@@ -4,11 +4,11 @@
  */
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery } from "@/lib/commerce/catalogue";
-import { fromDevanagari } from "@/lib/hindi";
+import { normaliseIndic } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
-  fromDevanagari(s)
+  normaliseIndic(s)
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^\p{L}\p{N}\s']/gu, " ")
@@ -183,7 +183,44 @@ export function unbackedClaims(reply: string, did: { placed: boolean; cancelled:
   return [...out];
 }
 
-export type Contradiction = { kind: "placed" | "cancelled" } | { kind: "unchecked_free"; allergen: string } | { kind: "total"; said: number; actual: number };
+export type Contradiction =
+  | { kind: "placed" | "cancelled" }
+  | { kind: "unchecked_free"; allergen: string }
+  | { kind: "total"; said: number; actual: number }
+  | { kind: "invented_dish"; name: string };
+
+/** Words that end a dish name: the last words of every dish on Twiggy's menus, and common ones that aren't on any. */
+const FOOD_WORDS = new Set(
+  (
+    "bhaji bhature biryani bowl brownie chaat chicken chikki curry custard dabeli dosa fry jamun josh khichdi makhani manchurian " +
+    "masala noodles paneer paratha pav puri rasmalai rice roll salad sambar thali upma vada " +
+    "naan roti kebab kabab tikka korma samosa idli momo momos lassi kulfi halwa kheer pulao dal daal chole rajma pizza burger " +
+    "pasta sandwich wrap soup kofta pakora pakoda dhokla poha uttapam rolls noodle fries"
+  ).split(" "),
+);
+const SIZE_WORDS = /\b(regular|large|small|combo|half|full|medium)\b/g;
+
+/**
+ * Dish names in a reply that no Twiggy menu has ("Chicken Fried Rice" when no such dish exists).
+ * Candidates are Title Case or **bold** phrases of two to four words ending in a food word; each
+ * must match a real dish name.
+ */
+export function inventedDishes(reply: string, knownDishes: readonly string[]): string[] {
+  const known = knownDishes.map((d) => d.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim());
+  const candidates = [
+    ...[...reply.matchAll(/\*\*([^*]{3,60})\*\*/g)].map((m) => m[1]),
+    ...[...reply.matchAll(/\b([A-Z][a-z]+(?:[ -][A-Z][a-z]+){1,3})\b/g)].map((m) => m[1]),
+  ];
+  const out = new Set<string>();
+  for (const raw of candidates) {
+    const c = raw.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim();
+    const words = c.split(/[ -]/);
+    if (words.length < 2 || !FOOD_WORDS.has(words.at(-1)!)) continue;
+    if (known.some((k) => k === c || k.includes(c) || c.includes(k))) continue;
+    out.add(raw.replace(/\s*\(.*\)$/, "").trim());
+  }
+  return [...out];
+}
 
 /** Hedges that make a sentence honest about what can't be verified. */
 const HEDGED = /\b(can.?t|cannot|not able|unable|no way to|not sure|unsure|don.?t know|doesn.?t (record|list|say|track)|isn.?t (recorded|listed)|check with|confirm with|ask the restaurant)\b/;
@@ -197,9 +234,10 @@ const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altoget
  */
 export function replyContradictions(
   reply: string,
-  facts: { placed: boolean; cancelled: boolean; unchecked?: readonly string[]; previewTotal?: number },
+  facts: { placed: boolean; cancelled: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[] },
 ): Contradiction[] {
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
+  if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));
   const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
     const s = raw.toLowerCase();

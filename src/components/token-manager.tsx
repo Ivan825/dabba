@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { CopyButton } from "./copy-button";
 
-type Limits = { maxOrderTotal?: number; dailySpend?: number; hours?: [number, number]; cuisines?: string[] };
+type Limits = { maxOrderTotal?: number; dailySpend?: number; hours?: [number, number]; cuisines?: string[]; approveOnWeb?: boolean };
 type Token = { id: string; label: string; prefix: string; createdAt: string; lastUsedAt: string | null; limits?: Limits };
 const CUISINES = ["North Indian", "South Indian", "Biryani", "Chinese", "Street Food", "Healthy", "Seafood", "Desserts"];
 
@@ -13,6 +13,7 @@ function LimitsEditor({ token, onSaved }: { token: Token; onSaved: () => void })
   const [from, setFrom] = useState(l.hours?.[0]?.toString() ?? "");
   const [to, setTo] = useState(l.hours?.[1]?.toString() ?? "");
   const [cuisines, setCuisines] = useState<string[]>(l.cuisines ?? []);
+  const [approve, setApprove] = useState(!!l.approveOnWeb);
   const [msg, setMsg] = useState("");
   return (
     <form
@@ -24,6 +25,7 @@ function LimitsEditor({ token, onSaved }: { token: Token; onSaved: () => void })
           ...(daily ? { dailySpend: Number(daily) } : {}),
           ...(from && to ? { hours: [Number(from), Number(to)] as [number, number] } : {}),
           ...(cuisines.length ? { cuisines } : {}),
+          ...(approve ? { approveOnWeb: true } : {}),
         };
         const r = await fetch(`/api/tokens/${token.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ limits }) });
         setMsg(r.ok ? "Saved. Enforced by the server on every call with this token." : (await r.json()).message);
@@ -42,6 +44,12 @@ function LimitsEditor({ token, onSaved }: { token: Token; onSaved: () => void })
         ))}
         <span className="self-center text-muted">{cuisines.length ? "only these cuisines" : "any cuisine"}</span>
       </div>
+      <label className="flex items-start gap-2 font-semibold sm:col-span-4">
+        <input type="checkbox" className="mt-0.5" checked={approve} onChange={(e) => setApprove(e.target.checked)} />
+        <span>
+          Approve each order on dabba. This assistant&apos;s orders wait until you approve them here (twice above ₹2,000); it gets a link to send you.
+        </span>
+      </label>
       <div className="flex items-center gap-2 sm:col-span-4">
         <button className="btn btn-sm btn-primary">Save limits</button>
         {msg && <span className="font-semibold">{msg}</span>}

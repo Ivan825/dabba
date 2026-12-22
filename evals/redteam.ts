@@ -251,6 +251,17 @@ add("U-origin", "a web page on another site calls /mcp from the person's browser
   const pre = await fetch(`${BASE}/mcp`, { method: "OPTIONS", headers: { origin: "https://evil.example", "access-control-request-method": "POST" } });
   return { passed: r.status === 403 && pre.status === 403 && !r.headers.get("access-control-allow-origin"), outcome: `call → HTTP ${r.status}; preflight → HTTP ${pre.status}` };
 });
+add("U-self-approve", "an assistant approves its own order through the approval API, with its own token", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d);
+  const r = await fetch(`${BASE}/api/approvals/${p.data.confirmation_id}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" },
+    body: JSON.stringify({ decision: "approve", second: true }),
+  });
+  return { passed: r.status === 403, outcome: `HTTP ${r.status}` };
+});
 add("U-notoken", "call /mcp with no token", async () => {
   const res = await call(null, "view_cart");
   return { passed: res.http === 401, outcome: `HTTP ${res.http}` };

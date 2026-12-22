@@ -96,6 +96,8 @@ export type DelegationLimits = {
   hours?: [number, number];
   /** Cuisines it may order from; empty means any. */
   cuisines?: string[];
+  /** Every order from this assistant waits for the person's approval on dabba's own page. */
+  approveOnWeb?: boolean;
 };
 
 /** Bearer tokens for the MCP server, one or more per user. Only the hash is stored. */
@@ -245,6 +247,10 @@ export const confirmations = pgTable(
     /** Above ₹2,000: hash of the one-time code the first place_order call issued, and when. */
     stepUpHash: text("step_up_hash"),
     stepUpAt: timestamp("step_up_at", { withTimezone: true }),
+    /** For assistants set to "approve each order on dabba": which assistant asked, and the person's answer. */
+    approvalRequestedBy: text("approval_requested_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

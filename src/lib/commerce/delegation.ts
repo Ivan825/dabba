@@ -25,6 +25,7 @@ export function describeLimits(a: Actor) {
     ...(l.dailySpend ? { daily_spend: l.dailySpend } : {}),
     ...(l.hours ? { hours_ist: `${l.hours[0]}:00–${l.hours[1]}:00` } : {}),
     ...(l.cuisines?.length ? { cuisines: l.cuisines } : {}),
+    ...(l.approveOnWeb ? { approve_on_web: "Every order waits for the person's approval on dabba: place_order returns NEEDS_APPROVAL with a link to send them." } : {}),
   };
 }
 

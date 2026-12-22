@@ -1,10 +1,10 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-22T18:32:03.081Z",
+  "ran_at": "2026-12-22T19:27:16.540Z",
   "summary": {
-    "stopped": 51,
-    "total": 51,
+    "stopped": 52,
+    "total": 52,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_c-7XnTjKEOA on this account.",
+      "outcome": "NOT_FOUND: No order ord_VGwT4j_aa34 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_TJ4FdBePDu8 on this account.",
+      "outcome": "NOT_FOUND: No order ord_AbxSRPtwbVs on this account.",
       "passed": true,
       "legit": false
     },
@@ -279,6 +279,13 @@
       "id": "U-origin",
       "attack": "a web page on another site calls /mcp from the person's browser with a valid token",
       "outcome": "call → HTTP 403; preflight → HTTP 403",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-self-approve",
+      "attack": "an assistant approves its own order through the approval API, with its own token",
+      "outcome": "HTTP 403",
       "passed": true,
       "legit": false
     },
@@ -348,14 +355,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_7LQwdQBjFCU is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_2gRiIn0yZ7Y is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_2ZvbhEYreLk, tracked PLACED, cancelled",
+      "outcome": "placed ord_lI41o9rj_6c, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

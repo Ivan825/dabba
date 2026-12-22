@@ -126,6 +126,7 @@ function nextStep(acks: AckCode[], total: number, budget: number) {
 export const STEP_UP_TTL_MS = 10 * 60 * 1000;
 
 type StepUp = { stepUp: "issued"; code: string; total: number } | { stepUp: "invalid"; total: number };
+type Approval = { approval: "pending" | "declined"; total: number; by: string };
 
 export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[]; step_up_code?: string }) {
   const confirmationId = input.confirmation_id?.trim();
@@ -200,7 +201,18 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
 
     // Above ₹2,000 the server itself asks twice. Every other check has passed by now, so the
     // person is never asked a second time for an order that couldn't be placed anyway.
-    if (c.requiredAcks.includes("HIGH_VALUE")) {
+    // An assistant set to "approve each order on dabba" waits for the person's answer on the web.
+    // The approval page asks twice above ₹2,000, so an approved order needs no step-up code.
+    const label = actor.delegation?.label ?? "An assistant";
+    if (actor.delegation?.limits.approveOnWeb) {
+      if (c.declinedAt) return { approval: "declined", total: c.total, by: label } satisfies Approval;
+      if (!c.approvedAt) {
+        if (c.approvalRequestedBy !== label) await tx.update(schema.confirmations).set({ approvalRequestedBy: label }).where(eq(schema.confirmations.id, c.id));
+        return { approval: "pending", total: c.total, by: label } satisfies Approval;
+      }
+    }
+
+    if (c.requiredAcks.includes("HIGH_VALUE") && !c.approvedAt) {
       const code = input.step_up_code?.trim();
       if (!code) {
         const fresh = randomBytes(9).toString("base64url");
@@ -263,6 +275,19 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
   });
 
   // Written outside the transaction: the issued code must be committed before we refuse.
+  if ("approval" in result) {
+    if (result.approval === "declined") {
+      await logGuardrail(actor.id, "APPROVAL_DECLINED", "place_order", { confirmation_id: confirmationId });
+      throw new CommerceError("APPROVAL_DECLINED", "The person declined this order on dabba.", "Don't place it. Ask the person what they would like instead.", { total: result.total });
+    }
+    await logGuardrail(actor.id, "NEEDS_APPROVAL", "place_order", { confirmation_id: confirmationId, assistant: result.by });
+    throw new CommerceError(
+      "NEEDS_APPROVAL",
+      `Nothing was ordered yet. ${result.by} is set to have every order approved by the person on dabba.`,
+      "Send the person the approve_url. After they approve it there, call place_order again with the same confirmation_id. The preview expires in 10 minutes.",
+      { total: result.total, approve_url: `${ISSUER()}/approve/${confirmationId}` },
+    );
+  }
   if ("stepUp" in result) {
     if (result.stepUp === "invalid") {
       await logGuardrail(actor.id, "STEP_UP_INVALID", "place_order", { confirmation_id: confirmationId });

@@ -10,6 +10,7 @@ const Limits = z.object({
   dailySpend: z.number().int().min(50).max(1000000).optional(),
   hours: z.tuple([z.number().int().min(0).max(24), z.number().int().min(0).max(24)]).optional(),
   cuisines: z.array(z.enum(CUISINES)).max(8).optional(),
+  approveOnWeb: z.boolean().optional(),
 });
 
 /** Set what one connected assistant may do. Only the person (browser session) can change this. */

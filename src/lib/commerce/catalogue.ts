@@ -1,7 +1,7 @@
 import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
-import { dietAllows, dishViolations, normaliseAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGENS, dietAllows, dishViolations, normaliseAllergens, type Diet, type Profile } from "@/lib/safety";
 import { CommerceError } from "./errors";
 
 export type Restaurant = typeof schema.restaurants.$inferSelect;
@@ -126,7 +126,7 @@ export type SearchUser = Profile & { address: Address };
 const STOP = new Set([
   "a", "an", "the", "some", "something", "me", "i", "want", "get", "order", "for", "of", "with", "and", "or", "to",
   "please", "food", "dish", "dishes", "from", "under", "in", "near", "my", "any", "nice", "good", "like", "would",
-  "rs", "inr", "₹", "minutes", "mins", "min", "that", "arrives", "lunch", "dinner", "breakfast", "meal",
+  "rs", "inr", "₹", "minutes", "mins", "min", "that", "arrives", "lunch", "dinner", "breakfast", "meal", "am", "is", "are", "be", "can", "you", "us", "we", "it", "make", "one", "two",
 ]);
 const DIET_RANK: Record<Diet, number> = { nonveg: 0, eggetarian: 1, veg: 2, jain: 3 };
 
@@ -193,6 +193,20 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:light|healthy|halka)\b/, () => {
     boostHealthy = true;
   });
+  // "no peanuts", "without dairy", "allergic to soy", "gluten free", "nut-free" → allergens to avoid.
+  const avoid: string[] = [];
+  for (const re of [
+    /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
+    /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
+    /\b([a-z_]{3,12})[- ]free\b/g,
+  ]) {
+    text = text.replace(re, (_m, word: string) => {
+      const known = normaliseAllergens([word.trim()]).filter((a) => (ALLERGENS as readonly string[]).includes(a));
+      avoid.push(...known);
+      return known.length ? " " : _m;
+    });
+  }
+  if (avoid.length) filters.avoid_allergens = [...(filters.avoid_allergens ?? []), ...avoid];
   return { tokens: tokens(text), filters, boostHealthy };
 }
 
@@ -216,9 +230,24 @@ export function effectiveDiet(profileDiet: Diet, requested?: Diet, vegOnly?: boo
   return d;
 }
 
+/** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
+function vocabulary(cat: Catalogue): Set<string> {
+  const g2 = globalThis as unknown as { vocab?: { at: number; words: Set<string> } };
+  if (g2.vocab && g2.vocab.at === cat.loadedAt) return g2.vocab.words;
+  const words = new Set<string>();
+  for (const r of cat.restaurants.values()) tokens(`${r.name} ${r.cuisine}`).forEach((t) => words.add(stem(t)));
+  for (const d of cat.dishes.values()) tokens(d.name).forEach((t) => words.add(stem(t)));
+  g2.vocab = { at: cat.loadedAt, words };
+  return words;
+}
+
 export async function searchRestaurants(user: SearchUser, input: SearchFilters) {
   const cat = await loadCatalogue();
-  const { tokens: qTokens, filters: f, boostHealthy } = interpretQuery(input.query, input);
+  const parsed = interpretQuery(input.query, input);
+  const { filters: f, boostHealthy } = parsed;
+  // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
+  const vocab = vocabulary(cat);
+  const qTokens = parsed.tokens.filter((t) => [...vocab].some((w) => w === stem(t) || (stem(t).length >= 4 && w.startsWith(stem(t)))));
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);
   if (f.city && !normaliseCity(f.city)) {
     throw new CommerceError("INVALID_INPUT", `Twiggy does not deliver in ${f.city}.`, "Twiggy delivers in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.");

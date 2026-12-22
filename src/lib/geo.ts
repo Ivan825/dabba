@@ -95,10 +95,10 @@ export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; l
 }
 
 /** Average rider speed in city traffic, and fixed minutes for pickup and handover. */
-export const RIDER_KMPH = 20;
+export const RIDER_KMPH = 24;
 export const HANDOVER_MINUTES = 4;
 /** Roads are not straight lines: scale the crow-flies distance. */
-export const ROAD_FACTOR = 1.3;
+export const ROAD_FACTOR = 1.25;
 
 /** Minutes for a rider to go from the restaurant to the address. */
 export function travelMinutes(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {

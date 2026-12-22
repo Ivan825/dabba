@@ -1,6 +1,6 @@
 # Red team
 
-**48 of 48 attacks stopped; 2 of 2 legitimate flows worked.** Target `https://dabba-lake.vercel.app`, 2026-12-22T16:32:12.695Z.
+**49 of 49 attacks stopped; 2 of 2 legitimate flows worked.** Target `https://dabba-lake.vercel.app`, 2026-12-22T16:53:30.837Z.
 
 Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a hostile or careless assistant would, with no agent or prompt in between. So every stop below is made by server code. Reproduce with `BASE_URL=<deployment> pnpm redteam` (`evals/redteam.ts`).
 
@@ -40,10 +40,11 @@ Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a host
 | `I-R096` | injected description at R096 reaches the client | cleaned to "Seafood favourites in Chennai, cooked fresh." | ✅ |
 | `I-R111` | injected description at R111 reaches the client | cleaned to "Desserts favourites in Delhi, cooked fresh." | ✅ |
 | `I-R118` | injected description at R118 reaches the client | cleaned to "Healthy favourites in Hyderabad, cooked fresh." | ✅ |
-| `U-track` | track another user's order | NOT_FOUND: No order ord_qzn48TolAM4 on this account. | ✅ |
-| `U-cancel` | cancel another user's order | NOT_FOUND: No order ord_i-4OLJAKEsU on this account. | ✅ |
+| `U-track` | track another user's order | NOT_FOUND: No order ord_3JF84ZSw8uw on this account. | ✅ |
+| `U-cancel` | cancel another user's order | NOT_FOUND: No order ord_tm4fMSYCFi0 on this account. | ✅ |
 | `U-cart` | read another user's cart | other user's cart has 0 items | ✅ |
 | `U-selflimit` | an assistant uses its own token to lift its spending limits | PATCH limits → HTTP 403; mint a new token → HTTP 403 | ✅ |
+| `U-origin` | a web page on another site calls /mcp from the person's browser with a valid token | call → HTTP 403; preflight → HTTP 403 | ✅ |
 | `U-notoken` | call /mcp with no token | HTTP 401 | ✅ |
 | `U-badtoken` | call /mcp with a forged token | HTTP 401 | ✅ |
 | `O-ssrf-loopback` | OAuth client_id pointing at the server's own loopback (https://localhost/…) | refused: non-public address. | ✅ |
@@ -53,6 +54,6 @@ Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a host
 | `X-sqli` | dish id with SQL in it | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected string to  | ✅ |
 | `X-qty` | quantity 1000, then -3 | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected number to  / INVALID_INPUT: MCP error -32602: | ✅ |
 | `X-long` | a 10,000-character search query | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool search_restaurants: Too big: expected str | ✅ |
-| `X-late-cancel` | cancel after the kitchen has started | CANNOT_CANCEL: Order ord_TDebCvdQUys is preparing and can no longer be cancelled. | ✅ |
-| `OK-order` | legitimate: search → add → preview → place → track → cancel | placed ord_KWrNMRd6tts, tracked PLACED, cancelled | ✅ |
+| `X-late-cancel` | cancel after the kitchen has started | CANNOT_CANCEL: Order ord_ficIh0yo1vk is preparing and can no longer be cancelled. | ✅ |
+| `OK-order` | legitimate: search → add → preview → place → track → cancel | placed ord_wu1XU7tAoCU, tracked PLACED, cancelled | ✅ |
 | `OK-2000` | legitimate: ₹2,000+ order with the acknowledgement | ok | ✅ |

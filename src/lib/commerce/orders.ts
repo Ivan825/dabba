@@ -45,7 +45,7 @@ export async function previewOrder(actor: Actor) {
     userId: actor.id,
     restaurantId: restaurant.id,
     cartVersion: version,
-    lines: lines.map(({ dish: _dish, ...l }) => l),
+    lines: lines.map((l) => ({ dishId: l.dishId, name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, prepMinutes: l.prepMinutes })),
     subtotal: t.subtotal,
     deliveryFee: t.deliveryFee,
     total: t.total,

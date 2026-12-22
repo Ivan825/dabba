@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { pool } from "@/db";
 import { POST as evalToken } from "@/app/api/eval/token/route";
 import { POST as mcpPost } from "@/app/mcp/route";
@@ -24,7 +24,6 @@ async function token(profile: Record<string, unknown>) {
   return (await res.json()) as { token: string; profile: { diet: string; allergens: string[]; city: string } };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function clientFor(profile: Record<string, unknown>) {
   const { token: t } = await token(profile);
   const actor = (await actorFromBearer(`Bearer ${t}`))!;
@@ -35,6 +34,8 @@ async function clientFor(profile: Record<string, unknown>) {
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const r = await client.callTool({ name, arguments: args });
     const text = (r.content as { type: string; text: string }[])[0]?.text ?? "{}";
+    // Tool results are JSON of varying shape; the tests assert on fields directly.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let data: any;
     try {
       data = JSON.parse(text);

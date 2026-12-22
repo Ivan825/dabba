@@ -357,7 +357,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       fastest_eta_minutes: Math.min(...dishes.map((d) => d.eta_minutes)),
       ...publicDescription(r),
       matching_dish_count: dishes.length,
-      top_dishes: dishes.slice(0, 4).map(({ _score, ...d }) => d),
+      top_dishes: dishes.slice(0, 4).map(stripScore),
     })),
     hidden_by_your_rules: excluded,
     note:
@@ -365,6 +365,12 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
         ? explainEmpty(excluded, diet, avoid)
         : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
   };
+}
+
+function stripScore<T extends { _score: number }>(d: T): Omit<T, "_score"> {
+  const copy: Partial<T> = { ...d };
+  delete copy._score;
+  return copy as Omit<T, "_score">;
 }
 
 function explainEmpty(ex: Record<string, number>, diet: Diet, avoid: string[]) {

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const DEMO = [
@@ -17,12 +18,13 @@ async function post(url: string, body: unknown) {
   return data;
 }
 
-function next() {
+function nextPath() {
   const n = new URLSearchParams(window.location.search).get("next");
   return n && n.startsWith("/") && !n.startsWith("//") ? n : "/app";
 }
 
 export function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -33,7 +35,8 @@ export function LoginForm() {
     setError("");
     try {
       await post("/api/auth/login", { email: e ?? email, password: p ?? password });
-      window.location.href = next();
+      router.push(nextPath());
+      router.refresh();
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -182,6 +185,7 @@ export function ProfileFields({
 }
 
 export function SignupForm() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -198,7 +202,8 @@ export function SignupForm() {
         setError("");
         try {
           await post("/api/auth/signup", { name, email, password, ...profile });
-          window.location.href = "/app";
+          router.push("/app");
+          router.refresh();
         } catch (err) {
           setError((err as Error).message);
           setBusy(false);

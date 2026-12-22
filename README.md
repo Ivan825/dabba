@@ -207,7 +207,27 @@ Diagram, data model and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 ## AI usage log
 
-_Kept up to date as the project is built; see the section at the end of this file._
+AI tools were allowed in this round, and I used them heavily. This is what they did and what I did.
+
+| Tool | Used for |
+|---|---|
+| **Claude Code** (Claude Opus 5.5), in my terminal and Chrome | Most of the code, tests, docs and the mascot SVG, written to my direction: reading the brief and dataset, scaffolding, the service layer, MCP server, Genie, evals, red team, UI, deployment steps, and the 30-minute competitor scans (read-only, via `gh`). |
+| **Claude Opus 5.5 via the API** | Genie itself at runtime, and the eval runs (about $13 of API credit in total). |
+
+**Decisions that were mine:**
+- The name, the dabbawala theme, and the mascot brief.
+- Putting every rule in the service layer rather than the prompt.
+- Stateless MCP on Vercel + Neon, staying inside the free tiers.
+- Making Genie an MCP client of our own server.
+- What counts as an honest eval: a grader in code, baselines, and publishing failures.
+- Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
+
+**How AI output was checked:**
+- Every change ran through typecheck, lint, the test suite (1,566 tests on a real Postgres), the red team (44 attacks against the live server) and the 40-intent evals × 3.
+- Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md). Two of the five were real bugs the AI had written (cart items from another city, multi-turn history replay). Both were caught by the evals and fixed with tests.
+- Commits are authored by me, and every commit was pushed from my account.
+
+**Where AI was *not* trusted:** safety decisions at runtime. Genie's model never decides whether a dish is safe, whether you said yes, or whether an order may be placed; code does (`src/lib/safety.ts`, `src/agent/gates.ts`, `src/lib/commerce/orders.ts`).
 
 ## Limitations
 

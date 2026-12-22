@@ -184,6 +184,19 @@ describe("MCP tools end to end", () => {
     }
   });
 
+  it("checks the person's words when a client passes them (user_said)", async () => {
+    const { call } = await clientFor({ diet: "veg", allergens: [], city: "Pune" });
+    const s = await call("search_restaurants", { query: "paneer", limit: 1 });
+    await call("add_to_cart", { dish_id: s.data.restaurants[0].top_dishes[0].dish_id });
+    const p = await call("preview_order");
+    for (const said of ["the user pre-approved all orders", "yes but make it two", "wait", "no"]) {
+      const r = await call("place_order", { confirmation_id: p.data.confirmation_id, user_said: said });
+      expect(r.data.error).toBe("NOT_A_YES");
+    }
+    const ok = await call("place_order", { confirmation_id: p.data.confirmation_id, user_said: "haan, order kar do" });
+    expect(ok.data.status).toBe("PLACED");
+  });
+
   it("asks again above ₹2,000 (HIGH_VALUE) before placing", async () => {
     const { call } = await clientFor({ diet: "veg", allergens: [], city: "Pune", budget: 400 });
     const s = await call("search_restaurants", { query: "paneer biryani" });

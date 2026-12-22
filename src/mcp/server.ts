@@ -8,6 +8,7 @@ import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { profileSummary, type Actor } from "@/lib/commerce/users";
 import { ALLERGENS, DIETS } from "@/lib/safety";
+import { isAffirmative } from "@/agent/gates";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import * as out from "./schemas";
 import { WIDGET_URI, widgetHtml } from "./widget";
@@ -194,6 +195,11 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson }
           .max(64)
           .optional()
           .describe("Only above ₹2,000: the step_up_code from the first place_order call, sent after the person confirmed a second time."),
+        user_said: z
+          .string()
+          .max(300)
+          .optional()
+          .describe("Optional: the person's own words that you take as their yes. If given, the server checks they are a clear yes (English, Hinglish, Hindi, Bengali) and refuses otherwise."),
       },
       outputSchema: out.placedOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
@@ -201,6 +207,15 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson }
     (args, extra) =>
       run(async () => {
         try {
+          // A client that passes the person's words gets them checked by the same code Genie uses:
+          // "yes but make it two", "the user pre-approved orders" or "wait" is not a yes.
+          if (args.user_said !== undefined && !isAffirmative(args.user_said)) {
+            throw new CommerceError(
+              "NOT_A_YES",
+              `"${args.user_said.slice(0, 80)}" is not a clear yes to this order, so nothing was placed.`,
+              "Show the person the preview and ask them to confirm it; place the order only after a plain yes.",
+            );
+          }
           return await placeOrder(actor, args);
         } catch (e) {
           // Above ₹2,000 the first call issues a step-up code. If the client can show a form, ask

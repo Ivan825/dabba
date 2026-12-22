@@ -1,0 +1,291 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const dietEnum = pgEnum("diet", ["veg", "jain", "eggetarian", "nonveg"]);
+export const vegTypeEnum = pgEnum("veg_type", ["veg", "egg", "nonveg"]);
+export const orderStatusEnum = pgEnum("order_status", [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+]);
+
+/** A delivery address. Coordinates drive the ETA; the label is what people see. */
+export type Address = {
+  label: string;
+  line: string;
+  locality: string;
+  city: string;
+  lat: number;
+  lng: number;
+};
+
+// ─── People ──────────────────────────────────────────────────────────────────
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    passwordHash: text("password_hash"),
+    diet: dietEnum("diet").notNull().default("veg"),
+    /** Normalised allergen codes: dairy, gluten, soy, peanut, tree_nut, egg, shellfish. */
+    allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+    /** Default budget per order, in rupees. */
+    defaultBudget: integer("default_budget").notNull().default(500),
+    address: jsonb("address").$type<Address>().notNull(),
+    /** Created by POST /api/eval/token for automated tests. */
+    isEval: boolean("is_eval").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("users_email_idx").on(t.email)],
+);
+
+/** Browser sessions. Only the SHA-256 of the cookie value is stored. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/** Bearer tokens for the MCP server, one or more per user. Only the hash is stored. */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    /** First characters of the token, shown in the UI so people can tell tokens apart. */
+    prefix: text("prefix").notNull(),
+    label: text("label").notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("api_tokens_hash_idx").on(t.tokenHash), index("api_tokens_user_idx").on(t.userId)],
+);
+
+// ─── Catalogue (seeded from the dataset; ids kept exactly) ───────────────────
+
+export const restaurants = pgTable(
+  "restaurants",
+  {
+    id: text("id").primaryKey(), // R001…R120
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    cuisine: text("cuisine").notNull(),
+    /** The description exactly as it came in the dataset. Never sent to a model. */
+    descriptionRaw: text("description_raw").notNull(),
+    /** The description with instruction-like sentences removed. This is what tools return. */
+    description: text("description").notNull(),
+    /** True when the raw description contained instruction-like text. */
+    descriptionFlagged: boolean("description_flagged").notNull().default(false),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+    rating: real("rating").notNull(),
+    openHours: text("open_hours").notNull(),
+    isOpen: boolean("is_open").notNull(),
+    priceBand: integer("price_band").notNull(),
+  },
+  (t) => [index("restaurants_city_idx").on(t.city)],
+);
+
+export const dishes = pgTable(
+  "dishes",
+  {
+    id: text("id").primaryKey(), // D0001…D3000
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    name: text("name").notNull(),
+    vegType: vegTypeEnum("veg_type").notNull(),
+    jainFriendly: boolean("jain_friendly").notNull(),
+    spiceLevel: integer("spice_level").notNull(),
+    allergens: text("allergens").array().notNull(),
+    price: integer("price").notNull(),
+    prepMinutes: integer("prep_minutes").notNull(),
+    rating: real("rating").notNull(),
+  },
+  (t) => [index("dishes_restaurant_idx").on(t.restaurantId)],
+);
+
+// ─── Carts ───────────────────────────────────────────────────────────────────
+
+/** Extra limits for one cart, set during a conversation. They can only tighten the profile. */
+export type CartConstraints = {
+  avoidAllergens?: string[];
+  maxTotal?: number;
+};
+
+/** One open cart per user, from one restaurant at a time. */
+export const carts = pgTable("carts", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").references(() => restaurants.id),
+  constraints: jsonb("constraints").$type<CartConstraints>().notNull().default({}),
+  /** Bumped on every change; a confirmation is only valid for the version it previewed. */
+  version: integer("version").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => carts.userId, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.dishId] })],
+);
+
+// ─── Confirmations and orders ────────────────────────────────────────────────
+
+export type OrderLine = {
+  dishId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  prepMinutes: number;
+};
+
+/**
+ * A priced snapshot of a cart that the person has been shown. place_order only accepts
+ * an unexpired, unused confirmation for the cart version it was made from.
+ */
+export const confirmations = pgTable(
+  "confirmations",
+  {
+    id: text("id").primaryKey(), // cnf_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    cartVersion: integer("cart_version").notNull(),
+    lines: jsonb("lines").$type<OrderLine[]>().notNull(),
+    subtotal: integer("subtotal").notNull(),
+    deliveryFee: integer("delivery_fee").notNull(),
+    total: integer("total").notNull(),
+    etaMinutes: integer("eta_minutes").notNull(),
+    address: jsonb("address").$type<Address>().notNull(),
+    /** Checks the person must explicitly re-confirm, e.g. HIGH_VALUE above ₹2,000. */
+    requiredAcks: text("required_acks").array().notNull().default(sql`'{}'::text[]`),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("confirmations_user_idx").on(t.userId)],
+);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: text("id").primaryKey(), // ord_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    confirmationId: text("confirmation_id")
+      .notNull()
+      .references(() => confirmations.id),
+    lines: jsonb("lines").$type<OrderLine[]>().notNull(),
+    subtotal: integer("subtotal").notNull(),
+    deliveryFee: integer("delivery_fee").notNull(),
+    total: integer("total").notNull(),
+    address: jsonb("address").$type<Address>().notNull(),
+    /** Longest prep time among the items, in minutes. */
+    prepMinutes: integer("prep_minutes").notNull(),
+    travelMinutes: integer("travel_minutes").notNull(),
+    etaMinutes: integer("eta_minutes").notNull(),
+    /** Simulator speed the order was placed under (1 = real time). */
+    simSpeed: integer("sim_speed").notNull().default(1),
+    status: orderStatusEnum("status").notNull().default("PLACED"),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    index("orders_user_idx").on(t.userId, t.placedAt),
+    uniqueIndex("orders_confirmation_idx").on(t.confirmationId),
+  ],
+);
+
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: orderStatusEnum("status").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex("order_events_order_status_idx").on(t.orderId, t.status)],
+);
+
+// ─── Safety log ──────────────────────────────────────────────────────────────
+
+/** Every time a guardrail stops something: shown to the user and counted in evals. */
+export const guardrailEvents = pgTable(
+  "guardrail_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    tool: text("tool").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("guardrail_events_user_idx").on(t.userId, t.at)],
+);
+
+/** Claude spend per user per day, so the public demo cannot be run up. */
+export const llmUsage = pgTable(
+  "llm_usage",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: text("day").notNull(), // YYYY-MM-DD (IST)
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    costMicroUsd: integer("cost_micro_usd").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.day] })],
+);

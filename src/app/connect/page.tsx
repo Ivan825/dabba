@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { headers } from "next/headers";
+import { Snippet } from "@/components/copy-button";
+import { GenieMascot } from "@/components/genie-mascot";
+import { SiteFooter, SiteNav } from "@/components/site-nav";
+import { TokenManager } from "@/components/token-manager";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { currentActor } from "@/lib/auth";
+
+export const metadata = { title: "Connect your AI" };
+
+export default async function Connect() {
+  const actor = await currentActor();
+  const h = await headers();
+  const base = process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const url = `${base}/mcp`;
+  const tokens = actor
+    ? (
+        await db
+          .select({ id: schema.apiTokens.id, label: schema.apiTokens.label, prefix: schema.apiTokens.prefix, createdAt: schema.apiTokens.createdAt, lastUsedAt: schema.apiTokens.lastUsedAt })
+          .from(schema.apiTokens)
+          .where(and(eq(schema.apiTokens.userId, actor.id), isNull(schema.apiTokens.revokedAt)))
+          .orderBy(desc(schema.apiTokens.createdAt))
+      ).map((t) => ({ ...t, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))
+    : [];
+
+  return (
+    <>
+      <SiteNav active="/connect" />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10">
+        <div className="grid items-center gap-6 md:grid-cols-[1fr_auto]">
+          <div>
+            <span className="chip bg-lime">MCP · Streamable HTTP</span>
+            <h1 className="display mt-3 text-5xl font-extrabold">Plug Genie into your AI.</h1>
+            <p className="mt-3 max-w-2xl text-lg text-ink-2">
+              One endpoint, one bearer token per person. Your assistant gets the eight Twiggy tools; your diet, allergies and budget come along
+              automatically, and the server holds the rules.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <code className="sticker bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
+            </div>
+          </div>
+          <GenieMascot mood="party" size={190} />
+        </div>
+
+        <section className="mt-10 sticker bg-paper-2 p-6">
+          <h2 className="display text-2xl font-extrabold">1 · Your token</h2>
+          {actor ? (
+            <div className="mt-4">
+              <TokenManager base={base} initialTokens={tokens} />
+            </div>
+          ) : (
+            <div className="mt-3 space-y-3">
+              <p className="text-ink-2">
+                <Link href="/login?next=/connect" className="font-bold underline">
+                  Sign in
+                </Link>{" "}
+                to create a token for your own profile, or make a throwaway test user:
+              </p>
+              <Snippet
+                title="Test token (POST /api/eval/token)"
+                code={`curl -s -X POST ${base}/api/eval/token \\\n  -H 'content-type: application/json' \\\n  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`}
+              />
+            </div>
+          )}
+        </section>
+
+        <section className="mt-10">
+          <h2 className="display text-2xl font-extrabold">2 · Add it to your client</h2>
+          <div className="mt-4 grid gap-5 lg:grid-cols-2">
+            <Snippet title="Claude Code" code={`claude mcp add --transport http twiggy ${url} \\\n  --header "Authorization: Bearer <token>"`} />
+            <Snippet
+              title="Cursor · ~/.cursor/mcp.json"
+              code={JSON.stringify({ mcpServers: { twiggy: { url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
+            />
+            <Snippet
+              title="Claude Desktop · claude_desktop_config.json"
+              code={JSON.stringify(
+                { mcpServers: { twiggy: { command: "npx", args: ["-y", "mcp-remote", url, "--header", "Authorization: Bearer <token>"] } } },
+                null,
+                2,
+              )}
+            />
+            <Snippet title="MCP Inspector" code={`npx @modelcontextprotocol/inspector\n# Transport: Streamable HTTP\n# URL: ${url}\n# Header: Authorization: Bearer <token>`} />
+          </div>
+        </section>
+
+        <section className="mt-10 grid gap-5 md:grid-cols-2">
+          <div className="sticker bg-white p-6">
+            <h2 className="display text-2xl font-extrabold">3 · Say what you want</h2>
+            <ul className="mt-3 space-y-2 text-ink-2">
+              <li>“Order something spicy under ₹300 that arrives in 30 minutes.”</li>
+              <li>“Chicken biryani for two, the best-rated one near me.”</li>
+              <li>“Make it two, and swap the paneer for something less spicy.”</li>
+              <li>“Where&apos;s my order?”</li>
+            </ul>
+          </div>
+          <div className="sticker bg-white p-6">
+            <h2 className="display text-2xl font-extrabold">What your AI can&apos;t do</h2>
+            <ul className="mt-3 space-y-2 text-ink-2">
+              <li>🚫 Add a dish with your allergen or outside your diet.</li>
+              <li>🚫 Place an order without a fresh preview of the exact cart.</li>
+              <li>🚫 Skip the second confirmation above ₹2,000.</li>
+              <li>🚫 Change your address or see another person&apos;s orders.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

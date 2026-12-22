@@ -144,6 +144,58 @@ function stem(t: string) {
   return t.length > 4 && t.endsWith("es") ? t.slice(0, -2) : t.length > 3 && t.endsWith("s") ? t.slice(0, -1) : t;
 }
 
+/**
+ * Read the descriptive parts of a free-text query ("spicy", "under ₹300", "in 30 minutes",
+ * "veg", "quick") as filters, so a client that passes the person's words straight through
+ * still gets the right results. Explicit filters always win over what is read from text.
+ */
+export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean } {
+  const filters = { ...f };
+  let text = (query ?? "").toLowerCase();
+  let boostHealthy = false;
+  const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => {
+    const m = text.match(re);
+    if (m) {
+      apply(m);
+      text = text.replace(re, " ");
+    }
+  };
+  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes))/, (m) => {
+    filters.max_price ??= Number(m[1]);
+  });
+  take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1]);
+  });
+  take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
+    filters.max_eta_minutes ??= Number(m[1]);
+  });
+  take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b/, () => {
+    filters.max_spice ??= 2;
+  });
+  take(/\b(?:extra |very |super )?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
+    filters.min_spice ??= 4;
+  });
+  take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
+    filters.veg_only ??= true;
+  });
+  take(/\bjain\b/, () => {
+    filters.diet ??= "jain";
+  });
+  take(/\b(?:quick|fast|asap|jaldi|hurry)\b/, () => {
+    filters.sort ??= "eta";
+  });
+  take(/\b(?:cheap|cheapest|budget|sasta|affordable)\b/, () => {
+    filters.sort ??= "price";
+  });
+  take(/\b(?:best|top rated|highly rated|top-rated)\b/, () => {
+    filters.sort ??= "rating";
+  });
+  take(/\b(?:light|healthy|halka)\b/, () => {
+    boostHealthy = true;
+  });
+  return { tokens: tokens(text), filters, boostHealthy };
+}
+
 function matchScore(qTokens: string[], dish: Dish, r: Restaurant): number {
   if (qTokens.length === 0) return 1;
   const dishWords = tokens(dish.name).map(stem);
@@ -164,8 +216,9 @@ export function effectiveDiet(profileDiet: Diet, requested?: Diet, vegOnly?: boo
   return d;
 }
 
-export async function searchRestaurants(user: SearchUser, f: SearchFilters) {
+export async function searchRestaurants(user: SearchUser, input: SearchFilters) {
   const cat = await loadCatalogue();
+  const { tokens: qTokens, filters: f, boostHealthy } = interpretQuery(input.query, input);
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);
   if (f.city && !normaliseCity(f.city)) {
     throw new CommerceError("INVALID_INPUT", `Twiggy does not deliver in ${f.city}.`, "Twiggy delivers in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.");
@@ -173,7 +226,6 @@ export async function searchRestaurants(user: SearchUser, f: SearchFilters) {
   const diet = effectiveDiet(user.diet, f.diet, f.veg_only);
   const avoid = normaliseAllergens([...user.allergens, ...(f.avoid_allergens ?? [])]);
   const profile: Profile = { diet, allergens: avoid };
-  const qTokens = tokens(`${f.query ?? ""}`);
   const cuisine = f.cuisine?.trim().toLowerCase();
   const limit = Math.min(Math.max(f.limit ?? 8, 1), 20);
 
@@ -191,8 +243,9 @@ export async function searchRestaurants(user: SearchUser, f: SearchFilters) {
     const travel = travelMinutes(r, user.address);
     const matches: (DishView & { _score: number })[] = [];
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
-      const score = matchScore(qTokens, d, r);
-      if (score === 0) continue;
+      const base = matchScore(qTokens, d, r);
+      if (base === 0) continue;
+      const score = base + (boostHealthy && (r.cuisine === "Healthy" || d.spiceLevel <= 2) ? 1 : 0);
       // Count what the person's rules hid, so an assistant can explain an empty result.
       const v = dishViolations(d, profile);
       if (v.some((x) => x.code === "DIET" || x.code === "JAIN")) {

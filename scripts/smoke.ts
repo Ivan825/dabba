@@ -36,6 +36,15 @@ check("signed-in pages (demo account with past orders)", async () => {
   }
   return `${pages.length} pages 200`;
 });
+check("security headers (CSP, frame-ancestors, nosniff)", async () => {
+  const r = await fetch(`${BASE}/`);
+  const csp = r.headers.get("content-security-policy") ?? "";
+  ok(r.headers.get("x-content-type-options") === "nosniff", "no nosniff");
+  if (BASE.startsWith("https://")) {
+    ok(csp.includes("frame-ancestors 'none'") && csp.includes("object-src 'none'") && csp.includes("connect-src 'self'"), `CSP missing or weak: ${csp || "none"}`);
+  }
+  return csp ? "CSP present" : "no CSP (dev server)";
+});
 check("health (deep)", async () => {
   const j = await (await fetch(`${BASE}/api/health?deep=1`)).json();
   ok(j.ok && j.restaurants === 120 && j.dishes === 3000, JSON.stringify(j));

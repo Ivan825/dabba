@@ -16,6 +16,10 @@ Anything that lets a client order an unsafe dish, place an order without a valid
 
 The live demo at https://dabba-lake.vercel.app and this repository: `/mcp`, the OAuth endpoints, `/api/*`, Genie, and the guardrails in `src/lib`. Please don't run load tests against the live demo; it runs on free tiers.
 
+## Browser hardening
+
+Production pages send a Content-Security-Policy: scripts, styles, fonts, images and network calls only from this site, no plugins, no framing (`frame-ancestors 'none'`), plus `nosniff` and a strict referrer policy. `'unsafe-inline'` remains for scripts and styles because Next's hydration and the MCP Apps card are inline; no external script can load. `form-action` is left out on purpose, because the OAuth consent form redirects to the client's callback. The live smoke test checks the header every day.
+
 ## Browser origins on /mcp
 
 The Streamable HTTP transport requires servers to validate `Origin`, so a web page can't drive the MCP server from someone's browser. `/mcp` refuses any browser origin other than its own, loopback (developer tools such as the MCP Inspector on your machine) and `MCP_ALLOWED_ORIGINS`, with 403, before it looks at the token. Clients that send no Origin (Claude Code, Cursor, desktop apps, claude.ai's connector backend) are unaffected. Allowed origins get CORS headers, so browser-based inspectors work. Red-team `U-origin`; `src/lib/origin.ts`.

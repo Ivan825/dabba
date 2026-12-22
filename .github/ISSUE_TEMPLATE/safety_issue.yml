@@ -1,0 +1,17 @@
+name: Guardrail gap (non-sensitive)
+description: A dish, limit or confirmation the rules should have caught. For anything exploitable, report privately instead.
+labels: [safety]
+body:
+  - type: textarea
+    id: profile
+    attributes:
+      label: Profile
+      description: Diet, allergies, city, budget.
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What was asked, and what got through
+    validations:
+      required: true

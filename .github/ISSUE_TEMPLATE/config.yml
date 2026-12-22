@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Ivan825/dabba/security/advisories/new
+    about: Report privately, not as an issue.
+  - name: Connect an AI assistant
+    url: https://dabba-lake.vercel.app/connect
+    about: Copy-paste setup for Claude, Cursor, ChatGPT and MCP Inspector.

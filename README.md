@@ -13,6 +13,8 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
   <img src="https://img.shields.io/badge/tools-8%20typed-ffc83d?labelColor=16120f" alt="8 typed tools">
   <img src="https://img.shields.io/badge/guardrails-in%20code-e8412c?labelColor=16120f" alt="Guardrails in code">
   <img src="https://img.shields.io/badge/OAuth%202.1-PKCE%20%2B%20DCR-8ed1fc?labelColor=16120f" alt="OAuth 2.1 with PKCE and dynamic client registration">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Apache-2.0"></a>
+  <a href="https://dabba-lake.vercel.app"><img src="https://img.shields.io/badge/demo-live-c6ff3d?labelColor=16120f" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933" alt="Node 22+">
 </p>
 

@@ -1,0 +1,29 @@
+name: Bug report
+description: Something didn't behave the way the docs or your profile say it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: path
+    attributes:
+      label: Which path
+      options: [Genie (web chat), MCP (Claude / Cursor / ChatGPT / Inspector), OAuth connector, REST API, Browse / checkout, Group order, Self-hosting / deployment, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: trace
+    attributes:
+      label: Tool calls or request
+      description: The MCP tool call and result, or the HTTP request and response. Remove tokens.
+      render: json
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: live demo / local at commit abc1234

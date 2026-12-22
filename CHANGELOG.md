@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to dabba. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] — 2026-12-22
+
+The first public build: commerce API, MCP server and Genie, live at https://dabba-lake.vercel.app.
+
+### Added
+- **Commerce service** seeded from the challenge dataset with ids kept (120 restaurants, 3,000 dishes): search with cuisine, diet, price, rating, spice and ETA filters (ETA = prep time + distance-based travel), menus, a single-restaurant cart, preview → confirmation → place, a time-driven order simulator (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED), and cancellation until the kitchen starts.
+- **Safety rules in code** (`src/lib/safety.ts`): diet (veg, Jain, eggetarian, non-veg) and allergen checks on every search, menu, add, preview and place; allergen aliases ("peanuts", "nuts", "soya"); a second confirmation above ₹2,000; budget acknowledgement; instruction-like text stripped from restaurant descriptions (all 8 poisoned listings caught, 0 clean ones touched).
+- **MCP server** at `/mcp`: Streamable HTTP, stateless, a bearer token per user, the 8 required tools with typed input and output schemas, `twiggy://profile` and `twiggy://orders/recent` resources and an `order_food` prompt. `POST /api/eval/token` creates a test user and token.
+- **OAuth 2.1 for MCP clients**: protected-resource and authorization-server metadata, dynamic client registration, a consent page, authorization code with PKCE (S256). One-click custom connector in Claude and ChatGPT.
+- **Genie**, Twiggy's agent: an in-process MCP client of the same server, streaming replies with a readable tool trace, a code gate on `place_order` (a yes detected in English and Hinglish, two yeses above ₹2,000), limits stated in chat applied to every tool call, per-turn context (time of day, live weather, your usual order) as a self-clearing system message, refusal fallback, a daily spend cap.
+- **Web app**: landing page with live safety numbers, sign-up with diet and allergen pickers, demo accounts and a no-account guest mode, the Genie chat (tiffin-stack cart, preview card, voice in and out, local-train order tracker over SSE), Browse and checkout, group orders from a shared link, Connect AI with token management, Orders, Profile, and a Safety page with the poisoned-menu before/after and a personal guardrail log. Mascot: Genie, a Gen-Z Mumbai dabbawala, in five moods.
+- **Evals**: `pnpm evals` runs the 40 sample intents end to end through Genie and grades them in code against the dataset; `pnpm baselines` scores scripted agents (do-nothing 0/40) to prove the grader is strict; `pnpm redteam` runs 43 attacks against `/mcp` over HTTP.
+- CI (typecheck, lint, 188 tests on Postgres 16, build), `/api/health`, a daily cleanup cron that keeps the free Neon database small.
+
+### Fixed
+- Dishes from a restaurant in another city could be added to the cart; now refused with `OUT_OF_AREA` (found by the reckless baseline).
+- Multi-turn Genie conversations were rejected by the API because stored history was not byte-identical (jsonb reordered keys and dropped `clear_at`); messages are now stored as exact JSON text.
+- The grader demanded an order for a request the dataset cannot satisfy (#34); it now checks feasibility from the data. See [`evals/FAILURES.md`](evals/FAILURES.md).
+- `/api/eval/token` rate limit raised so automated graders creating many users are never throttled.

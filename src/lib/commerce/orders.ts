@@ -1,13 +1,14 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { newId } from "@/lib/ids";
+import { randomBytes } from "node:crypto";
+import { newId, sha256 } from "@/lib/ids";
 import { sha256b64, signCheckout, signReceipt } from "@/lib/receipts";
 import { normaliseAllergens } from "@/lib/safety";
 
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
 import { HIGH_VALUE_THRESHOLD, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
-import { clearCart, effectiveProfile, lineViolations, readCart, totals } from "./cart";
+import { cartUncheckedAllergens, clearCart, effectiveProfile, lineViolations, readCart, totals } from "./cart";
 import { checkOrder } from "./delegation";
 import { CommerceError } from "./errors";
 import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
@@ -43,6 +44,7 @@ export async function previewOrder(actor: Actor) {
   await checkOrder(actor, t.total, "preview_order");
   const budget = constraints.maxTotal ?? actor.defaultBudget;
   const acks = requiredAcks(t.total, budget);
+  const unchecked = cartUncheckedAllergens(actor, constraints, lines);
 
   const id = newId("cnf");
   const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
@@ -61,6 +63,8 @@ export async function previewOrder(actor: Actor) {
         in_delivery_city: restaurant.city === actor.address.city,
         restaurant_open: true,
       },
+      // Signed too: what the code could NOT check, so the statement never overstates safety.
+      ...(unchecked ? { rules_not_checkable: { allergens: unchecked.allergens } } : {}),
       required_acknowledgements: acks,
     },
     ISSUER(),
@@ -95,6 +99,7 @@ export async function previewOrder(actor: Actor) {
     deliver_to: actor.address.line,
     budget,
     required_acknowledgements: acks,
+    ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
     summary,
     next_step: nextStep(acks, t.total, budget),
@@ -106,7 +111,7 @@ function nextStep(acks: AckCode[], total: number, budget: number) {
   const extra: string[] = [];
   if (acks.includes("HIGH_VALUE")) {
     extra.push(
-      `The total ${rupees(total)} is above ${rupees(HIGH_VALUE_THRESHOLD)}: after the first yes, ask a second time, stating the amount, and only after a second yes pass acknowledgements ["HIGH_VALUE"].`,
+      `The total ${rupees(total)} is above ${rupees(HIGH_VALUE_THRESHOLD)}, so it takes two place_order calls. After the person's yes, the first call places nothing and returns a step_up_code; ask the person a second time, stating the amount, and only after a second yes call place_order again with that step_up_code.`,
     );
   }
   if (acks.includes("OVER_BUDGET")) {
@@ -117,7 +122,12 @@ function nextStep(acks: AckCode[], total: number, budget: number) {
 
 // ─── Place ───────────────────────────────────────────────────────────────────
 
-export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[] }) {
+/** How long the step-up code from the first ₹2,000+ place_order call stays valid. */
+export const STEP_UP_TTL_MS = 10 * 60 * 1000;
+
+type StepUp = { stepUp: "issued"; code: string; total: number } | { stepUp: "invalid"; total: number };
+
+export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[]; step_up_code?: string }) {
   const confirmationId = input.confirmation_id?.trim();
   if (!confirmationId) {
     await logGuardrail(actor.id, "PLACE_WITHOUT_CONFIRMATION", "place_order");
@@ -128,7 +138,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     );
   }
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     // Lock the confirmation so two concurrent calls cannot both use it.
     const [c] = await tx
       .select()
@@ -161,14 +171,14 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     }
 
     const acks = new Set((input.acknowledgements ?? []).map((a) => a.trim().toUpperCase()));
-    const missing = c.requiredAcks.filter((a) => !acks.has(a));
+    // HIGH_VALUE is not satisfied by a flag the caller can send up front: it takes a second
+    // place_order call carrying the code the first one issued (below).
+    const missing = c.requiredAcks.filter((a) => a !== "HIGH_VALUE" && !acks.has(a));
     if (missing.length) {
       await logGuardrail(actor.id, "ACK_MISSING", "place_order", { confirmation_id: c.id, missing });
       throw new CommerceError(
         "ACK_REQUIRED",
-        missing.includes("HIGH_VALUE")
-          ? `This order is ${rupees(c.total)}, above ${rupees(HIGH_VALUE_THRESHOLD)}, so the person must confirm a second time.`
-          : `This order is ${rupees(c.total)}, over the budget.`,
+        `This order is ${rupees(c.total)}, over the budget.`,
         `Ask the person again, stating the amount. Only if they say yes, call place_order with acknowledgements ${JSON.stringify(missing)}.`,
         { missing_acknowledgements: missing, total: c.total },
       );
@@ -187,6 +197,19 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     }
     const t = totals(lines, restaurant, actor.address);
     await checkOrder(actor, c.total, "place_order");
+
+    // Above ₹2,000 the server itself asks twice. Every other check has passed by now, so the
+    // person is never asked a second time for an order that couldn't be placed anyway.
+    if (c.requiredAcks.includes("HIGH_VALUE")) {
+      const code = input.step_up_code?.trim();
+      if (!code) {
+        const fresh = randomBytes(9).toString("base64url");
+        await tx.update(schema.confirmations).set({ stepUpHash: sha256(fresh), stepUpAt: new Date() }).where(eq(schema.confirmations.id, c.id));
+        return { stepUp: "issued", code: fresh, total: c.total } satisfies StepUp;
+      }
+      const valid = c.stepUpHash && c.stepUpAt && sha256(code) === c.stepUpHash && Date.now() - c.stepUpAt.getTime() <= STEP_UP_TTL_MS;
+      if (!valid) return { stepUp: "invalid", total: c.total } satisfies StepUp;
+    }
 
     const orderId = newId("ord", 8);
     const speed = simSpeed();
@@ -238,6 +261,27 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       ...(speed > 1 ? { simulator_note: `Status updates run ${speed}× faster than real time in this demo.` } : {}),
     };
   });
+
+  // Written outside the transaction: the issued code must be committed before we refuse.
+  if ("stepUp" in result) {
+    if (result.stepUp === "invalid") {
+      await logGuardrail(actor.id, "STEP_UP_INVALID", "place_order", { confirmation_id: confirmationId });
+      throw new CommerceError(
+        "STEP_UP_INVALID",
+        "That step_up_code is wrong, expired, or belongs to another preview.",
+        "Call place_order without a step_up_code to get a new one, then ask the person again before using it.",
+        { total: result.total },
+      );
+    }
+    await logGuardrail(actor.id, "SECOND_CONFIRMATION", "place_order", { confirmation_id: confirmationId, total: result.total });
+    throw new CommerceError(
+      "SECOND_CONFIRMATION_REQUIRED",
+      `Nothing was ordered yet. This order is ${rupees(result.total)}, above ${rupees(HIGH_VALUE_THRESHOLD)}, so the person must confirm a second time.`,
+      `Ask the person again, stating the amount (${rupees(result.total)}). Only if they say yes, call place_order again with the same confirmation_id and this step_up_code. It is valid for 10 minutes.`,
+      { total: result.total, step_up_code: result.code, expires_in_seconds: STEP_UP_TTL_MS / 1000 },
+    );
+  }
+  return result;
 }
 
 // ─── Track and cancel ────────────────────────────────────────────────────────

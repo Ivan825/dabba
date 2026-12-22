@@ -1,7 +1,7 @@
 import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
-import { ALLERGENS, dietAllows, dishViolations, normaliseAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGENS, dietAllows, dishViolations, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 import { CommerceError } from "./errors";
 
 export type Restaurant = typeof schema.restaurants.$inferSelect;
@@ -477,8 +477,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       }));
   }
 
+  const unchecked = uncheckedAllergens(avoid);
   return {
     city,
+    ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     ...(elsewhere ? { not_sold_here_but_in: elsewhere } : {}),
     ...(closest?.length ? { closest_if_you_relax: closest } : {}),
     applied: {
@@ -572,6 +574,7 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
     },
     ...(isOpen(r) ? {} : { closed_notice: `${r.name} is closed and cannot take orders right now.` }),
     your_rules: { diet: user.diet, avoid_allergens: avoid },
+    ...(uncheckedAllergens(avoid) ? { unchecked_allergens: uncheckedAllergens(avoid) } : {}),
     dishes: safe,
     hidden_unsafe_count: unsafe.length,
     ...(opts.show_unsafe ? { unsafe_dishes: unsafe } : {}),

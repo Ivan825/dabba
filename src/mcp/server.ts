@@ -177,7 +177,7 @@ export function createTwiggyServer(actor: Actor) {
       _meta: CARD,
       title: "Place the order",
       description:
-        "Place the order previewed by preview_order. Requires that preview's confirmation_id; it fails if the id is missing, expired, already used, from another account, or the cart changed since. Only call after the person said yes to the preview. Pass acknowledgements only for checks the person explicitly confirmed.",
+        "Place the order previewed by preview_order. Requires that preview's confirmation_id; it fails if the id is missing, expired, already used, from another account, or the cart changed since. Only call after the person said yes to the preview. Above ₹2,000 it takes two calls: the first places nothing and returns SECOND_CONFIRMATION_REQUIRED with a step_up_code; ask the person again, stating the amount, and only after a second yes call again with that step_up_code. Pass acknowledgements only for checks the person explicitly confirmed (OVER_BUDGET).",
       inputSchema: {
         confirmation_id: z.string().max(64).describe("The confirmation_id returned by preview_order."),
         acknowledgements: z
@@ -185,6 +185,11 @@ export function createTwiggyServer(actor: Actor) {
           .max(2)
           .optional()
           .describe("Checks from required_acknowledgements that the person explicitly confirmed."),
+        step_up_code: z
+          .string()
+          .max(64)
+          .optional()
+          .describe("Only above ₹2,000: the step_up_code from the first place_order call, sent after the person confirmed a second time."),
       },
       outputSchema: out.placedOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },

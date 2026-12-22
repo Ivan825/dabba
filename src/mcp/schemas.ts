@@ -6,6 +6,12 @@
 import { z } from "zod";
 
 const vegType = z.enum(["veg", "egg", "nonveg"]);
+
+/** Present when the person avoids an allergen the menu data doesn't record: those dishes were not checked for it. */
+const uncheckedAllergens = z
+  .object({ allergens: z.array(z.string()), notice: z.string() })
+  .optional()
+  .describe("Allergens the person avoids that Twiggy's data can't check. Relay the notice to the person.");
 const status = z.enum(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]);
 
 export const dish = z.looseObject({
@@ -37,6 +43,7 @@ const restaurantCore = {
 };
 
 export const searchOutput = z.looseObject({
+  unchecked_allergens: uncheckedAllergens,
   city: z.string().nullable(),
   not_sold_here_but_in: z.array(z.object({ city: z.string(), restaurants: z.number() })).optional(),
   closest_if_you_relax: z
@@ -60,6 +67,7 @@ export const searchOutput = z.looseObject({
 });
 
 export const menuOutput = z.looseObject({
+  unchecked_allergens: uncheckedAllergens,
   restaurant: z.looseObject(restaurantCore),
   closed_notice: z.string().optional(),
   your_rules: z.looseObject({ diet: z.string(), avoid_allergens: z.array(z.string()) }),
@@ -69,6 +77,7 @@ export const menuOutput = z.looseObject({
 });
 
 export const cartOutput = z.looseObject({
+  unchecked_allergens: uncheckedAllergens,
   restaurant: z.looseObject({ restaurant_id: z.string(), name: z.string(), is_open: z.boolean(), city: z.string() }).nullable(),
   items: z.array(
     z.looseObject({
@@ -98,6 +107,7 @@ export const cartOutput = z.looseObject({
 const line = z.looseObject({ dish_id: z.string(), name: z.string(), quantity: z.number(), line_total: z.number() });
 
 export const previewOutput = z.looseObject({
+  unchecked_allergens: uncheckedAllergens,
   confirmation_id: z.string().describe("Pass to place_order after the person says yes."),
   expires_at: z.string(),
   restaurant: z.looseObject({ restaurant_id: z.string(), name: z.string() }),

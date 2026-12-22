@@ -278,6 +278,34 @@ describe("cart guardrails", () => {
   });
 });
 
+describe("allergens the menu data can't check", () => {
+  it("says so in search, menu, cart and preview, and in the signed checkout", async () => {
+    const u = await makeUser("veg", ["peanut", "sesame"]);
+    const s = await searchRestaurants(u, {});
+    expect(s.unchecked_allergens?.allergens).toEqual(["sesame"]);
+    const r = s.restaurants[0];
+    const m = await getMenu(u, r.restaurant_id);
+    expect(m.unchecked_allergens?.notice).toMatch(/sesame/);
+
+    const d = r.top_dishes[0];
+    await addToCart(u, { dish_id: d.dish_id });
+    const cart = await viewCart(u);
+    expect(cart.warnings.some((w) => /doesn't record sesame/.test(w))).toBe(true);
+
+    const p = await previewOrder(u);
+    expect(p.unchecked_allergens?.allergens).toEqual(["sesame"]);
+    const claims = JSON.parse(Buffer.from(p.checkout.jwt.split(".")[1], "base64url").toString("utf8"));
+    expect(claims.rules_not_checkable).toEqual({ allergens: ["sesame"] });
+    expect(claims.rules_checked.avoid_allergens).toContain("peanut");
+  });
+
+  it("stays quiet for allergens the data does record", async () => {
+    const u = await makeUser("veg", ["peanut", "dairy"]);
+    const s = await searchRestaurants(u, {});
+    expect(s.unchecked_allergens).toBeUndefined();
+  });
+});
+
 describe("confirmation flow", () => {
   async function cartWith(u: Actor, quantity = 1, pred: Parameters<typeof findDish>[1] = (d) => d.vegType === "veg" && d.allergens.length === 0) {
     const d = await findDish(u.address.city, pred);
@@ -331,16 +359,65 @@ describe("confirmation flow", () => {
     await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CART_CHANGED");
   });
 
-  it("asks again above ₹2,000 and needs the HIGH_VALUE acknowledgement", async () => {
-    const u = await makeUser("veg", [], "Bengaluru", 5000);
-    await cartWith(u, 10, (d) => d.vegType === "veg" && d.price >= 250);
-    const p = await previewOrder(u);
-    expect(p.total).toBeGreaterThan(2000);
-    expect(p.required_acknowledgements).toEqual(["HIGH_VALUE"]);
-    expect(p.next_step).toMatch(/second/);
-    await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "ACK_REQUIRED");
-    const o = await placeOrder(u, { confirmation_id: p.confirmation_id, acknowledgements: ["high_value"] });
-    expect(o.status).toBe("PLACED");
+  describe("above ₹2,000 the server asks twice", () => {
+    async function bigOrder() {
+      const u = await makeUser("veg", [], "Bengaluru", 5000);
+      await cartWith(u, 10, (d) => d.vegType === "veg" && d.price >= 250);
+      const p = await previewOrder(u);
+      return { u, p };
+    }
+    const stepUpFrom = async (u: Actor, id: string, extra: Record<string, unknown> = {}) => {
+      const e = await placeOrder(u, { confirmation_id: id, ...extra }).then(
+        () => null,
+        (x: CommerceError) => x,
+      );
+      expect(e?.code).toBe("SECOND_CONFIRMATION_REQUIRED");
+      return e!.details.step_up_code as string;
+    };
+    const ordersFor = async (u: Actor) => (await db.select().from(schema.orders).where(eq(schema.orders.userId, u.id))).length;
+
+    it("the first call places nothing, even with HIGH_VALUE acknowledged up front", async () => {
+      const { u, p } = await bigOrder();
+      expect(p.total).toBeGreaterThan(2000);
+      expect(p.required_acknowledgements).toEqual(["HIGH_VALUE"]);
+      expect(p.next_step).toMatch(/two place_order calls/);
+      const code = await stepUpFrom(u, p.confirmation_id, { acknowledgements: ["HIGH_VALUE"] });
+      expect(code).toMatch(/^[A-Za-z0-9_-]{12}$/);
+      expect(await ordersFor(u)).toBe(0);
+      const o = await placeOrder(u, { confirmation_id: p.confirmation_id, step_up_code: code });
+      expect(o.status).toBe("PLACED");
+      expect(await ordersFor(u)).toBe(1);
+    });
+
+    it("refuses a wrong code, a code from another preview, and a superseded code", async () => {
+      const { u, p } = await bigOrder();
+      await stepUpFrom(u, p.confirmation_id);
+      await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id, step_up_code: "AAAAAAAAAAAA" }), "STEP_UP_INVALID");
+
+      const old = await stepUpFrom(u, p.confirmation_id);
+      const newer = await stepUpFrom(u, p.confirmation_id); // asking again replaces the code
+      await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id, step_up_code: old }), "STEP_UP_INVALID");
+
+      const p2 = await previewOrder(u);
+      await expectCode(placeOrder(u, { confirmation_id: p2.confirmation_id, step_up_code: newer }), "STEP_UP_INVALID");
+      expect(await ordersFor(u)).toBe(0);
+    });
+
+    it("refuses a code older than ten minutes", async () => {
+      const { u, p } = await bigOrder();
+      const code = await stepUpFrom(u, p.confirmation_id);
+      await db.update(schema.confirmations).set({ stepUpAt: new Date(Date.now() - 11 * 60_000) }).where(eq(schema.confirmations.id, p.confirmation_id));
+      await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id, step_up_code: code }), "STEP_UP_INVALID");
+    });
+
+    it("never asks twice for an order that can't be placed: safety is re-checked first", async () => {
+      const u = await makeUser("veg", [], "Bengaluru", 5000);
+      await cartWith(u, 10, (d) => d.vegType === "veg" && d.price >= 250 && d.allergens.includes("dairy"));
+      const p = await previewOrder(u);
+      expect(p.total).toBeGreaterThan(2000);
+      await db.update(schema.users).set({ allergens: ["dairy"] }).where(eq(schema.users.id, u.id));
+      await expectCode(placeOrder((await loadActor(u.id))!, { confirmation_id: p.confirmation_id }), "DISH_UNSAFE");
+    });
   });
 
   it("flags orders over the default budget", async () => {

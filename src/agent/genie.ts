@@ -18,6 +18,7 @@ import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, limitsFromMessage } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
+import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
 
@@ -147,6 +148,10 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
         .filter(Boolean)
         .join("; ")}.`,
     );
+  }
+  const unchecked = uncheckedAllergens([...actor.allergens, ...(limits.avoidAllergens ?? []), ...actor.household.flatMap((m) => m.allergens)]);
+  if (unchecked) {
+    lines.push(`Cannot be checked: ${unchecked.allergens.join(", ")}. The menu data doesn't record these, so never call a dish free of them; say so once and suggest checking with the restaurant.`);
   }
   if (pending) {
     lines.push(
@@ -310,7 +315,16 @@ export async function runGenieTurn(opts: {
           guarded = "limits applied";
         }
 
-        const r = await mcp.callTool({ name: use.name, arguments: args });
+        let r = await mcp.callTool({ name: use.name, arguments: args });
+        if (use.name === "place_order" && r.isError) {
+          // Above ₹2,000 the server refuses the first call and issues a step-up code. Genie's code
+          // only got here after the person's second yes (decidePlace), so it answers with the code.
+          const first = parseToolError(r);
+          if (first?.error === "SECOND_CONFIRMATION_REQUIRED" && typeof first.step_up_code === "string") {
+            args = { ...args, step_up_code: first.step_up_code };
+            r = await mcp.callTool({ name: use.name, arguments: args });
+          }
+        }
         const text = (r.content as { type: string; text?: string }[]).map((c) => c.text ?? "").join("");
         let parsed: unknown = text;
         try {
@@ -389,4 +403,12 @@ export async function conversationHistory(actor: Actor, conversationId: string) 
     .where(eq(schema.conversationMessages.conversationId, c.id))
     .orderBy(asc(schema.conversationMessages.seq));
   return { conversation: c, messages: rows };
+}
+
+function parseToolError(r: object): Record<string, unknown> | null {
+  try {
+    return JSON.parse(((r as { content?: { text?: string }[] }).content ?? [])[0]?.text ?? "") as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }

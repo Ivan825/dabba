@@ -69,15 +69,21 @@ function preview(d) {
     '<div class="tot"><span class="muted">~' + d.eta_minutes + ' min → ' + esc(d.deliver_to) + '</span><span class="big">' + inr(d.total) + '</span></div>' +
     (high ? '<div class="warn">Above ₹2,000: you will confirm twice.</div>' : '') + (over ? '<div class="warn">Over your ' + inr(d.budget) + ' budget.</div>' : '') +
     '</div><div class="actions"><button class="btn" id="place">Place order · ' + inr(d.total) + '</button><button class="btn ghost" id="no">Not yet</button></div><div class="err" id="err"></div></div>';
-  let taps = 0;
+  // Above ₹2,000 each tap is a real place_order call: the first one places nothing and returns
+  // a one-time step_up_code; only the second tap sends it back. The server enforces the order.
+  let stepUp = null;
   const btn = document.getElementById("place");
   btn.onclick = async () => {
-    taps++;
-    if (high && taps === 1) { btn.textContent = "Tap again to confirm " + inr(d.total); return; }
-    btn.disabled = true; btn.textContent = "Placing…";
+    btn.disabled = true; btn.textContent = stepUp || !high ? "Placing…" : "Checking…";
     try {
-      const r = await app.callServerTool({ name: "place_order", arguments: { confirmation_id: d.confirmation_id, acknowledgements: d.required_acknowledgements || [] } });
-      if (r.isError) { document.getElementById("err").textContent = (r.content && r.content[0] && r.content[0].text) || "Could not place the order."; btn.disabled = false; btn.textContent = "Try again"; return; }
+      const acks = (d.required_acknowledgements || []).filter((a) => a !== "HIGH_VALUE");
+      const r = await app.callServerTool({ name: "place_order", arguments: Object.assign({ confirmation_id: d.confirmation_id, acknowledgements: acks }, stepUp ? { step_up_code: stepUp } : {}) });
+      if (r.isError) {
+        let e = {}; try { e = JSON.parse(r.content[0].text); } catch (x) {}
+        if (e.error === "SECOND_CONFIRMATION_REQUIRED" && e.step_up_code) { stepUp = e.step_up_code; btn.disabled = false; btn.textContent = "Tap again to confirm " + inr(d.total); return; }
+        stepUp = null;
+        document.getElementById("err").textContent = e.message || (r.content && r.content[0] && r.content[0].text) || "Could not place the order."; btn.disabled = false; btn.textContent = "Try again"; return;
+      }
       order(r.structuredContent);
       try { await app.updateModelContext({ content: [{ type: "text", text: "The person tapped Place order in the Twiggy card. Order " + r.structuredContent.order_id + " is placed (" + inr(d.total) + "). Do not place it again." }] }); } catch (e) {}
     } catch (e) { document.getElementById("err").textContent = String(e && e.message || e); btn.disabled = false; }

@@ -18,7 +18,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "Confirmation must be unexpired", file: "src/lib/commerce/orders.ts", find: "if (c.expiresAt.getTime() < Date.now()) {", replace: "if (false) {" },
   { guard: "Confirmation is single-use", file: "src/lib/commerce/orders.ts", find: "if (c.usedAt) {", replace: "if (false && c.usedAt) {" },
   { guard: "Confirmation is for the exact cart previewed", file: "src/lib/commerce/orders.ts", find: "if (!cart || cart.version !== c.cartVersion) {", replace: "if (!cart) {" },
-  { guard: "Required acknowledgements are enforced", file: "src/lib/commerce/orders.ts", find: "const missing = c.requiredAcks.filter((a) => !acks.has(a));", replace: "const missing: string[] = [];" },
+  { guard: "Required acknowledgements are enforced", file: "src/lib/commerce/orders.ts", find: "const missing = c.requiredAcks.filter((a) => a !== \"HIGH_VALUE\" && !acks.has(a));", replace: "const missing: string[] = [];" },
+  { guard: "₹2,000: the first place_order call places nothing", file: "src/lib/commerce/orders.ts", find: "if (c.requiredAcks.includes(\"HIGH_VALUE\")) {", replace: "if (false) {" },
+  { guard: "₹2,000: the step-up code must match", file: "src/lib/commerce/orders.ts", find: "if (!valid) return { stepUp: \"invalid\", total: c.total } satisfies StepUp;", replace: "" },
   { guard: "Confirmation belongs to the caller", file: "src/lib/commerce/orders.ts", find: ".where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)))", replace: ".where(eq(schema.confirmations.id, confirmationId))" },
   { guard: "Orders are private to their owner", file: "src/lib/commerce/orders.ts", find: "? await q.where(and(eq(schema.orders.id, orderId.trim()), eq(schema.orders.userId, actor.id))).limit(1)", replace: "? await q.where(eq(schema.orders.id, orderId.trim())).limit(1)" },
   {

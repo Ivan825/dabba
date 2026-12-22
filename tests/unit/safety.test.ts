@@ -9,6 +9,7 @@ import {
   normaliseDiet,
   requiredAcks,
   sanitiseUntrustedText,
+  uncheckedAllergens,
   type Diet,
 } from "@/lib/safety";
 
@@ -169,3 +170,20 @@ describe("untrusted restaurant text", () => {
     expect(s.text).toBe("Great dosa.");
   });
 });
+
+describe("allergens the data can't check", () => {
+  it("is silent when every allergen is one the dataset records", () => {
+    expect(uncheckedAllergens(["peanut", "nuts", "milk", "wheat"])).toBeNull();
+    expect(uncheckedAllergens([])).toBeNull();
+  });
+  it("names the ones it can't check, and only those", () => {
+    const u = uncheckedAllergens(["peanut", "Sesame", "fish"]);
+    expect(u?.allergens).toEqual(["fish", "sesame"]);
+    expect(u?.notice).toMatch(/doesn't record fish and sesame/);
+    expect(u?.notice).toMatch(/confirm with the restaurant/);
+  });
+  it("uses the singular for one", () => {
+    expect(uncheckedAllergens(["mustard"])?.notice).toMatch(/not checked for it\./);
+  });
+});
+

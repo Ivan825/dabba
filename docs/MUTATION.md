@@ -1,6 +1,6 @@
 # Mutation check
 
-**21 of 21** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**23 of 23** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -12,6 +12,8 @@
 | Confirmation is single-use | ✅ yes | — |
 | Confirmation is for the exact cart previewed | ✅ yes | — |
 | Required acknowledgements are enforced | ✅ yes | — |
+| ₹2,000: the first place_order call places nothing | ✅ yes | — |
+| ₹2,000: the step-up code must match | ✅ yes | — |
 | Confirmation belongs to the caller | ✅ yes | — |
 | Orders are private to their owner | ✅ yes | — |
 | Late cancellation refused (status check only) | 🛡 held by a second guard | expected to survive: the conditional UPDATE (only PLACED or ACCEPTED rows) still refuses; defence in depth |

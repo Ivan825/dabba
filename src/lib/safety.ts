@@ -93,6 +93,24 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
   return [...out].sort();
 }
 
+/** The allergens the dataset records for every dish. Code can only check these. */
+export const CHECKABLE_ALLERGENS: ReadonlySet<string> = new Set(ALLERGENS);
+
+/**
+ * Allergens a person avoids that the menu data doesn't record (sesame, fish, mustard…). Filtering
+ * can't protect them, so every response that shows dishes says so instead of looking safe.
+ */
+export function uncheckedAllergens(list: readonly string[] | undefined | null): { allergens: string[]; notice: string } | null {
+  const unknown = normaliseAllergens(list).filter((a) => !CHECKABLE_ALLERGENS.has(a));
+  if (!unknown.length) return null;
+  const names = unknown.map((a) => a.replace(/_/g, " "));
+  const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return {
+    allergens: unknown,
+    notice: `Twiggy's menu data doesn't record ${listed}, so these dishes were not checked for ${names.length === 1 ? "it" : "them"}. Tell the person plainly, and suggest they confirm with the restaurant before ordering.`,
+  };
+}
+
 export function normaliseDiet(input: string | undefined | null): Diet | null {
   if (!input) return null;
   const s = input.trim().toLowerCase().replace(/[-_\s]/g, "");

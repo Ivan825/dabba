@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import type { CartConstraints, OrderLine } from "@/db/schema";
 import { etaMinutes, travelMinutes } from "@/lib/geo";
-import { dishViolations, normaliseAllergens, requiredAcks, stricterDiet, type Diet, type Profile } from "@/lib/safety";
+import { dishViolations, normaliseAllergens, requiredAcks, stricterDiet, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 import { getDish, getRestaurant, isOpen, loadCatalogue, type Dish, type Restaurant } from "./catalogue";
 import { CommerceError } from "./errors";
 import { checkCuisine, describeLimits } from "./delegation";
@@ -65,6 +65,12 @@ export function lineViolations(actor: Actor, c: CartConstraints, dish: Dish, for
 }
 
 /** The rules a dish must pass for this cart: the profile, tightened by anything stated for this order. */
+/** Allergens anyone this cart feeds avoids that the menu data can't check (the person, and household members with dishes). */
+export function cartUncheckedAllergens(actor: Actor, c: CartConstraints, lines: { for?: string[] }[]) {
+  const eaters = [eaterProfiles(actor, c), ...lines.map((l) => eaterProfiles(actor, c, l.for ?? []))].flat();
+  return uncheckedAllergens(eaters.flatMap((e) => e.profile.allergens));
+}
+
 export function effectiveProfile(actor: Actor, c: CartConstraints): Profile {
   return { diet: stricterDiet(actor.diet, c.diet as Diet | undefined), allergens: normaliseAllergens([...actor.allergens, ...(c.avoidAllergens ?? [])]) };
 }
@@ -144,6 +150,8 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
     const v = lineViolations(actor, constraints, l.dish, l.for);
     if (v.length) warnings.push(...v.map((x) => x.message));
   }
+  const unchecked = cartUncheckedAllergens(actor, constraints, lines);
+  if (unchecked) warnings.push(unchecked.notice);
   const acks = requiredAcks(t.total, budget);
   if (acks.includes("OVER_BUDGET")) warnings.push(`Total ₹${t.total} is over the budget of ₹${budget}.`);
   if (acks.includes("HIGH_VALUE")) warnings.push(`Total ₹${t.total} is above ₹2,000; the person must confirm twice.`);
@@ -176,6 +184,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
     deliver_to: actor.address.line,
     cart_version: version,
     warnings,
+    ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     profile: profileSummary(actor),
     ...(describeLimits(actor) ? { assistant_limits: describeLimits(actor) } : {}),
   };

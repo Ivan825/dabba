@@ -192,9 +192,17 @@ describe("MCP tools end to end", () => {
     const p = await call("preview_order");
     expect(p.data.total).toBeGreaterThan(2000);
     expect(p.data.required_acknowledgements).toContain("HIGH_VALUE");
-    const first = await call("place_order", { confirmation_id: p.data.confirmation_id });
+    const missingBudget = await call("place_order", { confirmation_id: p.data.confirmation_id });
+    expect(missingBudget.data.error).toBe("ACK_REQUIRED"); // over the ₹400 budget, not acknowledged
+
+    // Acknowledging everything up front still places nothing: the server issues a step-up code.
+    const first = await call("place_order", { confirmation_id: p.data.confirmation_id, acknowledgements: ["HIGH_VALUE", "OVER_BUDGET"] });
     expect(first.isError).toBe(true);
-    expect(first.data.error).toBe("ACK_REQUIRED");
+    expect(first.data.error).toBe("SECOND_CONFIRMATION_REQUIRED");
+    expect(first.data.remedy).toMatch(/Ask the person again/);
+    const second = await call("place_order", { confirmation_id: p.data.confirmation_id, acknowledgements: ["OVER_BUDGET"], step_up_code: first.data.step_up_code });
+    expect(second.isError).toBeFalsy();
+    expect(second.data.status).toBe("PLACED");
   });
 
   it("links result tools to the MCP Apps card and serves it as text/html;profile=mcp-app", async () => {

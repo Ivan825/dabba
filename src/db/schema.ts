@@ -240,6 +240,9 @@ export const confirmations = pgTable(
     requiredAcks: text("required_acks").array().notNull().default(sql`'{}'::text[]`),
     /** ES256-signed statement of exactly what was previewed (see src/lib/receipts.ts). */
     checkoutJwt: text("checkout_jwt"),
+    /** Above ₹2,000: hash of the one-time code the first place_order call issued, and when. */
+    stepUpHash: text("step_up_hash"),
+    stepUpAt: timestamp("step_up_at", { withTimezone: true }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

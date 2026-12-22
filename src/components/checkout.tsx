@@ -7,6 +7,7 @@ export function Checkout() {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [yeses, setYeses] = useState(0);
+  const [stepUp, setStepUp] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   async function doPreview() {
@@ -16,23 +17,31 @@ export function Checkout() {
     if (r.ok) {
       setPreview(j);
       setYeses(0);
+      setStepUp(null);
     } else setError(j.message);
   }
+  // Each tap is a real call. Above ₹2,000 the first one places nothing and returns a one-time
+  // step-up code; the second tap sends it back. The server enforces this, not this component.
   async function place() {
     if (!preview) return;
-    const needed = preview.required_acknowledgements.includes("HIGH_VALUE") ? 2 : 1;
-    if (yeses + 1 < needed) {
-      setYeses(yeses + 1);
-      return;
-    }
     const r = await fetch("/api/orders", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ confirmation_id: preview.confirmation_id, acknowledgements: preview.required_acknowledgements }),
+      body: JSON.stringify({
+        confirmation_id: preview.confirmation_id,
+        acknowledgements: preview.required_acknowledgements.filter((a) => a !== "HIGH_VALUE"),
+        ...(stepUp ? { step_up_code: stepUp } : {}),
+      }),
     });
     const j = await r.json();
     if (r.ok) router.push(`/orders/${j.order_id}`);
-    else setError(j.message);
+    else if (j.error === "SECOND_CONFIRMATION_REQUIRED" && j.step_up_code) {
+      setStepUp(j.step_up_code);
+      setYeses(1);
+    } else {
+      setStepUp(null);
+      setError(j.message);
+    }
   }
 
   return (

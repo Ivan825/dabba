@@ -20,9 +20,14 @@ const RULES = [
     code: "src/lib/commerce/orders.ts · placeOrder()",
   },
   {
-    t: "Above ₹2,000, ask again",
-    d: "The server marks the preview HIGH_VALUE and won't place it without that acknowledgement. Genie's code only sends it after the person says yes twice.",
-    code: "src/agent/gates.ts · decidePlace()",
+    t: "Above ₹2,000, the server asks twice",
+    d: "The first place_order call places nothing, whatever it claims, and returns a one-time code bound to that preview. Only a second call with the code, after a second yes, places the order. Genie's code counts the two yeses; the in-chat card makes them two taps.",
+    code: "src/lib/commerce/orders.ts · placeOrder()",
+  },
+  {
+    t: "Allergies the data can't check are said out loud",
+    d: "The menu data records seven allergens. Avoid one it doesn't, like sesame or fish, and every result, cart and preview says those dishes weren't checked for it. The signed checkout records it too.",
+    code: "src/lib/safety.ts · uncheckedAllergens()",
   },
   {
     t: "A yes is read by code",

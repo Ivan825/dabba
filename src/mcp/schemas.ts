@@ -15,6 +15,10 @@ const uncheckedAllergens = z
 const status = z.enum(["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]);
 
 export const dish = z.looseObject({
+  may_contain: z
+    .array(z.object({ allergen: z.string(), because: z.string() }))
+    .optional()
+    .describe("Allergens the dish's name implies that its label doesn't list. Treated as allergens by every check."),
   dish_id: z.string(),
   name: z.string(),
   price: z.number(),

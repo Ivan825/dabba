@@ -3,7 +3,7 @@ import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
 import { clockNow } from "@/lib/clock";
 import { fromDevanagari } from "@/lib/hindi";
-import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
 const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
@@ -86,12 +86,15 @@ export type DishView = {
   jain_friendly: boolean;
   spice_level: number;
   allergens: string[];
+  /** Allergens the name implies that the label doesn't list (e.g. Bhel Puri: wheat). Treated as allergens. */
+  may_contain?: { allergen: string; because: string }[];
   rating: number;
   prep_minutes: number;
   eta_minutes: number;
 };
 
 export function dishView(d: Dish, r: Restaurant, to: { lat: number; lng: number }): DishView {
+  const implied = mayContain(d);
   return {
     dish_id: d.id,
     name: d.name,
@@ -100,6 +103,7 @@ export function dishView(d: Dish, r: Restaurant, to: { lat: number; lng: number 
     jain_friendly: d.jainFriendly,
     spice_level: d.spiceLevel,
     allergens: d.allergens,
+    ...(implied.length ? { may_contain: implied } : {}),
     rating: d.rating,
     prep_minutes: d.prepMinutes,
     eta_minutes: etaMinutes(d.prepMinutes, r, to),

@@ -24,7 +24,8 @@
     "smoke": "tsx scripts/smoke.ts",
     "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
     "mutate": "tsx scripts/mutate.ts",
-    "demo:video": "tsx scripts/demo/build-video.ts"
+    "demo:video": "tsx scripts/demo/build-video.ts",
+    "audit:data": "tsx evals/dataset-audit.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

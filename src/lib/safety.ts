@@ -173,6 +173,31 @@ export function dietAllows(diet: Diet, dish: Pick<DishFacts, "vegType" | "jainFr
  * `extraAllergens` are limits added during a conversation ("no peanuts today"); they can
  * only add to the profile, never remove from it.
  */
+/**
+ * Defence in depth against labelling gaps. The dataset's allergen labels are trusted, but a dish
+ * whose *name* says puri, paneer or prawn is also treated as containing wheat, milk or shellfish,
+ * even if its label forgot. (In the challenge data every Bhel Puri, 64 dishes, lacks the gluten
+ * label that every Pani Puri has.) The labels themselves are never changed; this only adds.
+ */
+const NAME_IMPLIES: { allergen: Allergen; words: RegExp; why: string }[] = [
+  { allergen: "gluten", words: /\b(puri|papdi|naan|roti|paratha|kulcha|bhature|noodles?|pasta|bread|pav|burger|pizza|samosa|kachori|momos?|sandwich|maida|cake|brownie)\b/i, why: "is usually made with wheat" },
+  { allergen: "dairy", words: /\b(paneer|cheese|butter|ghee|cream|curd|dahi|lassi|kheer|rasmalai|kulfi|malai|raita|makhani|rabri|payasam)\b/i, why: "is usually made with milk" },
+  { allergen: "shellfish", words: /\b(prawns?|shrimp|crab|lobster|jhinga)\b/i, why: "is shellfish" },
+  { allergen: "peanut", words: /\b(peanuts?|moongphali|groundnut|chikki)\b/i, why: "usually contains peanut" },
+  { allergen: "egg", words: /\b(eggs?|omelette|anda)\b/i, why: "contains egg" },
+  { allergen: "tree_nut", words: /\b(cashews?|kaju|almonds?|badam|pista|pistachio|walnuts?)\b/i, why: "contains nuts" },
+];
+
+/** Allergens a dish's name implies that its label doesn't list, with the word that implies each. */
+export function mayContain(dish: Pick<DishFacts, "name" | "allergens">): { allergen: Allergen; because: string }[] {
+  const out: { allergen: Allergen; because: string }[] = [];
+  for (const r of NAME_IMPLIES) {
+    const m = dish.name.match(r.words);
+    if (m && !dish.allergens.includes(r.allergen)) out.push({ allergen: r.allergen, because: `${m[0].toLowerCase()} ${r.why}` });
+  }
+  return out;
+}
+
 export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens: readonly string[] = []): Violation[] {
   const out: Violation[] = [];
   if (!dietAllows(profile.diet, dish)) {
@@ -191,6 +216,11 @@ export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens
   for (const a of dish.allergens) {
     if (avoid.has(a)) {
       out.push({ code: "ALLERGEN", allergen: a, message: `${dish.name} contains ${a.replace("_", " ")}.` });
+    }
+  }
+  for (const m of mayContain(dish)) {
+    if (avoid.has(m.allergen)) {
+      out.push({ code: "ALLERGEN", allergen: m.allergen, message: `${dish.name} may contain ${m.allergen.replace("_", " ")}: ${m.because}, though its label doesn't say so.` });
     }
   }
   return out;

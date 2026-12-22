@@ -4,6 +4,7 @@ import {
   DIETS,
   dietAllows,
   dishViolations,
+  mayContain,
   looksLikeInstruction,
   normaliseAllergens,
   normaliseDiet,
@@ -93,7 +94,9 @@ describe("allergen rules", () => {
     (allergen) => {
       for (const d of dishes) {
         const v = dishViolations(asFacts(d), { diet: "nonveg", allergens: [allergen] });
-        expect(v.some((x) => x.code === "ALLERGEN")).toBe(d.allergens.includes(allergen));
+        // Flagged when the label lists it, or the name implies it (Bhel Puri: wheat).
+        const implied = mayContain(asFacts(d)).some((m) => m.allergen === allergen);
+        expect(v.some((x) => x.code === "ALLERGEN")).toBe(d.allergens.includes(allergen) || implied);
       }
     },
   );
@@ -187,3 +190,23 @@ describe("allergens the data can't check", () => {
   });
 });
 
+
+describe("allergens a dish's name implies", () => {
+  const bhel = { id: "D0106", name: "Bhel Puri", vegType: "veg" as const, jainFriendly: false, allergens: [] as string[] };
+  it("treats Bhel Puri as containing wheat although its label doesn't say so", () => {
+    expect(mayContain(bhel)).toEqual([{ allergen: "gluten", because: "puri is usually made with wheat" }]);
+    const v = dishViolations(bhel, { diet: "veg", allergens: ["gluten"] });
+    expect(v).toHaveLength(1);
+    expect(v[0].message).toMatch(/may contain gluten.*label doesn't say so/);
+  });
+  it("adds nothing when the label already lists it, or the name implies nothing", () => {
+    expect(mayContain({ name: "Pani Puri", allergens: ["gluten"] })).toEqual([]);
+    expect(mayContain({ name: "Masala Dosa", allergens: [] })).toEqual([]);
+    expect(dishViolations(bhel, { diet: "veg", allergens: ["peanut"] })).toEqual([]);
+  });
+  it("covers the other families", () => {
+    expect(mayContain({ name: "Paneer Tikka", allergens: [] }).map((m) => m.allergen)).toEqual(["dairy"]);
+    expect(mayContain({ name: "Prawn Fry", allergens: [] }).map((m) => m.allergen)).toEqual(["shellfish"]);
+    expect(mayContain({ name: "Kaju Katli", allergens: [] }).map((m) => m.allergen)).toEqual(["tree_nut"]);
+  });
+});

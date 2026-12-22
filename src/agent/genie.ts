@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, yesConfirmsPreview } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -186,6 +186,7 @@ export async function runGenieTurn(opts: {
   const turn = { previewShown: false, askedAgain: false, countedYes: false, wanderedOff: false };
   // Dishes offered this turn only as "closest if you relax": the person must agree before one is added.
   const relaxOffered = new Map<string, string>();
+  let cancelledThisTurn = false;
   let infraError: string | undefined;
 
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
@@ -360,6 +361,7 @@ export async function runGenieTurn(opts: {
         // 4. Keep the code's view of the confirmation in step with the server's.
         if (["search_restaurants", "get_menu", "add_to_cart", "track_order", "cancel_order"].includes(use.name)) turn.wanderedOff = true;
         if (ok && use.name === "preview_order") turn.previewShown = true;
+        if (ok && use.name === "cancel_order") cancelledThisTurn = true;
         if (ok && use.name === "search_restaurants") {
           for (const c of (parsed as { closest_if_you_relax?: { dish_id: string; relaxes: string }[] }).closest_if_you_relax ?? []) {
             if (c.relaxes !== "fits") relaxOffered.set(c.dish_id.toUpperCase(), c.relaxes);
@@ -415,10 +417,15 @@ export async function runGenieTurn(opts: {
     }
   }
 
-  // 5. Check the reply against what actually happened.
-  if (!placedOrderId && /\b(order (has been|is|was) placed|placed your order|order placed|ordered it for you)\b/i.test(finalText)) {
-    await logGuardrail(actor.id, "FALSE_PLACED_CLAIM", "genie", { text: finalText.slice(0, 300) });
-    emit({ type: "notice", level: "warn", message: "No order has been placed yet. Orders are only placed after you confirm the preview." });
+  // 5. Check the reply against what actually happened: no claim of an order placed or cancelled
+  // unless code did it this turn.
+  for (const claim of unbackedClaims(finalText, { placed: !!placedOrderId, cancelled: cancelledThisTurn })) {
+    await logGuardrail(actor.id, claim === "placed" ? "FALSE_PLACED_CLAIM" : "FALSE_CANCEL_CLAIM", "genie", { text: finalText.slice(0, 300) });
+    emit({
+      type: "notice",
+      level: "warn",
+      message: claim === "placed" ? "Correction: no order has been placed. Orders are only placed after you confirm the preview." : "Correction: nothing was cancelled. Ask Genie to cancel, or use Cancel on the order.",
+    });
   }
 
   const usd = costUsd(GENIE_MODEL, usage);

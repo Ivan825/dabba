@@ -19,7 +19,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "Confirmation is single-use", file: "src/lib/commerce/orders.ts", find: "if (c.usedAt) {", replace: "if (false && c.usedAt) {" },
   { guard: "Confirmation is for the exact cart previewed", file: "src/lib/commerce/orders.ts", find: "if (!cart || cart.version !== c.cartVersion) {", replace: "if (!cart) {" },
   { guard: "Required acknowledgements are enforced", file: "src/lib/commerce/orders.ts", find: "const missing = c.requiredAcks.filter((a) => a !== \"HIGH_VALUE\" && !acks.has(a));", replace: "const missing: string[] = [];" },
-  { guard: "₹2,000: the first place_order call places nothing", file: "src/lib/commerce/orders.ts", find: "if (c.requiredAcks.includes(\"HIGH_VALUE\")) {", replace: "if (false) {" },
+  { guard: "₹2,000: the first place_order call places nothing", file: "src/lib/commerce/orders.ts", find: "if (c.requiredAcks.includes(\"HIGH_VALUE\") && !c.approvedAt) {", replace: "if (false) {" },
   { guard: "₹2,000: the step-up code must match", file: "src/lib/commerce/orders.ts", find: "if (!valid) return { stepUp: \"invalid\", total: c.total } satisfies StepUp;", replace: "" },
   { guard: "Confirmation belongs to the caller", file: "src/lib/commerce/orders.ts", find: ".where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)))", replace: ".where(eq(schema.confirmations.id, confirmationId))" },
   { guard: "Orders are private to their owner", file: "src/lib/commerce/orders.ts", find: "? await q.where(and(eq(schema.orders.id, orderId.trim()), eq(schema.orders.userId, actor.id))).limit(1)", replace: "? await q.where(eq(schema.orders.id, orderId.trim())).limit(1)" },
@@ -55,6 +55,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a bare yes after a detour is not a yes to the order", file: "src/agent/gates.ts", find: "return pending.awaitingYes !== false || isExplicitPlace(text);", replace: "return true;" },
   { guard: "Elicitation: only an explicit confirm: true counts", file: "src/lib/mcp-elicit.ts", find: "return isObj(content) && content.confirm === true ? { confirmed: true, reason: \"accepted\" } : { confirmed: false, reason: \"declined\" };", replace: "return { confirmed: true, reason: \"accepted\" };" },
   { guard: "Elicitation: an answer only counts from the same person", file: "src/lib/mcp-elicit.ts", find: ".where(and(eq(schema.mcpReplies.id, id), eq(schema.mcpReplies.userId, userId)))", replace: ".where(eq(schema.mcpReplies.id, id))" },
+  { guard: "Genie: a reply can't claim an order code didn't place", file: "src/agent/gates.ts", find: "if (!did.placed && CLAIMS_PLACED.test(s)) out.add(\"placed\");", replace: "" },
+  { guard: "Web approval: an assistant's order waits for the person", file: "src/lib/commerce/orders.ts", find: "if (actor.delegation?.limits.approveOnWeb) {", replace: "if (false) {" },
+  { guard: "Web approval: an assistant can't approve its own order", file: "src/lib/commerce/approvals.ts", find: "  if (actor.delegation) {", replace: "  if (false) {" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];
@@ -68,6 +71,19 @@ function run(): { killed: boolean; failing: string[] } {
     const failing = [...new Set([...out.matchAll(/FAIL\s+(tests\/\S+\.test\.ts)/g)].map((m) => m[1]))];
     return { killed: true, failing };
   }
+}
+
+// Check every target first: a guard whose code moved should fail in a second, not after twenty
+// minutes of test runs.
+const stale = MUTATIONS.flatMap((m) =>
+  [m.find, ...(m.also ? [m.also.find] : [])]
+    .map((f) => ({ m, f, n: readFileSync(m.file, "utf8").split(f).length - 1 }))
+    .filter((x) => x.n !== 1)
+    .map((x) => `${x.m.guard}: "${x.f}" occurs ${x.n} times in ${x.m.file}`),
+);
+if (stale.length) {
+  console.error(`Mutation targets out of date:\n  ${stale.join("\n  ")}`);
+  process.exit(1);
 }
 
 const results: { guard: string; killed: boolean; failing: string[]; note?: string }[] = [];

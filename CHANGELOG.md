@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **"Approve each order on dabba"**, an opt-in limit per connected assistant: its `place_order` returns `NEEDS_APPROVAL` with a link; the person sees exactly what was previewed and which assistant asked, and approves or declines (twice above ₹2,000, which also stands in for the step-up code). Only the person's own session can decide; an assistant's token gets 403 (red-team `U-self-approve`, 52/52). Off by default, so the brief's fixed-flow tests are unaffected.
+- **Eval statistics**: 95% Wilson intervals and run-to-run consistency in RESULTS.md and the README.
+- **False "placed"/"cancelled" claims caught in Hinglish and Devanagari too**, sentence by sentence, skipping negations and conditions ("no order has been placed yet").
 - **MCP elicitation for the ₹2,000 second confirmation**, on a stateless serverless server: clients that declare form elicitation get a yes/no form the person answers directly, in the same `place_order` call. Capabilities are remembered per token at `initialize`; the client's answer may reach another instance, so it is stored in Postgres bound to the caller and the waiting call polls for its own unique id. Only an explicit `confirm: true` counts; decline, cancel, someone else's answer or a timeout fall back to the two-call step-up. Verified with the official SDK client over HTTP (`docs/REAL-CLIENTS.md` E).
 - **A bare "yes" after a detour is not a yes to the order**: a short yes confirms the preview only if the preview (or the ₹2,000 second ask) was the last thing Genie asked about; after "is it spicy?"… "want something milder?", "yes" answers that, and only "place it" or the card's button names the order. Held-out H20.
 - **Evals run on a pinned clock** (7:30 pm IST, `DABBA_CLOCK_IST`), so results don't depend on when they run: a held-out case failed at 11:52 pm because Genie, correctly, warned that the kitchen's listed hours had ended.
@@ -26,7 +29,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
 - **Household orders**: people you order for, each with their own diet and allergies (Profile page). `for_member` on `search_restaurants`, `get_menu` and `add_to_cart`; each dish is checked against everyone it is for at add, preview and place; members can only be set by the person. Held-out case H16 and a mutation for it.
-- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (28/28 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (31/31 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
 - "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).

@@ -13,6 +13,7 @@ const WORDS: Record<string, string> = {
   "ऑर्डर": "order", "आर्डर": "order", "चलेगा": "chalega", "बिल्कुल": "bilkul", "बिलकुल": "bilkul", "पक्का": "pakka", "सही": "sahi",
   "नहीं": "nahi", "नही": "nahi", "मत": "mat", "रुको": "ruko", "रुकिए": "ruko", "बदलो": "badlo", "हटाओ": "hatao",
   "और": "aur", "बिना": "bina", "लेकिन": "but", "पर": "but",
+  "हो": "ho", "गया": "gaya", "गई": "gayi", "दिया": "diya", "कैंसल": "cancel", "प्लेस": "place",
   // limits
   "के": "ke", "की": "ki", "का": "ka", "से": "se", "अंदर": "andar", "अन्दर": "andar", "तक": "tak", "कम": "kam", "नीचे": "neeche",
   "रुपये": "rupaye", "रुपए": "rupaye", "रुपया": "rupaye", "रु": "rs", "मिनट": "min", "में": "mein", "घंटे": "ghante",

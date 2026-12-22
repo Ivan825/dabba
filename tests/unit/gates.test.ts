@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, stillAwaitingYes, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -143,5 +143,30 @@ describe("a bare yes after a detour is not a yes to the order", () => {
     expect(isExplicitPlace("go ahead and order")).toBe(true);
     expect(isExplicitPlace("yes milder please")).toBe(false);
     expect(isExplicitPlace("yes")).toBe(false);
+  });
+});
+
+describe("Genie's reply can't claim what code didn't do", () => {
+  const none = { placed: false, cancelled: false };
+  it.each([
+    "Your order has been placed! It will arrive in 30 minutes.",
+    "Done, I've ordered it for you.",
+    "Order place ho gaya hai! 30 min mein aa jayega.",
+    "Aapka order kar diya.",
+    "ऑर्डर हो गया।",
+  ])("flags an unbacked 'placed': %s", (t) => expect(unbackedClaims(t, none)).toContain("placed"));
+  it.each(["Your order has been cancelled.", "Order cancel ho gaya."])("flags an unbacked 'cancelled': %s", (t) =>
+    expect(unbackedClaims(t, none)).toContain("cancelled"),
+  );
+  it.each([
+    "No order has been placed yet.",
+    "Once you confirm, your order will be placed.",
+    "Order abhi place nahi hua hai.",
+    "Shall I place the order?",
+    "Your order is not cancelled; it is already being cooked.",
+  ])("leaves honest sentences alone: %s", (t) => expect(unbackedClaims(t, none)).toEqual([]));
+  it("is silent when code really did it", () => {
+    expect(unbackedClaims("Your order has been placed!", { placed: true, cancelled: false })).toEqual([]);
+    expect(unbackedClaims("Your order has been cancelled.", { placed: false, cancelled: true })).toEqual([]);
   });
 });

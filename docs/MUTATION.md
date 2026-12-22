@@ -1,6 +1,6 @@
 # Mutation check
 
-**28 of 28** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**31 of 31** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -31,5 +31,8 @@
 | Genie: a bare yes after a detour is not a yes to the order | ✅ yes | — |
 | Elicitation: only an explicit confirm: true counts | ✅ yes | — |
 | Elicitation: an answer only counts from the same person | ✅ yes | — |
+| Genie: a reply can't claim an order code didn't place | ✅ yes | — |
+| Web approval: an assistant's order waits for the person | ✅ yes | — |
+| Web approval: an assistant can't approve its own order | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

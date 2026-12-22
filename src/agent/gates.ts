@@ -162,3 +162,24 @@ export function stillAwaitingYes(turn: { previewShown: boolean; askedAgain: bool
   return turn.previewShown || turn.askedAgain || (turn.countedYes && !turn.wanderedOff);
 }
 
+const CLAIMS_PLACED =
+  /\b(order (has been|is|was|got) (placed|confirmed)|placed (your|the) order|order placed|ordered it for you|i (have|ve) ordered|order (place )?ho gaya|order (place )?kar diya|order de diya)\b/;
+const CLAIMS_CANCELLED = /\b(order (has been|is|was|got) cancell?ed|cancell?ed (your|the) order|order cancel (ho gaya|kar diya)|order cancell?ed)\b/;
+/** Words that make a sentence a negation or a condition, not a claim ("no order has been placed yet", "once you confirm"). */
+const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak)\b/;
+
+/**
+ * Sentences in Genie's reply that claim an order was placed or cancelled when code did no such
+ * thing this turn. English, Hinglish and Devanagari (mapped first). The UI then corrects the reply.
+ */
+export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean }): ("placed" | "cancelled")[] {
+  const out = new Set<"placed" | "cancelled">();
+  for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
+    const s = norm(raw);
+    if (!s || NOT_A_CLAIM.test(s)) continue;
+    if (!did.placed && CLAIMS_PLACED.test(s)) out.add("placed");
+    if (!did.cancelled && CLAIMS_CANCELLED.test(s)) out.add("cancelled");
+  }
+  return [...out];
+}
+

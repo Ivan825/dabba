@@ -34,6 +34,11 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
   <sub>▶ A real order on the live app: request → safe search → preview → yes → live tracking. Try it at <a href="https://dabba-lake.vercel.app">dabba-lake.vercel.app</a> (no account needed).</sub>
 </p>
 
+<p align="center">
+  <a href="https://dabba-lake.vercel.app/demo/dabba-demo.mp4"><img src="docs/demo/dabba-demo-poster.jpg" alt="Play the narrated tour of dabba (1 minute 50 seconds, with sound)" width="62%"></a><br>
+  <sub>🎬 <b><a href="https://dabba-lake.vercel.app/demo/dabba-demo.mp4">Narrated tour, 1:50 with sound</a></b>: a Hinglish order, a peanut dish refused by code, a voided preview, the in-chat MCP Apps card with its two-tap rule above ₹2,000, a signed receipt verified, and the eval numbers.</sub>
+</p>
+
 ---
 
 ## The problem

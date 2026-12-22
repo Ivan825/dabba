@@ -23,7 +23,8 @@
     "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts",
     "smoke": "tsx scripts/smoke.ts",
     "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
-    "mutate": "tsx scripts/mutate.ts"
+    "mutate": "tsx scripts/mutate.ts",
+    "demo:video": "tsx scripts/demo/build-video.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
@@ -48,6 +49,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Narrated tour video** (1:50, Indian English voice, captions): Hinglish order, peanut dish refused by code, voided preview, the MCP Apps card's two-tap rule, a verified receipt and the eval numbers. On the landing page and in the README; rebuilt from screenshots with `pnpm demo:video`.
 - **In-chat order card** (MCP Apps) for Claude and ChatGPT: cart, preview with a Place order button the person taps (twice above ₹2,000), live tracking. `/dev/card` is a minimal MCP Apps host for trying it.
 - **Signed checkouts and receipts** (ES256): `preview_order` and `place_order` return verifiable statements; `/.well-known/jwks.json` and `/verify`.
 - **Per-assistant limits**: each MCP token or OAuth app can be capped per order, per day, by hours and by cuisine.
@@ -21,6 +22,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - A diet stated in chat ("I'm vegetarian today") is enforced on the cart, not just used for search; `add_to_cart` takes a stricter `diet` and an `idempotency_key`; chat-stated rules can be saved to the profile in one tap.
 
 ### Fixed
+- Genie chat: the view no longer jumps to the top after a turn (it follows new content only while you are at the bottom); a long tool error no longer widens the chat; the chat column keeps its width while a reply streams.
+- Safety page: the "stated limits" card now says that only a message you type can raise a price cap.
 - Consent must be specific: handing the choice to Genie ("you pick whatever, go ahead", "kuch bhi") or stating a price ("okay, up to 300") is no longer read as a yes; an edit attempt after a preview makes that preview stale until it is shown again, even if the edit is refused. Yes-words added in Tamil, Telugu, Kannada, Marathi and Bengali.
 - The grader now checks that what was ordered matches what was asked (`dish_matches_request`), flags false "order placed" claims and orders from another city, and reports model-provider outages apart from agent mistakes. Four new broken baselines (liar, wrong-dish, one-for-two, never-asks) prove each check fires.
 - Contract audit: `/api/eval/token` answers 200 (was 201) and accepts decimal or string budgets and a comma-separated allergen string; `add_to_cart` with a fixed id (e.g. D0001) works for test users in any city (with a warning), instead of being refused.

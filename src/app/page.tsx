@@ -116,6 +116,25 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* ── Narrated tour ── */}
+        <section id="tour" className="mx-auto max-w-5xl px-5 pb-6">
+          <div className="sticker overflow-hidden bg-ink">
+            <video
+              className="block aspect-video w-full"
+              controls
+              preload="none"
+              playsInline
+              poster="/demo/dabba-demo-poster.jpg"
+              aria-label="Narrated tour of dabba: a Hinglish order, an allergen refusal, the in-chat card, a signed receipt and the eval numbers"
+            >
+              <source src="/demo/dabba-demo.mp4" type="video/mp4" />
+            </video>
+          </div>
+          <p className="mt-3 text-center text-sm text-ink-2">
+            🎬 1:50 tour with sound: a real order, a peanut dish refused by code, the two-tap rule above ₹2,000, and a receipt you can verify.
+          </p>
+        </section>
+
         {/* ── How it works ── */}
         <section id="how" className="mx-auto max-w-7xl px-5 py-10">
           <h2 className="display text-4xl font-extrabold sm:text-5xl">

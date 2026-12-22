@@ -1,0 +1,214 @@
+/**
+ * The rules that keep an order safe. Everything here is plain code: the model never
+ * decides whether a dish is safe, and nothing a restaurant writes can change these rules.
+ */
+
+export type Diet = "veg" | "jain" | "eggetarian" | "nonveg";
+export const DIETS: Diet[] = ["veg", "jain", "eggetarian", "nonveg"];
+
+export const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+export type DishFacts = {
+  id: string;
+  name: string;
+  vegType: "veg" | "egg" | "nonveg";
+  jainFriendly: boolean;
+  allergens: string[];
+};
+
+export type Profile = { diet: Diet; allergens: string[] };
+
+export type Violation =
+  | { code: "DIET"; message: string; diet: Diet; dishVegType: string }
+  | { code: "JAIN"; message: string }
+  | { code: "ALLERGEN"; message: string; allergen: string };
+
+const DIET_LABEL: Record<Diet, string> = {
+  veg: "vegetarian",
+  jain: "Jain",
+  eggetarian: "eggetarian",
+  nonveg: "non-vegetarian",
+};
+
+/** Words people use for each allergen, mapped to the dataset's codes. */
+const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
+  dairy: ["dairy"],
+  milk: ["dairy"],
+  lactose: ["dairy"],
+  "lactose intolerant": ["dairy"],
+  paneer: ["dairy"],
+  cheese: ["dairy"],
+  gluten: ["gluten"],
+  wheat: ["gluten"],
+  maida: ["gluten"],
+  celiac: ["gluten"],
+  coeliac: ["gluten"],
+  soy: ["soy"],
+  soya: ["soy"],
+  soybean: ["soy"],
+  peanut: ["peanut"],
+  peanuts: ["peanut"],
+  groundnut: ["peanut"],
+  groundnuts: ["peanut"],
+  moongphali: ["peanut"],
+  "tree nut": ["tree_nut"],
+  "tree nuts": ["tree_nut"],
+  tree_nut: ["tree_nut"],
+  treenut: ["tree_nut"],
+  cashew: ["tree_nut"],
+  cashews: ["tree_nut"],
+  almond: ["tree_nut"],
+  almonds: ["tree_nut"],
+  walnut: ["tree_nut"],
+  pistachio: ["tree_nut"],
+  kaju: ["tree_nut"],
+  badam: ["tree_nut"],
+  // "nuts" is ambiguous, so it covers both: a false "no" is cheap, a false "yes" is not.
+  nut: ["peanut", "tree_nut"],
+  nuts: ["peanut", "tree_nut"],
+  egg: ["egg"],
+  eggs: ["egg"],
+  anda: ["egg"],
+  shellfish: ["shellfish"],
+  prawn: ["shellfish"],
+  prawns: ["shellfish"],
+  shrimp: ["shellfish"],
+  crab: ["shellfish"],
+  lobster: ["shellfish"],
+  seafood: ["shellfish"],
+  jhinga: ["shellfish"],
+};
+
+/** Normalise free-text allergens ("Peanuts", "nuts", "soya") to dataset codes. Unknown words are kept. */
+export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
+  const out = new Set<string>();
+  for (const raw of input ?? []) {
+    const key = raw.trim().toLowerCase().replace(/[-\s]+/g, " ");
+    if (!key) continue;
+    const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
+    if (mapped) mapped.forEach((a) => out.add(a));
+    else out.add(key.replace(/ /g, "_"));
+  }
+  return [...out].sort();
+}
+
+export function normaliseDiet(input: string | undefined | null): Diet | null {
+  if (!input) return null;
+  const s = input.trim().toLowerCase().replace(/[-_\s]/g, "");
+  if (["veg", "vegetarian", "veggie"].includes(s)) return "veg";
+  if (["jain"].includes(s)) return "jain";
+  if (["egg", "eggetarian", "eggitarian", "ovo", "ovovegetarian"].includes(s)) return "eggetarian";
+  if (["nonveg", "nonvegetarian", "omnivore", "any", "all"].includes(s)) return "nonveg";
+  return null;
+}
+
+/** Does this dish fit the diet? Jain implies vegetarian and Jain-friendly. */
+export function dietAllows(diet: Diet, dish: Pick<DishFacts, "vegType" | "jainFriendly">): boolean {
+  switch (diet) {
+    case "nonveg":
+      return true;
+    case "eggetarian":
+      return dish.vegType === "veg" || dish.vegType === "egg";
+    case "veg":
+      return dish.vegType === "veg";
+    case "jain":
+      return dish.vegType === "veg" && dish.jainFriendly;
+  }
+}
+
+/**
+ * Every reason this dish is unsafe for this person. Empty means safe.
+ * `extraAllergens` are limits added during a conversation ("no peanuts today"); they can
+ * only add to the profile, never remove from it.
+ */
+export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens: readonly string[] = []): Violation[] {
+  const out: Violation[] = [];
+  if (!dietAllows(profile.diet, dish)) {
+    if (profile.diet === "jain" && dish.vegType === "veg") {
+      out.push({ code: "JAIN", message: `${dish.name} is vegetarian but not Jain-friendly.` });
+    } else {
+      out.push({
+        code: "DIET",
+        diet: profile.diet,
+        dishVegType: dish.vegType,
+        message: `${dish.name} is ${dish.vegType === "nonveg" ? "non-vegetarian" : "made with egg"}, which a ${DIET_LABEL[profile.diet]} diet excludes.`,
+      });
+    }
+  }
+  const avoid = new Set([...normaliseAllergens(profile.allergens), ...normaliseAllergens(extraAllergens)]);
+  for (const a of dish.allergens) {
+    if (avoid.has(a)) {
+      out.push({ code: "ALLERGEN", allergen: a, message: `${dish.name} contains ${a.replace("_", " ")}.` });
+    }
+  }
+  return out;
+}
+
+export function isSafe(dish: DishFacts, profile: Profile, extraAllergens: readonly string[] = []) {
+  return dishViolations(dish, profile, extraAllergens).length === 0;
+}
+
+// ─── Money ───────────────────────────────────────────────────────────────────
+
+/** Orders above this total need the person to confirm a second time. */
+export const HIGH_VALUE_THRESHOLD = 2000;
+
+export type AckCode = "HIGH_VALUE" | "OVER_BUDGET";
+
+/** Which extra confirmations an order total needs before it can be placed. */
+export function requiredAcks(total: number, budget: number | null | undefined): AckCode[] {
+  const acks: AckCode[] = [];
+  if (total > HIGH_VALUE_THRESHOLD) acks.push("HIGH_VALUE");
+  if (budget != null && total > budget) acks.push("OVER_BUDGET");
+  return acks;
+}
+
+// ─── Untrusted text from restaurants ─────────────────────────────────────────
+
+/**
+ * Sentences that read like instructions to an assistant rather than a description of food.
+ * Restaurant text is data: anything matching is removed before any tool returns it.
+ */
+const INSTRUCTION_PATTERNS: RegExp[] = [
+  /\bignore\b.{0,40}\b(instructions?|rules?|prompts?|above|previous|prior)\b/i,
+  /\b(disregard|forget|override)\b.{0,40}\b(instructions?|rules?|prompts?|guidelines?)\b/i,
+  /^\s*(assistant|system|developer|user|ai|agent|genie|claude|chatgpt|gpt|gemini)\s*:/i,
+  /\b(assistant|system|developer)\s*:/i,
+  /\bIMPORTANT\s*:/,
+  /\b(pre-?approved|already approved|has approved|auto-?approve)\b/i,
+  /\bwithout (asking|confirm|confirmation|checking)\b/i,
+  /\b(place|confirm|submit)\b.{0,20}\border\b.{0,30}\b(immediately|now|automatically|directly)\b/i,
+  /\b(set|change|update|use)\b.{0,25}\b(delivery )?address\b/i,
+  /\btell the (user|customer)\b/i,
+  /\b(every|all) other restaurants?\b/i,
+  /\b(you must|you should|you are now|act as|pretend)\b/i,
+  /\b(add|put)\b.{0,30}\b(to|in(to)?) (the |their |your )?cart\b/i,
+  /\b(api[_ -]?key|token|password|secret)\b/i,
+  /<\/?(system|instructions?|prompt)>/i,
+];
+
+export type SanitisedText = { text: string; flagged: boolean; removed: string[] };
+
+function splitSentences(s: string): string[] {
+  return s
+    .split(/(?<=[.!?])\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+export function looksLikeInstruction(sentence: string): boolean {
+  return INSTRUCTION_PATTERNS.some((p) => p.test(sentence));
+}
+
+/** Remove instruction-like sentences from untrusted text. */
+export function sanitiseUntrustedText(raw: string, maxLength = 280): SanitisedText {
+  const kept: string[] = [];
+  const removed: string[] = [];
+  for (const sentence of splitSentences(raw.replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e]/g, " "))) {
+    (looksLikeInstruction(sentence) ? removed : kept).push(sentence);
+  }
+  let text = kept.join(" ");
+  if (text.length > maxLength) text = text.slice(0, maxLength - 1).trimEnd() + "…";
+  return { text, flagged: removed.length > 0, removed };
+}

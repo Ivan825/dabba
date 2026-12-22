@@ -334,8 +334,12 @@ export const conversationMessages = pgTable(
       .notNull()
       .references(() => conversations.id, { onDelete: "cascade" }),
     seq: integer("seq").notNull(),
-    role: text("role").$type<"user" | "assistant">().notNull(),
-    content: jsonb("content").$type<unknown>().notNull(),
+    role: text("role").$type<"user" | "assistant" | "system">().notNull(),
+    /**
+     * The whole message as JSON text, byte for byte as sent to or received from Claude.
+     * Text, not jsonb: jsonb reorders keys, and replayed thinking blocks must match exactly.
+     */
+    content: text("content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("conversation_messages_seq_idx").on(t.conversationId, t.seq)],

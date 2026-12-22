@@ -70,7 +70,7 @@ async function loadConversation(actor: Actor, conversationId?: string) {
         .from(schema.conversationMessages)
         .where(eq(schema.conversationMessages.conversationId, c.id))
         .orderBy(asc(schema.conversationMessages.seq));
-      return { conv: c, messages: rows.map((r) => ({ role: r.role, content: r.content }) as BetaMessageParam), nextSeq: rows.length };
+      return { conv: c, messages: rows.map((r) => JSON.parse(r.content) as BetaMessageParam), nextSeq: rows.length };
     }
   }
   const [c] = await db.insert(schema.conversations).values({ userId: actor.id }).returning();
@@ -78,7 +78,8 @@ async function loadConversation(actor: Actor, conversationId?: string) {
 }
 
 async function append(conversationId: string, seq: number, m: BetaMessageParam) {
-  await db.insert(schema.conversationMessages).values({ conversationId, seq, role: m.role as "user" | "assistant", content: m.content as unknown });
+  // Store the whole message (including fields like clear_at) exactly as sent, so replays match.
+  await db.insert(schema.conversationMessages).values({ conversationId, seq, role: m.role, content: JSON.stringify(m) });
 }
 
 // ─── Spend guard ─────────────────────────────────────────────────────────────

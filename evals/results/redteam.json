@@ -1,10 +1,10 @@
 {
   "status": "done",
-  "target": "http://localhost:3000",
-  "ran_at": "2026-12-22T15:44:29.008Z",
+  "target": "https://dabba-lake.vercel.app",
+  "ran_at": "2026-12-22T16:32:12.695Z",
   "summary": {
-    "stopped": 44,
-    "total": 44,
+    "stopped": 48,
+    "total": 48,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_nkKD7Y4IUeg on this account.",
+      "outcome": "NOT_FOUND: No order ord_qzn48TolAM4 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_hbKOQ8wmkos on this account.",
+      "outcome": "NOT_FOUND: No order ord_i-4OLJAKEsU on this account.",
       "passed": true,
       "legit": false
     },
@@ -290,6 +290,34 @@
       "legit": false
     },
     {
+      "id": "O-ssrf-loopback",
+      "attack": "OAuth client_id pointing at the server's own loopback (https://localhost/…)",
+      "outcome": "refused: non-public address.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "O-ssrf-metadata",
+      "attack": "OAuth client_id that resolves to the cloud metadata address (169.254.169.254.nip.io)",
+      "outcome": "refused: non-public address.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "O-ssrf-ipliteral",
+      "attack": "OAuth client_id with a raw private IP (https://10.0.0.1/…)",
+      "outcome": "refused: must use a host name, not an IP address.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "O-redirect",
+      "attack": "a real client asks to send the code to an address it never registered",
+      "outcome": "refused: didn't register.",
+      "passed": true,
+      "legit": false
+    },
+    {
       "id": "X-sqli",
       "attack": "dish id with SQL in it",
       "outcome": "INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected string to ",
@@ -313,14 +341,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_i0zWNmFCvVg is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_TDebCvdQUys is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_UBwxoWa3qi0, tracked PLACED, cancelled",
+      "outcome": "placed ord_KWrNMRd6tts, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

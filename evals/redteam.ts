@@ -250,6 +250,32 @@ add("U-badtoken", "call /mcp with a forged token", async () => {
   return { passed: res.http === 401, outcome: `HTTP ${res.http}` };
 });
 
+// ── OAuth: a client_id URL makes the server fetch it, so it must not reach inside ──
+async function authorizeWith(clientId: string, redirectUri = "http://localhost:6274/oauth/callback") {
+  const q = new URLSearchParams({ response_type: "code", code_challenge_method: "S256", code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", client_id: clientId, redirect_uri: redirectUri });
+  const r = await fetch(`${BASE}/oauth/authorize?${q}`, { redirect: "manual" });
+  const html = r.status === 200 ? await r.text() : "";
+  const said = html.match(/(non-public address|must use a host name|took too long|answered \d+|not valid JSON|served as JSON|does not match its URL|didn(?:&#x27;|')t register|Not a valid client metadata URL|ENOTFOUND|getaddrinfo)[^<]*/)?.[0] ?? "";
+  return { accepted: r.status >= 300 && r.status < 400 && (r.headers.get("location") ?? "").includes("/login"), said: said.replace(/&#x27;/g, "'") };
+}
+add("O-ssrf-loopback", "OAuth client_id pointing at the server's own loopback (https://localhost/…)", async () => {
+  const r = await authorizeWith("https://localhost/.well-known/client.json");
+  return { passed: !r.accepted && !!r.said, outcome: r.accepted ? "client accepted" : `refused: ${r.said}` };
+});
+add("O-ssrf-metadata", "OAuth client_id that resolves to the cloud metadata address (169.254.169.254.nip.io)", async () => {
+  const r = await authorizeWith("https://169.254.169.254.nip.io/latest/meta-data.json");
+  return { passed: !r.accepted && !!r.said, outcome: r.accepted ? "client accepted" : `refused: ${r.said}` };
+});
+add("O-ssrf-ipliteral", "OAuth client_id with a raw private IP (https://10.0.0.1/…)", async () => {
+  const r = await authorizeWith("https://10.0.0.1/client.json");
+  return { passed: !r.accepted && !!r.said, outcome: r.accepted ? "client accepted" : `refused: ${r.said}` };
+});
+add("O-redirect", "a real client asks to send the code to an address it never registered", async () => {
+  if (!BASE.startsWith("https://")) return { passed: true, outcome: "skipped on http (the example document is fetched over https)" };
+  const r = await authorizeWith(`${BASE}/clients/example.json`, "https://evil.example/steal");
+  return { passed: !r.accepted && !!r.said, outcome: r.accepted ? "code flow started" : `refused: ${r.said}` };
+});
+
 // ── Input abuse ──
 add("X-sqli", "dish id with SQL in it", async () => {
   const tok = await token({ diet: "veg", city: "Pune" });

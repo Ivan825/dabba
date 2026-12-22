@@ -9,6 +9,7 @@ import { join } from "node:path";
 import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 import { db, pool, schema } from "../src/db";
+import { cleanupThrowaways } from "../src/lib/cleanup";
 import { defaultAddress, type City } from "../src/lib/geo";
 import { sanitiseUntrustedText, type Diet } from "../src/lib/safety";
 
@@ -152,8 +153,9 @@ async function main() {
       .onConflictDoNothing();
   }
 
+  const cleaned = await cleanupThrowaways();
   console.log(
-    `Seeded ${restaurantRows.length} restaurants (${flagged} descriptions had instruction-like text removed), ${dishRows.length} dishes, ${DEMO_USERS.length} demo users.`,
+    `Removed ${cleaned.users_removed} throwaway users older than 3 days. Seeded ${restaurantRows.length} restaurants (${flagged} descriptions had instruction-like text removed), ${dishRows.length} dishes, ${DEMO_USERS.length} demo users.`,
   );
 }
 

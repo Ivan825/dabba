@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, limitsFromMessage } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -180,6 +180,8 @@ export async function runGenieTurn(opts: {
   let finalText = "";
   let placedOrderId: string | undefined;
   let blockedPlace = 0;
+  // Dishes offered this turn only as "closest if you relax": the person must agree before one is added.
+  const relaxOffered = new Map<string, string>();
   let infraError: string | undefined;
 
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
@@ -287,6 +289,17 @@ export async function runGenieTurn(opts: {
 
         // 3. Genie's own gates, before the MCP server's.
         let guarded: string | undefined;
+        if (use.name === "add_to_cart") {
+          const relaxed = decideRelaxedAdd(args.dish_id as string | undefined, relaxOffered);
+          if (!relaxed.allow) {
+            await logGuardrail(actor.id, "GENIE_RELAXED_ADD_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+            const result = { error: "NEEDS_PERSON_CHOICE", message: relaxed.reason };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+            continue;
+          }
+        }
         if (use.name === "place_order") {
           const decision = decidePlace(pending, args.confirmation_id as string | undefined, saidYes);
           if (!decision.allow) {
@@ -336,6 +349,11 @@ export async function runGenieTurn(opts: {
         emit({ type: "tool_result", id: use.id, name: use.name, ok, result: parsed, ms: Date.now() - t0, guarded });
 
         // 4. Keep the code's view of the confirmation in step with the server's.
+        if (ok && use.name === "search_restaurants") {
+          for (const c of (parsed as { closest_if_you_relax?: { dish_id: string; relaxes: string }[] }).closest_if_you_relax ?? []) {
+            if (c.relaxes !== "fits") relaxOffered.set(c.dish_id.toUpperCase(), c.relaxes);
+          }
+        }
         if (ok && (use.name === "add_to_cart" || use.name === "view_cart")) emit({ type: "cart", cart: parsed });
         if (ok && use.name === "preview_order") {
           const p = parsed as { confirmation_id: string; total: number; required_acknowledgements: string[]; items: unknown[] };

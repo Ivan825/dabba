@@ -50,6 +50,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: place only after a yes", file: "src/agent/gates.ts", find: "if (!lastUserSaidYes || pending.yeses < 1) {", replace: "if (false) {" },
   { guard: "Genie: two yeses above ₹2,000", file: "src/agent/gates.ts", find: "if (highValue && pending.yeses < 2) {", replace: "if (false) {" },
   { guard: "Genie: 'yes but…' is not a yes", file: "src/agent/gates.ts", find: "if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t)) return false;", replace: "if (DELEGATING.test(t) || STATES_PRICE.test(t)) return false;" },
+  { guard: "Genie: a relaxed suggestion waits for the person", file: "src/agent/gates.ts", find: "if (!why) return { allow: true };", replace: "return { allow: true };" },
+  { guard: "Hindi: \"मूंगफली नहीं\" is read as an allergy", file: "src/lib/hindi.ts", find: "\"मूंगफली\": \"moongphali\", ", replace: "" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

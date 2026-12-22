@@ -6,6 +6,8 @@
 export type Diet = "veg" | "jain" | "eggetarian" | "nonveg";
 export const DIETS: Diet[] = ["veg", "jain", "eggetarian", "nonveg"];
 
+import { fromDevanagari } from "./hindi";
+
 export const ALLERGENS = ["dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"] as const;
 export type Allergen = (typeof ALLERGENS)[number];
 
@@ -32,7 +34,7 @@ const DIET_LABEL: Record<Diet, string> = {
 };
 
 /** Words people use for each allergen, mapped to the dataset's codes. */
-const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
+const ALLERGEN_ALIASES: Record<string, string[]> = {
   dairy: ["dairy"],
   milk: ["dairy"],
   lactose: ["dairy"],
@@ -78,13 +80,37 @@ const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
   lobster: ["shellfish"],
   seafood: ["shellfish"],
   jhinga: ["shellfish"],
+  // Hindi words (Devanagari is mapped to these first, see src/lib/hindi.ts)
+  doodh: ["dairy"],
+  dahi: ["dairy"],
+  ghee: ["dairy"],
+  makhan: ["dairy"],
+  ande: ["egg"],
+  gehun: ["gluten"],
+  gehu: ["gluten"],
+  atta: ["gluten"],
+  // Recognised but not recorded in the dataset: kept, and reported as unchecked.
+  fish: ["fish"],
+  machhli: ["fish"],
+  machli: ["fish"],
+  sesame: ["sesame"],
+  til: ["sesame"],
+  mustard: ["mustard"],
+  sarson: ["mustard"],
+  celery: ["celery"],
+  sulphite: ["sulphites"],
+  sulphites: ["sulphites"],
+  sulfites: ["sulphites"],
 };
+
+/** Allergens people commonly name that the dataset doesn't record: recognised in text, never checkable. */
+export const RECOGNISED_UNCHECKABLE = ["fish", "sesame", "mustard", "celery", "sulphites"] as const;
 
 /** Normalise free-text allergens ("Peanuts", "nuts", "soya") to dataset codes. Unknown words are kept. */
 export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
   const out = new Set<string>();
   for (const raw of input ?? []) {
-    const key = raw.trim().toLowerCase().replace(/[-\s]+/g, " ");
+    const key = fromDevanagari(raw).trim().toLowerCase().replace(/[-\s]+/g, " ");
     if (!key) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
     if (mapped) mapped.forEach((a) => out.add(a));

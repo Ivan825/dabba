@@ -1,7 +1,10 @@
 import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
-import { ALLERGENS, dietAllows, dishViolations, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+import { fromDevanagari } from "@/lib/hindi";
+import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+
+const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
 
 export type Restaurant = typeof schema.restaurants.$inferSelect;
@@ -151,7 +154,7 @@ function stem(t: string) {
  */
 export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean } {
   const filters = { ...f };
-  let text = (query ?? "").toLowerCase();
+  let text = fromDevanagari(query ?? "").toLowerCase();
   let boostHealthy = false;
   const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => {
     const m = text.match(re);
@@ -164,6 +167,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     filters.max_price ??= Number(m[1]);
   });
   take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1]);
+  });
+  // Hinglish puts the limit after the number: "300 ke andar", "250 tak", "200 rupaye se kam".
+  take(/\b(\d{2,5})\s*(?:rs\.?|rupaye|rupees|rupay|₹)?\s*(?:ke andar|ke under|ke neeche|tak|se kam|se neeche)\b/, (m) => {
     filters.max_price ??= Number(m[1]);
   });
   take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
@@ -199,9 +206,13 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\b([a-z_]{3,12})[- ]free\b/g,
+    // Hinglish: "moongphali nahi", "doodh mat daalna", "kaju se allergy", "til ki allergy hai".
+    /\b([a-z_]{3,20})\s+(?:nahi|nahin|mat)\b(?:\s+(?:chahiye|daalna|dalna|dena|please))?/g,
+    /\b([a-z_]{3,20})\s+(?:se|ki|ka)\s+allergy\b/g,
   ]) {
     text = text.replace(re, (_m, word: string) => {
-      const known = normaliseAllergens([word.trim()]).filter((a) => (ALLERGENS as readonly string[]).includes(a));
+      // Only words that name an allergen count ("teekha nahi" is a spice preference, not an allergy).
+      const known = normaliseAllergens([word.trim()]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
       avoid.push(...known);
       return known.length ? " " : _m;
     });

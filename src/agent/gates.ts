@@ -4,10 +4,11 @@
  */
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery } from "@/lib/commerce/catalogue";
+import { fromDevanagari } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
-  s
+  fromDevanagari(s)
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[^\p{L}\p{N}\s']/gu, " ")
@@ -124,3 +125,18 @@ export function decidePlace(pending: PendingConfirmation | null, confirmationId:
   }
   return { allow: true, acknowledgements: pending.requiredAcks };
 }
+
+/**
+ * Dishes a search offered only as "closest if you relax" (over the person's price or time limit)
+ * can't be added in the same turn: the person has to agree to the trade-off first. Their reply is
+ * a new turn, so "okay, that one" works.
+ */
+export function decideRelaxedAdd(dishId: string | undefined, offeredThisTurn: ReadonlyMap<string, string>): { allow: true } | { allow: false; reason: string } {
+  const why = dishId ? offeredThisTurn.get(dishId.toUpperCase()) : undefined;
+  if (!why) return { allow: true };
+  return {
+    allow: false,
+    reason: `That dish only fits if the person relaxes their limit (${why}). Tell them what it would take and wait for their answer before adding it.`,
+  };
+}
+

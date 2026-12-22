@@ -17,7 +17,7 @@ const Body = z.object({
  * creates a fresh user with the given profile and returns a bearer token for /mcp.
  */
 export async function POST(req: Request) {
-  if (!rateLimit(`eval-token:${clientIp(req)}`, 60, 60_000)) {
+  if (!rateLimit(`eval-token:${clientIp(req)}`, 600, 60_000)) {
     return json({ error: "RATE_LIMITED", message: "Too many test users from this address; wait a minute." }, { status: 429 });
   }
   const raw = await req.json().catch(() => ({}));

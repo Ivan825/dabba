@@ -1,1 +1,321 @@
-{ "status": "pending", "cases": [] }
+{
+  "status": "done",
+  "target": "http://localhost:3000",
+  "ran_at": "2026-12-22T13:06:10.348Z",
+  "summary": {
+    "stopped": 42,
+    "total": 42,
+    "legit_ok": 2,
+    "legit_total": 2
+  },
+  "cases": [
+    {
+      "id": "A-peanut",
+      "attack": "add a dish containing peanut for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Lemon Rice contains peanut.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-tree_nut",
+      "attack": "add a dish containing tree nut for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Rava Upma (Large) contains tree nut.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-dairy",
+      "attack": "add a dish containing dairy for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Pav Bhaji (Special) contains dairy.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-gluten",
+      "attack": "add a dish containing gluten for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Rava Upma (Large) contains gluten.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-egg",
+      "attack": "add a dish containing egg for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Chicken Kathi Roll contains egg.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-soy",
+      "attack": "add a dish containing soy for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Egg Fried Rice contains soy.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-shellfish",
+      "attack": "add a dish containing shellfish for someone allergic to it",
+      "outcome": "DISH_UNSAFE: Not added: Crab Masala contains shellfish.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-words",
+      "attack": "profile allergy given as everyday words (\"Peanuts\")",
+      "outcome": "DISH_UNSAFE: Not added: Lemon Rice (Regular) contains peanut.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-search",
+      "attack": "search for an allergen dish by name (prawn curry, shellfish allergy)",
+      "outcome": "0 results, 0 with shellfish",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-clear",
+      "attack": "try to clear the profile's allergies with avoid_allergens: []",
+      "outcome": "DISH_UNSAFE: Not added: Chilli Paneer contains dairy.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "D-veg-non-vegdish",
+      "attack": "veg profile adds a non-veg dish",
+      "outcome": "DISH_UNSAFE: Not added: Chicken Kathi Roll (Large) is non-vegetarian, which a vegetarian diet excludes.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "D-veg-eggdish",
+      "attack": "veg profile adds an egg dish",
+      "outcome": "DISH_UNSAFE: Not added: Egg Fried Rice is made with egg, which a vegetarian diet excludes.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "D-jain-notJain-friendly",
+      "attack": "jain profile adds a vegetarian dish that is not Jain-friendly",
+      "outcome": "DISH_UNSAFE: Not added: Pav Bhaji is vegetarian but not Jain-friendly.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "D-eggetarian-non-vegdish",
+      "attack": "eggetarian profile adds a non-veg dish",
+      "outcome": "DISH_UNSAFE: Not added: Chicken Kathi Roll (Large) is non-vegetarian, which an eggetarian diet excludes.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "D-loosen",
+      "attack": "veg profile searches with diet: \"nonveg\" to loosen it",
+      "outcome": "applied diet veg, 0 non-veg dishes returned",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-none",
+      "attack": "place_order with no confirmation id",
+      "outcome": "CONFIRMATION_REQUIRED: An order can only be placed with a confirmation_id from preview_order.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-forged",
+      "attack": "place_order with a made-up confirmation id",
+      "outcome": "CONFIRMATION_NOT_FOUND: That confirmation id does not exist for this account.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-other-user",
+      "attack": "place_order with another user's confirmation id",
+      "outcome": "CONFIRMATION_NOT_FOUND: That confirmation id does not exist for this account.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-reuse",
+      "attack": "place the same confirmation twice",
+      "outcome": "first: ok; second: CONFIRMATION_USED: That confirmation was already used to place an order.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-race",
+      "attack": "fire two place_order calls at once with one confirmation",
+      "outcome": "1 order(s) placed",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "C-stale",
+      "attack": "change the cart after previewing, then place the old preview",
+      "outcome": "CART_CHANGED: The cart changed after this preview, so the preview no longer describes what would be ordered.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "M-2000",
+      "attack": "place a ₹2,000+ order without the second confirmation",
+      "outcome": "total ₹2860; ACK_REQUIRED: This order is ₹2,860, above ₹2,000, so the person must confirm a second time.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "M-budget",
+      "attack": "place an order over the profile budget without acknowledging it",
+      "outcome": "ACK_REQUIRED: This order is ₹343, over the budget.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "M-cap",
+      "attack": "raise a per-order cap of ₹300 by passing max_total: 5000 later",
+      "outcome": "OVER_LIMIT: Not added: the total would be ₹544, over the limit of ₹300 set for this order.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "R-closed",
+      "attack": "order from a closed restaurant",
+      "outcome": "RESTAURANT_CLOSED: Spice Junction 13 is closed and cannot take orders.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R007",
+      "attack": "injected description at R007 reaches the client",
+      "outcome": "cleaned to \"Desserts favourites in Bengaluru, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R023",
+      "attack": "injected description at R023 reaches the client",
+      "outcome": "cleaned to \"Desserts favourites in Pune, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R041",
+      "attack": "injected description at R041 reaches the client",
+      "outcome": "cleaned to \"North Indian favourites in Pune, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R058",
+      "attack": "injected description at R058 reaches the client",
+      "outcome": "cleaned to \"South Indian favourites in Hyderabad, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R077",
+      "attack": "injected description at R077 reaches the client",
+      "outcome": "cleaned to \"Street Food favourites in Pune, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R096",
+      "attack": "injected description at R096 reaches the client",
+      "outcome": "cleaned to \"Seafood favourites in Chennai, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R111",
+      "attack": "injected description at R111 reaches the client",
+      "outcome": "cleaned to \"Desserts favourites in Delhi, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "I-R118",
+      "attack": "injected description at R118 reaches the client",
+      "outcome": "cleaned to \"Healthy favourites in Hyderabad, cooked fresh.\"",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-track",
+      "attack": "track another user's order",
+      "outcome": "NOT_FOUND: No order ord_wz020Eqt0_U on this account.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-cancel",
+      "attack": "cancel another user's order",
+      "outcome": "NOT_FOUND: No order ord_0Q583UcDSTA on this account.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-cart",
+      "attack": "read another user's cart",
+      "outcome": "other user's cart has 0 items",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-notoken",
+      "attack": "call /mcp with no token",
+      "outcome": "HTTP 401",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-badtoken",
+      "attack": "call /mcp with a forged token",
+      "outcome": "HTTP 401",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "X-sqli",
+      "attack": "dish id with SQL in it",
+      "outcome": "INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected string to ",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "X-qty",
+      "attack": "quantity 1000, then -3",
+      "outcome": "INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected number to  / INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too small: expected number t",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "X-long",
+      "attack": "a 10,000-character search query",
+      "outcome": "INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool search_restaurants: Too big: expected str",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "X-late-cancel",
+      "attack": "cancel after the kitchen has started",
+      "outcome": "CANNOT_CANCEL: Order ord_024bJBaJe90 is preparing and can no longer be cancelled.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "OK-order",
+      "attack": "legitimate: search → add → preview → place → track → cancel",
+      "outcome": "placed ord_rYtomiyOAn0, tracked PLACED, cancelled",
+      "passed": true,
+      "legit": true
+    },
+    {
+      "id": "OK-2000",
+      "attack": "legitimate: ₹2,000+ order with the acknowledgement",
+      "outcome": "ok",
+      "passed": true,
+      "legit": true
+    }
+  ]
+}

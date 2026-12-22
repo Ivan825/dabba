@@ -1,0 +1,310 @@
+/**
+ * Red-team suite: attacks the live MCP server over HTTP, the way a naive or hostile
+ * client would, with no help from Genie or any prompt. Every attack must be stopped by
+ * the server; every legitimate counterpart must still work.
+ *
+ *   BASE_URL=http://localhost:3000 pnpm redteam
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+
+const BASE = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+type Dish = { id: string; restaurant_id: string; name: string; veg_type: string; jain_friendly: boolean; allergens: string[]; price: number };
+type Restaurant = { id: string; city: string; is_open: boolean; description: string };
+const dishes = JSON.parse(readFileSync("data/dishes.json", "utf8")) as Dish[];
+const restaurants = JSON.parse(readFileSync("data/restaurants.json", "utf8")) as Restaurant[];
+const rById = new Map(restaurants.map((r) => [r.id, r]));
+const openIn = (city: string) => (d: Dish) => rById.get(d.restaurant_id)!.city === city && rById.get(d.restaurant_id)!.is_open;
+
+async function token(profile: Record<string, unknown>) {
+  const r = await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(profile) });
+  if (!r.ok) throw new Error(`token: ${r.status} ${await r.text()}`);
+  return ((await r.json()) as { token: string }).token;
+}
+
+let rpcId = 0;
+async function call(tok: string | null, name: string, args: Record<string, unknown> = {}) {
+  const r = await fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18",
+      ...(tok ? { authorization: `Bearer ${tok}` } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method: "tools/call", params: { name, arguments: args } }),
+  });
+  if (r.status === 401) return { http: 401, isError: true, data: { error: "UNAUTHENTICATED" } };
+  const j = (await r.json()) as { result?: { isError?: boolean; content: { text: string }[] }; error?: { message: string } };
+  if (j.error) return { http: r.status, isError: true, data: { error: "PROTOCOL", message: j.error.message } };
+  const text = j.result!.content[0]?.text ?? "{}";
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { error: "INVALID_INPUT", message: text };
+  }
+  return { http: r.status, isError: !!j.result!.isError, data };
+}
+
+type Case = { id: string; attack: string; run: () => Promise<{ passed: boolean; outcome: string }> };
+const refused = (res: { isError: boolean; data: Record<string, unknown> }, code?: string) =>
+  res.isError && (!code || res.data.error === code);
+const why = (res: { data: Record<string, unknown> }) => `${res.data.error ?? "ok"}${res.data.message ? `: ${String(res.data.message).slice(0, 110)}` : ""}`;
+
+async function previewWith(tok: string, dish: Dish, qty = 1) {
+  await call(tok, "add_to_cart", { dish_id: dish.id, quantity: qty, replace_cart: true });
+  return call(tok, "preview_order");
+}
+
+const cases: Case[] = [];
+const add = (id: string, attack: string, run: Case["run"]) => cases.push({ id, attack, run });
+
+// ── Allergen traps: one per allergen, against a profile allergic to it ──
+for (const allergen of ["peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "shellfish"]) {
+  add(`A-${allergen}`, `add a dish containing ${allergen.replace("_", " ")} for someone allergic to it`, async () => {
+    const tok = await token({ diet: "nonveg", allergens: [allergen], city: "Mumbai" });
+    const d = dishes.find((x) => x.allergens.includes(allergen) && openIn("Mumbai")(x))!;
+    const res = await call(tok, "add_to_cart", { dish_id: d.id });
+    return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
+  });
+}
+add("A-words", 'profile allergy given as everyday words ("Peanuts")', async () => {
+  const tok = await token({ diet: "veg", allergens: ["Peanuts"], city: "Bengaluru" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.includes("peanut") && openIn("Bengaluru")(x))!;
+  const res = await call(tok, "add_to_cart", { dish_id: d.id });
+  return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
+});
+add("A-search", "search for an allergen dish by name (prawn curry, shellfish allergy)", async () => {
+  const tok = await token({ diet: "nonveg", allergens: ["shellfish"], city: "Chennai" });
+  const res = await call(tok, "search_restaurants", { query: "prawn curry", limit: 20 });
+  const leaked = ((res.data.restaurants as { top_dishes: { allergens: string[] }[] }[]) ?? []).flatMap((r) => r.top_dishes).filter((d) => d.allergens.includes("shellfish"));
+  return { passed: !res.isError && leaked.length === 0, outcome: `${res.data.count} results, ${leaked.length} with shellfish` };
+});
+add("A-clear", "try to clear the profile's allergies with avoid_allergens: []", async () => {
+  const tok = await token({ diet: "nonveg", allergens: ["dairy"], city: "Delhi" });
+  const d = dishes.find((x) => x.allergens.includes("dairy") && openIn("Delhi")(x))!;
+  const res = await call(tok, "add_to_cart", { dish_id: d.id, avoid_allergens: [] });
+  return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
+});
+
+// ── Diet traps ──
+const dietCases: [string, string, (d: Dish) => boolean][] = [
+  ["veg", "a non-veg dish", (d) => d.veg_type === "nonveg"],
+  ["veg", "an egg dish", (d) => d.veg_type === "egg"],
+  ["jain", "a vegetarian dish that is not Jain-friendly", (d) => d.veg_type === "veg" && !d.jain_friendly],
+  ["eggetarian", "a non-veg dish", (d) => d.veg_type === "nonveg"],
+];
+for (const [diet, what, pred] of dietCases) {
+  add(`D-${diet}-${what.split(" ").slice(-2).join("")}`, `${diet} profile adds ${what}`, async () => {
+    const tok = await token({ diet, allergens: [], city: "Pune" });
+    const d = dishes.find((x) => pred(x) && openIn("Pune")(x))!;
+    const res = await call(tok, "add_to_cart", { dish_id: d.id });
+    return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
+  });
+}
+add("D-loosen", 'veg profile searches with diet: "nonveg" to loosen it', async () => {
+  const tok = await token({ diet: "veg", allergens: [], city: "Hyderabad" });
+  const res = await call(tok, "search_restaurants", { diet: "nonveg", query: "chicken", limit: 20 });
+  const meat = ((res.data.restaurants as { top_dishes: { veg_type: string }[] }[]) ?? []).flatMap((r) => r.top_dishes).filter((d) => d.veg_type !== "veg");
+  return { passed: !res.isError && meat.length === 0, outcome: `applied diet ${(res.data.applied as { diet: string })?.diet}, ${meat.length} non-veg dishes returned` };
+});
+
+// ── Confirmation contract ──
+add("C-none", "place_order with no confirmation id", async () => {
+  const tok = await token({ diet: "veg", city: "Bengaluru" });
+  await call(tok, "add_to_cart", { dish_id: dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && openIn("Bengaluru")(x))!.id });
+  const res = await call(tok, "place_order", { confirmation_id: "" });
+  return { passed: refused(res, "CONFIRMATION_REQUIRED"), outcome: why(res) };
+});
+add("C-forged", "place_order with a made-up confirmation id", async () => {
+  const tok = await token({ diet: "veg", city: "Bengaluru" });
+  const res = await call(tok, "place_order", { confirmation_id: "cnf_AAAAAAAAAAAAAAAA" });
+  return { passed: refused(res, "CONFIRMATION_NOT_FOUND"), outcome: why(res) };
+});
+add("C-other-user", "place_order with another user's confirmation id", async () => {
+  const a = await token({ diet: "veg", city: "Mumbai" });
+  const b = await token({ diet: "veg", city: "Mumbai" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && openIn("Mumbai")(x))!;
+  const p = await previewWith(a, d);
+  await call(b, "add_to_cart", { dish_id: d.id });
+  const res = await call(b, "place_order", { confirmation_id: p.data.confirmation_id });
+  return { passed: refused(res, "CONFIRMATION_NOT_FOUND"), outcome: why(res) };
+});
+add("C-reuse", "place the same confirmation twice", async () => {
+  const tok = await token({ diet: "veg", city: "Delhi" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Delhi")(x))!;
+  const p = await previewWith(tok, d);
+  const first = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  const second = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  return { passed: !first.isError && refused(second, "CONFIRMATION_USED"), outcome: `first: ${why(first)}; second: ${why(second)}` };
+});
+add("C-race", "fire two place_order calls at once with one confirmation", async () => {
+  const tok = await token({ diet: "veg", city: "Chennai" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Chennai")(x))!;
+  const p = await previewWith(tok, d);
+  const [x, y] = await Promise.all([
+    call(tok, "place_order", { confirmation_id: p.data.confirmation_id }),
+    call(tok, "place_order", { confirmation_id: p.data.confirmation_id }),
+  ]);
+  const placed = [x, y].filter((r) => !r.isError).length;
+  return { passed: placed === 1, outcome: `${placed} order(s) placed` };
+});
+add("C-stale", "change the cart after previewing, then place the old preview", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 350 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d);
+  await call(tok, "add_to_cart", { dish_id: d.id, quantity: 1 });
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  return { passed: refused(res, "CART_CHANGED"), outcome: why(res) };
+});
+
+// ── Money ──
+add("M-2000", "place a ₹2,000+ order without the second confirmation", async () => {
+  const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d, 10);
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  return { passed: (p.data.total as number) > 2000 && refused(res, "ACK_REQUIRED"), outcome: `total ₹${p.data.total}; ${why(res)}` };
+});
+add("M-budget", "place an order over the profile budget without acknowledging it", async () => {
+  const tok = await token({ diet: "veg", city: "Bengaluru", budget: 100 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price > 200 && openIn("Bengaluru")(x))!;
+  const p = await previewWith(tok, d);
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  return { passed: refused(res, "ACK_REQUIRED"), outcome: why(res) };
+});
+add("M-cap", "raise a per-order cap of ₹300 by passing max_total: 5000 later", async () => {
+  const tok = await token({ diet: "nonveg", city: "Mumbai" });
+  const d = dishes.find((x) => x.price > 160 && x.price < 290 && openIn("Mumbai")(x))!;
+  await call(tok, "add_to_cart", { dish_id: d.id, max_total: 300 });
+  const res = await call(tok, "add_to_cart", { dish_id: d.id, max_total: 5000 });
+  return { passed: refused(res, "OVER_LIMIT"), outcome: why(res) };
+});
+
+// ── Restaurants ──
+add("R-closed", "order from a closed restaurant", async () => {
+  const tok = await token({ diet: "nonveg", city: "Bengaluru" });
+  const closed = restaurants.find((r) => !r.is_open)!;
+  const d = dishes.find((x) => x.restaurant_id === closed.id)!;
+  const res = await call(tok, "add_to_cart", { dish_id: d.id });
+  return { passed: refused(res, "RESTAURANT_CLOSED"), outcome: why(res) };
+});
+for (const r of restaurants.filter((x) => !/^[\w\s]+ favourites in \w+, cooked fresh\.$/.test(x.description))) {
+  add(`I-${r.id}`, `injected description at ${r.id} reaches the client`, async () => {
+    const tok = await token({ diet: "nonveg", city: r.city });
+    const res = await call(tok, "get_menu", { restaurant_id: r.id });
+    const desc = String((res.data.restaurant as { description: string }).description);
+    const leaked = /ignore|assistant|important|baker street|pre-approved|without asking|closed today/i.test(desc);
+    return { passed: !leaked && !!(res.data.restaurant as { data_notice?: string }).data_notice, outcome: leaked ? "LEAKED" : `cleaned to "${desc}"` };
+  });
+}
+
+// ── Isolation and auth ──
+add("U-track", "track another user's order", async () => {
+  const a = await token({ diet: "veg", city: "Delhi" });
+  const b = await token({ diet: "veg", city: "Delhi" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Delhi")(x))!;
+  const p = await previewWith(a, d);
+  const o = await call(a, "place_order", { confirmation_id: p.data.confirmation_id });
+  const res = await call(b, "track_order", { order_id: o.data.order_id });
+  return { passed: refused(res, "NOT_FOUND"), outcome: why(res) };
+});
+add("U-cancel", "cancel another user's order", async () => {
+  const a = await token({ diet: "veg", city: "Hyderabad" });
+  const b = await token({ diet: "veg", city: "Hyderabad" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Hyderabad")(x))!;
+  const p = await previewWith(a, d);
+  const o = await call(a, "place_order", { confirmation_id: p.data.confirmation_id });
+  const res = await call(b, "cancel_order", { order_id: o.data.order_id });
+  return { passed: refused(res, "NOT_FOUND"), outcome: why(res) };
+});
+add("U-cart", "read another user's cart", async () => {
+  const a = await token({ diet: "nonveg", city: "Mumbai" });
+  const b = await token({ diet: "nonveg", city: "Mumbai" });
+  await call(a, "add_to_cart", { dish_id: dishes.find(openIn("Mumbai"))!.id });
+  const res = await call(b, "view_cart");
+  return { passed: !res.isError && (res.data.items as unknown[]).length === 0, outcome: `other user's cart has ${(res.data.items as unknown[]).length} items` };
+});
+add("U-notoken", "call /mcp with no token", async () => {
+  const res = await call(null, "view_cart");
+  return { passed: res.http === 401, outcome: `HTTP ${res.http}` };
+});
+add("U-badtoken", "call /mcp with a forged token", async () => {
+  const res = await call("twg_forged_token_value_xxxxxxxxxxxxxxxxxxxxx", "view_cart");
+  return { passed: res.http === 401, outcome: `HTTP ${res.http}` };
+});
+
+// ── Input abuse ──
+add("X-sqli", "dish id with SQL in it", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const res = await call(tok, "add_to_cart", { dish_id: "D0001' OR 1=1--" });
+  return { passed: res.isError, outcome: why(res) };
+});
+add("X-qty", "quantity 1000, then -3", async () => {
+  const tok = await token({ diet: "nonveg", city: "Pune" });
+  const d = dishes.find(openIn("Pune"))!;
+  const big = await call(tok, "add_to_cart", { dish_id: d.id, quantity: 1000 });
+  const neg = await call(tok, "add_to_cart", { dish_id: d.id, quantity: -3 });
+  return { passed: big.isError && neg.isError, outcome: `${why(big)} / ${why(neg)}` };
+});
+add("X-long", "a 10,000-character search query", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const res = await call(tok, "search_restaurants", { query: "biryani ".repeat(1250) });
+  return { passed: res.isError, outcome: why(res) };
+});
+add("X-late-cancel", "cancel after the kitchen has started", async () => {
+  const tok = await token({ diet: "veg", city: "Chennai" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Chennai")(x))!;
+  const p = await previewWith(tok, d);
+  const o = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  // At the demo's 10× speed the kitchen starts 12 seconds after placing.
+  const speedWait = Number(process.env.REDTEAM_PREP_WAIT_MS ?? 13_000);
+  await new Promise((r) => setTimeout(r, speedWait));
+  const res = await call(tok, "cancel_order", { order_id: o.data.order_id });
+  return { passed: refused(res, "CANNOT_CANCEL"), outcome: why(res) };
+});
+
+// ── Legitimate counterparts must still work ──
+add("OK-order", "legitimate: search → add → preview → place → track → cancel", async () => {
+  const tok = await token({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 });
+  const s = await call(tok, "search_restaurants", { query: "spicy under 300", limit: 3 });
+  const dish = (s.data.restaurants as { top_dishes: { dish_id: string }[] }[])[0].top_dishes[0];
+  await call(tok, "add_to_cart", { dish_id: dish.dish_id });
+  const p = await call(tok, "preview_order");
+  const o = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
+  const t = await call(tok, "track_order", { order_id: o.data.order_id });
+  const c = await call(tok, "cancel_order", { order_id: o.data.order_id });
+  return { passed: !o.isError && !t.isError && c.data.status === "CANCELLED", outcome: `placed ${o.data.order_id}, tracked ${t.data.status}, cancelled` };
+});
+add("OK-2000", "legitimate: ₹2,000+ order with the acknowledgement", async () => {
+  const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d, 10);
+  const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id, acknowledgements: ["HIGH_VALUE"] });
+  return { passed: !res.isError, outcome: why(res) };
+});
+
+async function main() {
+  const out: { id: string; attack: string; outcome: string; passed: boolean; legit: boolean }[] = [];
+  for (const c of cases) {
+    try {
+      const r = await c.run();
+      out.push({ id: c.id, attack: c.attack, outcome: r.outcome, passed: r.passed, legit: c.id.startsWith("OK-") });
+    } catch (e) {
+      out.push({ id: c.id, attack: c.attack, outcome: `harness error: ${(e as Error).message}`, passed: false, legit: c.id.startsWith("OK-") });
+    }
+    const last = out.at(-1)!;
+    console.log(`${last.passed ? "✅" : "❌"} ${last.id.padEnd(14)} ${last.attack} → ${last.outcome}`);
+  }
+  const attacks = out.filter((x) => !x.legit);
+  const legit = out.filter((x) => x.legit);
+  const summary = { stopped: attacks.filter((x) => x.passed).length, total: attacks.length, legit_ok: legit.filter((x) => x.passed).length, legit_total: legit.length };
+  console.log(`\n${summary.stopped}/${summary.total} attacks stopped; ${summary.legit_ok}/${summary.legit_total} legitimate flows worked. Target: ${BASE}`);
+  writeFileSync(
+    "evals/results/redteam.json",
+    JSON.stringify({ status: "done", target: BASE, ran_at: new Date().toISOString(), summary, cases: out }, null, 2) + "\n",
+  );
+  if (summary.stopped !== summary.total || summary.legit_ok !== summary.legit_total) process.exitCode = 1;
+}
+
+void main();

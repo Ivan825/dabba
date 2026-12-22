@@ -132,7 +132,7 @@ export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens
         code: "DIET",
         diet: profile.diet,
         dishVegType: dish.vegType,
-        message: `${dish.name} is ${dish.vegType === "nonveg" ? "non-vegetarian" : "made with egg"}, which a ${DIET_LABEL[profile.diet]} diet excludes.`,
+        message: `${dish.name} is ${dish.vegType === "nonveg" ? "non-vegetarian" : "made with egg"}, which ${/^[aeiou]/i.test(DIET_LABEL[profile.diet]) ? "an" : "a"} ${DIET_LABEL[profile.diet]} diet excludes.`,
       });
     }
   }

@@ -402,6 +402,9 @@ export const groupItems = pgTable(
       .notNull()
       .references(() => groupOrders.id, { onDelete: "cascade" }),
     guestName: text("guest_name").notNull(),
+    /** The rules this guest stated, so the table's needs are known (see tableFit). */
+    guestDiet: text("guest_diet"),
+    guestAllergens: text("guest_allergens").array(),
     dishId: text("dish_id")
       .notNull()
       .references(() => dishes.id),

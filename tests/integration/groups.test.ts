@@ -3,7 +3,7 @@ import { db, pool, schema } from "@/db";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
 import { CommerceError } from "@/lib/commerce/errors";
-import { addGroupItem, closeGroup, createGroup, groupView } from "@/lib/commerce/groups";
+import { addGroupItem, closeGroup, createGroup, groupView, tableFit } from "@/lib/commerce/groups";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
 
@@ -63,6 +63,18 @@ describe("group orders", () => {
     await expect(addGroupItem(g.id, { guest_name: "X", dish_id: cat.dishesByRestaurant.get(b.id)![0].id })).rejects.toBeInstanceOf(CommerceError);
     await closeGroup(h, g.id);
     await expect(addGroupItem(g.id, { guest_name: "X", dish_id: cat.dishesByRestaurant.get(a.id)![0].id })).rejects.toBeInstanceOf(CommerceError);
+  });
+
+  it("ranks restaurants by the worst-served person at the table", async () => {
+    const h = await host("nonveg");
+    const r = await openRestaurantWith(() => true);
+    const g = await createGroup(h, r.id);
+    const fit = await tableFit(g.id, [{ diet: "jain", allergens: ["gluten"] }]);
+    expect(fit.members).toHaveLength(2);
+    expect(fit.best.length).toBeGreaterThan(0);
+    for (let i = 1; i < fit.best.length; i++) expect(fit.best[i - 1].worst_served.count).toBeGreaterThanOrEqual(fit.best[i].worst_served.count);
+    // The worst-served person is the Jain, gluten-free guest, never the unrestricted host.
+    expect(fit.best[0].worst_served.name).toBe("guest 1");
   });
 
   it("rejects unknown links", async () => {

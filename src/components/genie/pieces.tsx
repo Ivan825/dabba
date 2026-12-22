@@ -37,12 +37,42 @@ export function VegMark({ type }: { type: string }) {
   );
 }
 
+/** Dish-family art: an icon and colour per family, so menus and carts read at a glance. */
+const FAMILIES: [RegExp, string, string][] = [
+  [/biryani|pulao/i, "🍛", "#ffc83d"],
+  [/dosa|uttapam|idli|vada|upma|appam/i, "🥞", "#fdecc8"],
+  [/noodle|hakka|chowmein/i, "🍜", "#8ed1fc"],
+  [/fried rice|jeera rice|lemon rice|curd rice|rice/i, "🍚", "#eef1f4"],
+  [/manchurian|chilli|schezwan|momo|spring roll/i, "🥡", "#e8412c"],
+  [/prawn|crab|lobster/i, "🦐", "#ffb4a2"],
+  [/fish/i, "🐟", "#8ed1fc"],
+  [/chicken|mutton|keema|kebab|tikka(?!.*paneer)/i, "🍗", "#f4a261"],
+  [/egg|omelette/i, "🥚", "#fff3b0"],
+  [/paneer|palak|dal|chole|rajma|kadai|makhani|masala|curry|thali/i, "🍲", "#c6ff3d"],
+  [/paratha|naan|roti|kulcha|bhature|poori/i, "🫓", "#fdecc8"],
+  [/pav|bhaji|dabeli|chaat|samosa|kachori|roll/i, "🥙", "#ffc83d"],
+  [/salad|bowl|quinoa|sprouts|khichdi|millet|oats/i, "🥗", "#c6ff3d"],
+  [/jamun|rasmalai|kheer|halwa|custard|kulfi|ice cream|brownie|payasam|ladoo|jalebi|rabri/i, "🍮", "#ffb4d0"],
+];
+export function DishArt({ name, size = 36 }: { name: string; size?: number }) {
+  const [, icon, bg] = FAMILIES.find(([re]) => re.test(name)) ?? [/./, "🍽️", "#eef1f4"];
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center rounded-xl border-2 border-ink"
+      style={{ width: size, height: size, background: bg, fontSize: size * 0.55, boxShadow: "2px 2px 0 #16120f" }}
+    >
+      {icon}
+    </span>
+  );
+}
+
 export function Spice({ level }: { level: number }) {
   return <span className="text-[11px]" title={`spice ${level}/5`}>{"🌶".repeat(Math.max(0, Math.min(level, 5))) || "mild"}</span>;
 }
 
 /** The cart as a steel tiffin carrier: one tier per dish, the restaurant on the lid. */
-export function TiffinCart({ cart, onClear }: { cart: Cart | null; onClear?: () => void }) {
+export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onClear?: () => void; onAdjust?: (dishId: string, goal: "cheaper" | "faster" | "milder") => void }) {
   const empty = !cart || cart.items.length === 0;
   return (
     <div className="flex flex-col items-center">
@@ -67,12 +97,29 @@ export function TiffinCart({ cart, onClear }: { cart: Cart | null; onClear?: () 
                 className={`relative flex items-center gap-2 border-x-[2.5px] border-b-[2.5px] border-ink bg-gradient-to-b from-[#eef1f4] to-steel px-3 py-2.5 animate-pop ${i === cart!.items.length - 1 ? "rounded-b-2xl" : ""}`}
               >
                 <span className={`h-6 w-2 rounded-full border-2 border-ink ${LIDS[i % LIDS.length]}`} />
-                <VegMark type={it.veg_type} />
+                <DishArt name={it.name} size={30} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold">{it.name}</p>
+                  <p className="flex items-center gap-1 truncate text-sm font-bold">
+                    <VegMark type={it.veg_type} /> {it.name}
+                  </p>
                   <p className="text-[11px] text-ink-2">
                     ₹{it.unit_price} × {it.quantity} · <Spice level={it.spice_level} />
                   </p>
+                  {onAdjust && (
+                    <p className="mt-0.5 flex gap-1">
+                      {(
+                        [
+                          ["cheaper", "₹↓"],
+                          ["faster", "⏱↓"],
+                          ["milder", "🌶↓"],
+                        ] as const
+                      ).map(([g, label]) => (
+                        <button key={g} title={`Swap for something ${g}`} className="rounded border border-ink/40 bg-white px-1 text-[10px] font-bold hover:bg-lime" onClick={() => onAdjust(it.dish_id, g)}>
+                          {label}
+                        </button>
+                      ))}
+                    </p>
+                  )}
                 </div>
                 <span className="font-mono text-sm font-bold">₹{it.line_total}</span>
               </div>

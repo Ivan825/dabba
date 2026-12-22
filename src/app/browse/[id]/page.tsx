@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AddButton } from "@/components/add-button";
 import { StartGroupButton } from "@/components/start-group-button";
-import { Spice, TiffinCart, VegMark } from "@/components/genie/pieces";
+import { DishArt, Spice, TiffinCart, VegMark } from "@/components/genie/pieces";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
 import { viewCart } from "@/lib/commerce/cart";
@@ -41,6 +41,7 @@ export default async function Menu({ params }: { params: Promise<{ id: string }>
           <ul className="mt-3 space-y-2">
             {menu.dishes.map((d) => (
               <li key={d.dish_id} className="sticker flex items-center gap-3 bg-white px-4 py-3">
+                <DishArt name={d.name} />
                 <VegMark type={d.veg_type} />
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{d.name}</p>

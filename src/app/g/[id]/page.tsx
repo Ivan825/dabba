@@ -5,7 +5,7 @@ import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { currentActor } from "@/lib/auth";
-import { groupView } from "@/lib/commerce/groups";
+import { groupView, tableFit } from "@/lib/commerce/groups";
 import { headers } from "next/headers";
 
 export const metadata = { title: "Group order" };
@@ -30,9 +30,34 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             <CopyButton text={link} label="Copy link" />
           </div>
         )}
+        {isHost && <TableFit id={id} />}
         <GroupRoom id={id} initial={view} isHost={isHost} />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** For the host: which restaurants serve everyone at the table best (ranked by the worst-served person). */
+async function TableFit({ id }: { id: string }) {
+  const fit = await tableFit(id);
+  return (
+    <div className="sticker mb-5 bg-white p-4">
+      <p className="display text-xl font-extrabold">Best for the whole table</p>
+      <p className="text-xs text-ink-2">
+        Ranked by the person with the fewest choices ({fit.members.length} {fit.members.length === 1 ? "person" : "people"} so far; it updates as friends join).
+      </p>
+      <ol className="mt-2 grid gap-2 sm:grid-cols-3">
+        {fit.best.map((b) => (
+          <li key={b.restaurant_id} className={`rounded-xl border-2 border-ink p-2 text-sm ${b.restaurant_id === fit.current ? "bg-lime/40" : ""}`}>
+            <b>{b.name}</b> <span className="text-xs text-muted">{b.cuisine} · ★ {b.rating}</span>
+            <br />
+            <span className="text-xs">
+              worst-served: {b.worst_served.name} with {b.worst_served.count} dishes{b.restaurant_id === fit.current ? " · current pick" : ""}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

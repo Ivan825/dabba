@@ -165,7 +165,9 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Voice in and out (Web Speech, en-IN) | ✅ |
 | Bonus | Hinglish (understood and answered; "haan, kar do" counts as yes) | ✅ |
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
-| Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host previews and confirms | ✅ |
+| Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
+| Extra | "Adjust my pick": one tap swaps a cart dish for a cheaper, faster or milder one from the same restaurant (same dish family first), keeping quantity and rules | ✅ |
+| Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) | ✅ |
 
 ## Evals
 
@@ -198,7 +200,11 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Tests:** 1,589 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 18 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+
+**All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
+
+**Tests:** 1,616 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
 
 ## Design decisions
 

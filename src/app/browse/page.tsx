@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
-import { Spice, VegMark } from "@/components/genie/pieces";
+import { DishArt, Spice, VegMark } from "@/components/genie/pieces";
 import { currentActor } from "@/lib/auth";
 import { searchRestaurants, type SearchFilters } from "@/lib/commerce/catalogue";
 
@@ -62,6 +62,7 @@ export default async function Browse({ searchParams }: { searchParams: Promise<R
               <ul className="mt-3 space-y-1.5">
                 {r.top_dishes.slice(0, 3).map((d) => (
                   <li key={d.dish_id} className="flex items-center gap-2 text-sm">
+                    <DishArt name={d.name} size={26} />
                     <VegMark type={d.veg_type} />
                     <span className="flex-1 truncate">{d.name}</span>
                     <Spice level={d.spice_level} />

@@ -12,6 +12,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Typo-tolerant search** with an Indian-spelling skeleton (95.7% top-1 with one typo per dish name; `pnpm typos`).
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (18/18; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).
 - Held-out multi-turn evals (`pnpm evals:heldout`): 15 conversations covering edits, Hinglish, chat-stated rules, raising a limit, cancel/track, closed restaurants, other-city dishes and injection; first run 14/15 (a test problem), then 15/15.

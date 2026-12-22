@@ -95,6 +95,16 @@ export default async function Connect() {
               )}
             />
             <Snippet title="MCP Inspector" code={`npx @modelcontextprotocol/inspector\n# Transport: Streamable HTTP\n# URL: ${url}\n# Header: Authorization: Bearer <token>`} />
+            <Snippet
+              title="Gemini CLI · ~/.gemini/settings.json"
+              code={JSON.stringify({ mcpServers: { twiggy: { httpUrl: url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
+            />
+            <Snippet
+              title="VS Code · .vscode/mcp.json"
+              code={JSON.stringify({ servers: { twiggy: { type: "http", url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
+            />
+            <Snippet title="ChatGPT · Settings → Connectors (developer mode)" code={`Add a custom connector\nURL: ${url}\nAuthentication: OAuth (sign in to Twiggy and approve)`} />
+            <Snippet title="Plain HTTP (any language)" code={`curl -s ${url} \\\n  -H "authorization: Bearer <token>" \\\n  -H "content-type: application/json" \\\n  -H "accept: application/json, text/event-stream" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`} />
           </div>
         </section>
 

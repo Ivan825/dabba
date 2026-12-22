@@ -355,6 +355,14 @@ export function GenieChat(props: ChatProps) {
         <div className="sticker bg-white p-4">
           <TiffinCart
             cart={cart}
+            onAdjust={async (dishId, goal) => {
+              const r = await fetch("/api/cart/adjust", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dish_id: dishId, goal }) });
+              const j = await r.json();
+              if (r.ok) {
+                setCart(j);
+                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: `Swapped ${j.adjusted.from} → ${j.adjusted.to} (${goal}). Ask Genie to preview again.` }]);
+              } else setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: j.message }]);
+            }}
             onClear={async () => {
               const r = await fetch("/api/cart", { method: "DELETE" });
               setCart(await r.json());

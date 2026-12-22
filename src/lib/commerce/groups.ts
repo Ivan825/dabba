@@ -7,9 +7,9 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { newId } from "@/lib/ids";
-import { dishViolations, normaliseAllergens, normaliseDiet } from "@/lib/safety";
+import { dishViolations, normaliseAllergens, normaliseDiet, type Diet } from "@/lib/safety";
 import { addToCart, clearCart, viewCart } from "./cart";
-import { getDish, getMenu, getRestaurant, isOpen } from "./catalogue";
+import { getDish, getMenu, getRestaurant, isOpen, loadCatalogue } from "./catalogue";
 import { CommerceError } from "./errors";
 import { loadActor, logGuardrail, type Actor } from "./users";
 
@@ -84,11 +84,50 @@ export async function addGroupItem(id: string, input: { guest_name: string; dish
   if (existing) {
     await db.update(schema.groupItems).set({ quantity: existing.quantity + (input.quantity ?? 1) }).where(eq(schema.groupItems.id, existing.id));
   } else {
-    await db.insert(schema.groupItems).values({ groupId: g.id, guestName, dishId: dish.id, quantity: input.quantity ?? 1 });
+    await db.insert(schema.groupItems).values({
+      groupId: g.id,
+      guestName,
+      guestDiet: normaliseDiet(input.diet) ?? "nonveg",
+      guestAllergens: guestAllergens,
+      dishId: dish.id,
+      quantity: input.quantity ?? 1,
+    });
   }
   return groupView(id, { diet: input.diet, allergens: input.allergens });
 }
 
 export async function closeGroup(host: Actor, id: string) {
   await db.update(schema.groupOrders).set({ status: "closed" }).where(and(eq(schema.groupOrders.id, id), eq(schema.groupOrders.hostId, host.id)));
+}
+
+/**
+ * Which restaurant serves the whole table best? For every open restaurant in the host's city,
+ * count the dishes each person (host plus every guest, with the rules they stated) could
+ * order, and rank by the worst-served person: a place with 12 dishes for everyone beats one
+ * with 20 for most and 1 for the Jain guest.
+ */
+export async function tableFit(id: string, extraGuests: { diet?: string; allergens?: string[] }[] = []) {
+  const { g, host } = await loadGroup(id);
+  const rows = await db.select().from(schema.groupItems).where(eq(schema.groupItems.groupId, g.id));
+  const seen = new Map<string, { diet: Diet; allergens: string[] }>();
+  for (const r of rows) seen.set(r.guestName, { diet: (normaliseDiet(r.guestDiet) ?? "nonveg") as Diet, allergens: r.guestAllergens ?? [] });
+  const members = [
+    { name: host.name.split(" ")[0], diet: host.diet, allergens: host.allergens },
+    ...[...seen.entries()].map(([name, p]) => ({ name, ...p })),
+    ...extraGuests.map((p, i) => ({ name: `guest ${i + 1}`, diet: (normaliseDiet(p.diet) ?? "nonveg") as Diet, allergens: normaliseAllergens(p.allergens ?? []) })),
+  ];
+  const cat = await loadCatalogue();
+  const ranked = [...cat.restaurants.values()]
+    .filter((r) => r.city === host.address.city && isOpen(r))
+    .map((r) => {
+      const dishes = cat.dishesByRestaurant.get(r.id) ?? [];
+      const perMember = members.map((m) => ({
+        name: m.name,
+        count: dishes.filter((d) => dishViolations(d, host).length === 0 && dishViolations(d, { diet: m.diet, allergens: m.allergens }).length === 0).length,
+      }));
+      const worst = perMember.reduce((a, b) => (b.count < a.count ? b : a));
+      return { restaurant_id: r.id, name: r.name, cuisine: r.cuisine, rating: r.rating, worst_served: worst, per_member: perMember };
+    })
+    .sort((a, b) => b.worst_served.count - a.worst_served.count || b.rating - a.rating);
+  return { members: members.map((m) => ({ name: m.name, diet: m.diet, allergens: m.allergens })), current: g.restaurantId, best: ranked.slice(0, 3) };
 }

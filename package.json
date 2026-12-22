@@ -22,7 +22,8 @@
     "evals:render": "tsx evals/render.ts",
     "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts"
+    "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
+    "mutate": "tsx scripts/mutate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

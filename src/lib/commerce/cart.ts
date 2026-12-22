@@ -320,3 +320,32 @@ export async function safeAlternatives(actor: Actor, refused: Dish, extraAllerge
 }
 
 export { readCart };
+
+export type AdjustGoal = "cheaper" | "faster" | "milder";
+
+/**
+ * "Adjust my pick": swap one dish for the closest safe one from the same restaurant that is
+ * cheaper, quicker to make, or less spicy, keeping the quantity. Same dish family first
+ * (shared first word, e.g. "Paneer …"), then anything. Goes through addToCart, so every rule applies.
+ */
+export async function adjustPick(actor: Actor, dishId: string, goal: AdjustGoal) {
+  const { lines, constraints } = await readCart(db, actor);
+  const line = lines.find((l) => l.dishId === dishId.toUpperCase());
+  if (!line) throw new CommerceError("NOT_FOUND", `${dishId} is not in the cart.`);
+  const cat = await loadCatalogue();
+  const profile = effectiveProfile(actor, constraints);
+  const cur = line.dish;
+  const family = cur.name.split(" ")[0].toLowerCase();
+  const better = (d: Dish) => (goal === "cheaper" ? d.price < cur.price : goal === "faster" ? d.prepMinutes < cur.prepMinutes : d.spiceLevel < cur.spiceLevel);
+  const gap = (d: Dish) => (goal === "cheaper" ? cur.price - d.price : goal === "faster" ? cur.prepMinutes - d.prepMinutes : cur.spiceLevel - d.spiceLevel);
+  const candidates = (cat.dishesByRestaurant.get(cur.restaurantId) ?? []).filter((d) => d.id !== cur.id && better(d) && dishViolations(d, profile).length === 0 && !lines.some((l) => l.dishId === d.id));
+  if (candidates.length === 0) {
+    throw new CommerceError("NOT_FOUND", `Nothing ${goal} than ${cur.name} at this restaurant fits your rules.`, "Keep this dish, or search another restaurant.");
+  }
+  // Same family first, then the smallest step that achieves the goal, then rating.
+  candidates.sort((a, b) => Number(b.name.toLowerCase().startsWith(family)) - Number(a.name.toLowerCase().startsWith(family)) || gap(a) - gap(b) || b.rating - a.rating);
+  const pick = candidates[0];
+  await addToCart(actor, { dish_id: cur.id, quantity: 0, mode: "set" }, "adjust");
+  const cart = await addToCart(actor, { dish_id: pick.id, quantity: line.quantity }, "adjust");
+  return { ...cart, adjusted: { from: cur.name, to: pick.name, goal } };
+}

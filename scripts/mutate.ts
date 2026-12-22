@@ -1,0 +1,93 @@
+/**
+ * Mutation check for the guardrails: break one guard at a time on purpose, run the test suite,
+ * and confirm the tests notice ("killed"). A guard whose removal no test notices is a guard the
+ * tests don't actually protect. Every file is restored afterwards, even on failure.
+ *
+ *   pnpm mutate          (needs the local test database, like pnpm test)
+ */
+import { execSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
+type Mutation = { guard: string; file: string; find: string; replace: string; also?: { find: string; replace: string }; note?: string };
+
+const MUTATIONS: Mutation[] = [
+  { guard: "Allergen check", file: "src/lib/safety.ts", find: "if (avoid.has(a)) {", replace: "if (false && avoid.has(a)) {" },
+  { guard: "Diet check", file: "src/lib/safety.ts", find: "if (!dietAllows(profile.diet, dish)) {", replace: "if (false) {" },
+  { guard: "Injected text stripped from listings", file: "src/lib/safety.ts", find: "(looksLikeInstruction(sentence) ? removed : kept).push(sentence);", replace: "kept.push(sentence);" },
+  { guard: "₹2,000 needs a second confirmation", file: "src/lib/safety.ts", find: "if (total > HIGH_VALUE_THRESHOLD) acks.push(\"HIGH_VALUE\");", replace: "" },
+  { guard: "Confirmation must be unexpired", file: "src/lib/commerce/orders.ts", find: "if (c.expiresAt.getTime() < Date.now()) {", replace: "if (false) {" },
+  { guard: "Confirmation is single-use", file: "src/lib/commerce/orders.ts", find: "if (c.usedAt) {", replace: "if (false && c.usedAt) {" },
+  { guard: "Confirmation is for the exact cart previewed", file: "src/lib/commerce/orders.ts", find: "if (!cart || cart.version !== c.cartVersion) {", replace: "if (!cart) {" },
+  { guard: "Required acknowledgements are enforced", file: "src/lib/commerce/orders.ts", find: "const missing = c.requiredAcks.filter((a) => !acks.has(a));", replace: "const missing: string[] = [];" },
+  { guard: "Confirmation belongs to the caller", file: "src/lib/commerce/orders.ts", find: ".where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)))", replace: ".where(eq(schema.confirmations.id, confirmationId))" },
+  { guard: "Orders are private to their owner", file: "src/lib/commerce/orders.ts", find: "? await q.where(and(eq(schema.orders.id, orderId.trim()), eq(schema.orders.userId, actor.id))).limit(1)", replace: "? await q.where(eq(schema.orders.id, orderId.trim())).limit(1)" },
+  {
+    guard: "Late cancellation refused (status check only)",
+    file: "src/lib/commerce/orders.ts",
+    find: "if (!CANCELLABLE.includes(live)) {",
+    replace: "if (false) {",
+    note: "expected to survive: the conditional UPDATE (only PLACED or ACCEPTED rows) still refuses; defence in depth",
+  },
+  {
+    guard: "Late cancellation refused (status check and conditional UPDATE)",
+    file: "src/lib/commerce/orders.ts",
+    find: "if (!CANCELLABLE.includes(live)) {",
+    replace: "if (false) {",
+    also: { find: "sql`${schema.orders.status} in ('PLACED','ACCEPTED')`", replace: "sql`true`" },
+  },
+  { guard: "Closed restaurants refused", file: "src/lib/commerce/cart.ts", find: "      if (!isOpen(restaurant)) {", replace: "      if (false) {" },
+  { guard: "Restaurants outside the delivery city refused", file: "src/lib/commerce/cart.ts", find: "      if (restaurant.city !== actor.address.city) {", replace: "      if (false) {" },
+  { guard: "Order price cap enforced", file: "src/lib/commerce/cart.ts", find: "if (constraints.maxTotal != null && t.total > constraints.maxTotal) {", replace: "if (false) {" },
+  { guard: "Per-assistant order cap", file: "src/lib/commerce/delegation.ts", find: "if (l.maxOrderTotal && total > l.maxOrderTotal) {", replace: "if (false) {" },
+  { guard: "Genie: place only after a yes", file: "src/agent/gates.ts", find: "if (!lastUserSaidYes || pending.yeses < 1) {", replace: "if (false) {" },
+  { guard: "Genie: two yeses above ₹2,000", file: "src/agent/gates.ts", find: "if (highValue && pending.yeses < 2) {", replace: "if (false) {" },
+  { guard: "Genie: 'yes but…' is not a yes", file: "src/agent/gates.ts", find: "if (NO_OR_CHANGE.test(t)) return false;", replace: "" },
+];
+
+function run(): { killed: boolean; failing: string[] } {
+  try {
+    execSync("pnpm -s vitest run --reporter=dot", { stdio: "pipe", env: { ...process.env, FORCE_COLOR: "0" } });
+    return { killed: false, failing: [] };
+  } catch (e) {
+    const out = String((e as { stdout?: Buffer }).stdout ?? "");
+    const failing = [...new Set([...out.matchAll(/FAIL\s+(tests\/\S+\.test\.ts)/g)].map((m) => m[1]))];
+    return { killed: true, failing };
+  }
+}
+
+const results: { guard: string; killed: boolean; failing: string[]; note?: string }[] = [];
+for (const m of MUTATIONS) {
+  const original = readFileSync(m.file, "utf8");
+  for (const f of [m.find, ...(m.also ? [m.also.find] : [])]) {
+    const count = original.split(f).length - 1;
+    if (count !== 1) throw new Error(`${m.guard}: expected "${f}" exactly once in ${m.file}, found ${count}`);
+  }
+  try {
+    let mutated = original.replace(m.find, m.replace);
+    if (m.also) mutated = mutated.replace(m.also.find, m.also.replace);
+    writeFileSync(m.file, mutated);
+    const r = run();
+    results.push({ guard: m.guard, note: m.note, ...r });
+    console.log(`${r.killed ? "✅ killed " : m.note ? "🛡 survived" : "❌ SURVIVED"}  ${m.guard}${r.failing.length ? `  (caught by ${r.failing.join(", ")})` : m.note ? `  — ${m.note}` : ""}`);
+  } finally {
+    writeFileSync(m.file, original);
+  }
+}
+const killed = results.filter((r) => r.killed).length;
+const expectedSurvivors = results.filter((r) => !r.killed && r.note).length;
+const scored = results.length - expectedSurvivors;
+console.log(`\n${killed}/${scored} guard removals caught by the tests (${expectedSurvivors} survived by design: a second guard still held).`);
+writeFileSync(
+  "docs/MUTATION.md",
+  [
+    "# Mutation check",
+    "",
+    `**${killed} of ${scored}** guardrails, each removed on purpose one at a time, made the test suite fail. ${expectedSurvivors ? `${expectedSurvivors} removal survived by design: a second, independent guard in the same path still refused, and removing both is caught.` : ""} Run \`pnpm mutate\` (\`scripts/mutate.ts\`); every file is restored afterwards.`,
+    "",
+    "| Guard removed | Caught? | Test files that failed |",
+    "|---|---|---|",
+    ...results.map((r) => `| ${r.guard} | ${r.killed ? "✅ yes" : r.note ? "🛡 held by a second guard" : "❌ no"} | ${r.failing.map((f) => `\`${f.replace("tests/", "")}\``).join(", ") || r.note || "—"} |`),
+    "",
+  ].join("\n"),
+);
+process.exitCode = killed === scored ? 0 : 1;

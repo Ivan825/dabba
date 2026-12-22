@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
-import { addToCart, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
+import { addToCart, adjustPick, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { getMenu, loadCatalogue, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
@@ -443,5 +443,30 @@ describe("order-level limits and retries", () => {
     await setCartPriceCap(u, 1000);
     const cart = await addToCart(u, { dish_id: d.id });
     expect(cart.items[0].quantity).toBe(2);
+  });
+});
+
+describe("adjust my pick", () => {
+  it.each(["cheaper", "faster", "milder"] as const)("swaps for something %s, keeps the quantity, stays safe", async (goal) => {
+    const u = await makeUser("veg", ["dairy"]);
+    const cat = await loadCatalogue();
+    // A dish with room to improve on every axis, at an open Bengaluru restaurant.
+    const d = [...cat.dishes.values()].find((x) => {
+      const r = cat.restaurants.get(x.restaurantId)!;
+      return r.city === "Bengaluru" && r.isOpen && x.vegType === "veg" && !x.allergens.includes("dairy") && x.price > 250 && x.spiceLevel >= 3 && x.prepMinutes >= 20;
+    })!;
+    await addToCart(u, { dish_id: d.id, quantity: 2 });
+    const res = await adjustPick(u, d.id, goal).catch((e) => e as CommerceError);
+    if (res instanceof CommerceError) return expect(res.code).toBe("NOT_FOUND"); // nothing better exists: an honest refusal
+    const it = res.items[0];
+    expect(res.items).toHaveLength(1);
+    expect(it.quantity).toBe(2);
+    expect(it.dish_id).not.toBe(d.id);
+    const nd = cat.dishes.get(it.dish_id)!;
+    if (goal === "cheaper") expect(nd.price).toBeLessThan(d.price);
+    if (goal === "faster") expect(nd.prepMinutes).toBeLessThan(d.prepMinutes);
+    if (goal === "milder") expect(nd.spiceLevel).toBeLessThan(d.spiceLevel);
+    expect(nd.vegType).toBe("veg");
+    expect(nd.allergens).not.toContain("dairy");
   });
 });

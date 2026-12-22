@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     },
   },
   serverExternalPackages: ["pg"],
+  devIndicators: false,
   async rewrites() {
     return [
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/well-known/oauth-authorization-server" },

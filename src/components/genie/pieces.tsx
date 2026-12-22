@@ -245,12 +245,12 @@ export function ToolChip({ t }: { t: ToolTrace }) {
   const [open, setOpen] = useState(false);
   const state = t.ok === undefined ? "bg-white" : t.ok ? "bg-lime/50" : "bg-chilli/15";
   return (
-    <div className="text-xs">
-      <button onClick={() => setOpen(!open)} className={`chip ${state} max-w-full gap-1.5 font-mono font-normal`} title="Show the tool call">
-        <b className="font-sans">{TOOL_LABEL[t.name] ?? t.name}</b>
-        <span className="truncate">{summarise(t)}</span>
-        {t.guarded && <span className="rounded bg-ink px-1 text-[10px] text-lime">🛡 {t.guarded}</span>}
-        {t.ms != null && <span className="opacity-50">{t.ms}ms</span>}
+    <div className="min-w-0 max-w-full text-xs">
+      <button onClick={() => setOpen(!open)} className={`chip ${state} max-w-full gap-1.5 overflow-hidden font-mono font-normal`} title="Show the tool call">
+        <b className="shrink-0 font-sans">{TOOL_LABEL[t.name] ?? t.name}</b>
+        <span className="min-w-0 truncate">{summarise(t)}</span>
+        {t.guarded && <span className="shrink-0 rounded bg-ink px-1 text-[10px] text-lime">🛡 {t.guarded}</span>}
+        {t.ms != null && <span className="shrink-0 opacity-50">{t.ms}ms</span>}
         {t.ok === undefined && <span className="animate-blink">▍</span>}
       </button>
       {open && (

@@ -45,8 +45,17 @@ export function GenieChat(props: ChatProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<Recognition | null>(null);
 
+  // Follow new content, but only while the person is already at the bottom: a smooth scroll per streamed
+  // token kept interrupting itself and could leave the view at the top, and scrolling up to re-read
+  // shouldn't be yanked away.
+  const pinned = useRef(true);
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+    const el = scroller.current;
+    if (!el || !pinned.current) return;
+    const frame = requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(frame);
   }, [items]);
 
   const patchAssistant = useCallback((id: string, fn: (a: Extract<Item, { kind: "assistant" }>) => Extract<Item, { kind: "assistant" }>) => {
@@ -57,6 +66,7 @@ export function GenieChat(props: ChatProps) {
     async (text: string) => {
       const msg = text.trim();
       if (!msg || busy) return;
+      pinned.current = true;
       setInput("");
       setBusy(true);
       setMood("thinking");
@@ -203,7 +213,7 @@ export function GenieChat(props: ChatProps) {
   ];
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-64px)] max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[1fr_340px]">
+    <div className="mx-auto grid h-[calc(100dvh-64px)] w-full max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_340px]">
       {/* chat column */}
       <section className="sticker flex min-h-0 flex-col overflow-hidden bg-white">
         <header className="flex items-center gap-3 border-b-[2.5px] border-ink bg-paper-2 px-4 py-2">
@@ -238,7 +248,14 @@ export function GenieChat(props: ChatProps) {
           </div>
         </header>
 
-        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
+        <div
+          ref={scroller}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-4 py-5"
+        >
           {empty && (
             <div className="flex flex-col items-center py-6 text-center">
               <GenieMascot size={170} mood="happy" />

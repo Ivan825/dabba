@@ -46,7 +46,7 @@ const RULES = [
   },
   {
     t: "Your stated limits stick",
-    d: "\"No peanuts\" or \"under ₹300\" in a message is parsed in code and added to every later tool call in that conversation. Limits only ever tighten.",
+    d: "\"No peanuts\" or \"under ₹300\" in a message is parsed in code and added to every later tool call in that conversation. No tool can loosen them: only a message you type to Genie (\"ok, ₹400 is fine\") can raise a price cap.",
     code: "src/agent/gates.ts · limitsFromMessage()",
   },
 ];

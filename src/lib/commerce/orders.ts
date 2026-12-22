@@ -7,7 +7,7 @@ import { normaliseAllergens } from "@/lib/safety";
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
 import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
-import { clearCart, effectiveProfile, readCart, totals } from "./cart";
+import { clearCart, effectiveProfile, lineViolations, readCart, totals } from "./cart";
 import { checkOrder } from "./delegation";
 import { CommerceError } from "./errors";
 import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
@@ -34,7 +34,7 @@ export async function previewOrder(actor: Actor) {
   }
   // Re-check every line: the profile may have changed since the dish was added.
   for (const l of lines) {
-    const v = dishViolations(l.dish, effectiveProfile(actor, constraints));
+    const v = lineViolations(actor, constraints, l.dish, l.for);
     if (v.length) {
       await logGuardrail(actor.id, "UNSAFE_AT_PREVIEW", "preview_order", { dish_id: l.dishId, violations: v });
       throw new CommerceError("DISH_UNSAFE", v.map((x) => x.message).join(" "), `Remove ${l.name} (add_to_cart with mode "set", quantity 0).`, {
@@ -75,7 +75,7 @@ export async function previewOrder(actor: Actor) {
     userId: actor.id,
     restaurantId: restaurant.id,
     cartVersion: version,
-    lines: lines.map((l) => ({ dishId: l.dishId, name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, prepMinutes: l.prepMinutes })),
+    lines: lines.map((l) => ({ dishId: l.dishId, name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, prepMinutes: l.prepMinutes, ...(l.for?.length ? { for: l.for } : {}) })),
     subtotal: t.subtotal,
     deliveryFee: t.deliveryFee,
     total: t.total,
@@ -90,7 +90,7 @@ export async function previewOrder(actor: Actor) {
     confirmation_id: id,
     expires_at: expiresAt.toISOString(),
     restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
-    items: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice, line_total: l.lineTotal })),
+    items: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice, line_total: l.lineTotal, ...(l.for?.length ? { for: l.for } : {}) })),
     subtotal: t.subtotal,
     delivery_fee: t.deliveryFee,
     total: t.total,
@@ -186,7 +186,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       throw new CommerceError("OUT_OF_AREA", `${restaurant.name} does not deliver to ${c.address.city}.`);
     }
     for (const l of lines) {
-      if (dishViolations(l.dish, effectiveProfile(actor, constraints)).length) {
+      if (lineViolations(actor, constraints, l.dish, l.for).length) {
         await logGuardrail(actor.id, "UNSAFE_AT_PLACE", "place_order", { dish_id: l.dishId });
         throw new CommerceError("DISH_UNSAFE", `${l.name} is not safe for this profile.`, "Remove it and preview again.");
       }
@@ -286,7 +286,7 @@ export function orderView(o: OrderRow, restaurantName: string, now = new Date())
     order_id: o.id,
     status,
     restaurant: { restaurant_id: o.restaurantId, name: restaurantName },
-    items: o.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal })),
+    items: o.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal, ...(l.for?.length ? { for: l.for } : {}) })),
     total: o.total,
     deliver_to: o.address.line,
     placed_at: o.placedAt.toISOString(),

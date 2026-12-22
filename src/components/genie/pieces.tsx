@@ -3,7 +3,7 @@ import { useState } from "react";
 
 export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean; city: string } | null;
-  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[] }[];
+  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[]; for?: string[] }[];
   item_count: number;
   total: number;
   eta_minutes: number;
@@ -104,6 +104,7 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
                   </p>
                   <p className="text-[11px] text-ink-2">
                     ₹{it.unit_price} × {it.quantity} · <Spice level={it.spice_level} />
+                    {it.for?.length ? <span className="ml-1 rounded bg-sky/60 px-1 font-bold">for {it.for.join(" & ")}</span> : null}
                   </p>
                   {onAdjust && (
                     <p className="mt-0.5 flex gap-1">

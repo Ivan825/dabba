@@ -8,7 +8,7 @@ import { defaultAddress } from "../src/lib/geo";
 import { createTwiggyServer } from "../src/mcp/server";
 
 async function main() {
-  const server = createTwiggyServer({ id: "00000000-0000-0000-0000-000000000000", name: "x", email: "x", diet: "veg", allergens: [], defaultBudget: 500, address: defaultAddress("Pune"), preferences: {} });
+  const server = createTwiggyServer({ id: "00000000-0000-0000-0000-000000000000", name: "x", email: "x", diet: "veg", allergens: [], defaultBudget: 500, address: defaultAddress("Pune"), preferences: {}, household: [] });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "count", version: "1" });
   await Promise.all([server.connect(a), client.connect(b)]);

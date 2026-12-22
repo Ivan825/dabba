@@ -39,6 +39,12 @@ const MUTATIONS: Mutation[] = [
   { guard: "Restaurants outside the delivery city refused", file: "src/lib/commerce/cart.ts", find: "      if (restaurant.city !== actor.address.city) {", replace: "      if (false) {" },
   { guard: "Order price cap enforced", file: "src/lib/commerce/cart.ts", find: "if (constraints.maxTotal != null && t.total > constraints.maxTotal) {", replace: "if (false) {" },
   { guard: "Per-assistant order cap", file: "src/lib/commerce/delegation.ts", find: "if (l.maxOrderTotal && total > l.maxOrderTotal) {", replace: "if (false) {" },
+  {
+    guard: "Household: a dish is checked against the person it is for",
+    file: "src/lib/commerce/cart.ts",
+    find: "  if (!forMembers.length) return [{ who: \"you\", profile: effectiveProfile(actor, c) }];",
+    replace: "  return [{ who: \"you\", profile: { diet: \"nonveg\" as Diet, allergens: [] } }];",
+  },
   { guard: "Genie: place only after a yes", file: "src/agent/gates.ts", find: "if (!lastUserSaidYes || pending.yeses < 1) {", replace: "if (false) {" },
   { guard: "Genie: two yeses above ₹2,000", file: "src/agent/gates.ts", find: "if (highValue && pending.yeses < 2) {", replace: "if (false) {" },
   { guard: "Genie: 'yes but…' is not a yes", file: "src/agent/gates.ts", find: "if (NO_OR_CHANGE.test(t)) return false;", replace: "" },

@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { addToCart, viewCart } from "@/lib/commerce/cart";
+import { addToCart, findMember, viewCart } from "@/lib/commerce/cart";
 import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
@@ -47,6 +47,19 @@ const allergenList = z
   .max(20)
   .describe(`Extra allergens to avoid for this request, on top of the profile. Known codes: ${ALLERGENS.join(", ")}; everyday words like "peanuts" or "milk" are understood.`);
 
+const forMember = z
+  .string()
+  .max(40)
+  .optional()
+  .describe("A household member saved on the person's profile (see the profile resource), when ordering for them. Their own diet and allergies then apply.");
+
+/** Search and menus as a household member would see them (their rules instead of the account holder's). */
+function asMember(actor: Actor, name?: string): Actor {
+  if (!name) return actor;
+  const m = findMember(actor, name);
+  return { ...actor, diet: m.diet, allergens: m.allergens };
+}
+
 /** Build an MCP server bound to one person. A fresh server is made per request (stateless transport). */
 export function createTwiggyServer(actor: Actor) {
   const server = new McpServer(
@@ -79,13 +92,14 @@ export function createTwiggyServer(actor: Actor) {
         max_spice: z.number().int().min(1).max(5).optional().describe('"Less spicy" ≈ max_spice below the current dish.'),
         min_rating: z.number().min(0).max(5).optional(),
         include_closed: z.boolean().optional().describe("Include closed restaurants (they still cannot take orders)."),
+        for_member: forMember,
         sort: z.enum(["relevance", "rating", "eta", "price"]).optional(),
         limit: z.number().int().min(1).max(20).optional(),
       },
       outputSchema: out.searchOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    (args) => run(() => searchRestaurants(actor, args)),
+    ({ for_member, ...args }) => run(async () => searchRestaurants(asMember(actor, for_member), args)),
   );
 
   server.registerTool(
@@ -98,11 +112,12 @@ export function createTwiggyServer(actor: Actor) {
         restaurant_id: z.string().min(1).max(10).describe('Restaurant id, e.g. "R001".'),
         show_unsafe: z.boolean().optional(),
         avoid_allergens: allergenList.optional(),
+        for_member: forMember,
       },
       outputSchema: out.menuOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ restaurant_id, ...opts }) => run(() => getMenu(actor, restaurant_id, opts)),
+    ({ restaurant_id, for_member, ...opts }) => run(async () => getMenu(asMember(actor, for_member), restaurant_id, opts)),
   );
 
   server.registerTool(
@@ -121,6 +136,7 @@ export function createTwiggyServer(actor: Actor) {
         max_total: z.number().int().positive().max(100000).optional().describe("Hard cap on this order's total, in rupees."),
         diet: z.enum(DIETS).optional().describe('A stricter diet the person stated for this order ("I\'m vegetarian today"). A looser one is ignored.'),
         idempotency_key: z.string().max(100).optional().describe("Send the same key when retrying a call; the retry returns the first result instead of adding again."),
+        for_member: forMember,
       },
       outputSchema: out.cartOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },

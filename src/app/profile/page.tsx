@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { HouseholdEditor } from "@/components/household-editor";
 import { ProfileEditor } from "@/components/profile-editor";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
@@ -25,6 +26,11 @@ export default async function Profile() {
               locality: actor.address.locality,
             }}
           />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">People you order for</h2>
+        <p className="mt-1 text-ink-2">Family or flatmates with their own diet and allergies. A dish you order for someone must fit their rules, checked by the server.</p>
+        <div className="sticker mt-4 bg-white p-6">
+          <HouseholdEditor initial={actor.household} />
         </div>
       </main>
       <SiteFooter />

@@ -7,7 +7,7 @@ import { json } from "@/lib/http";
 import { DIETS, normaliseAllergens } from "@/lib/safety";
 import { loadActor, profileSummary } from "@/lib/commerce/users";
 
-export const GET = withActor(async (_req, actor) => json({ ...profileSummary(actor), email: actor.email, address: actor.address }));
+export const GET = withActor(async (_req, actor) => json({ ...profileSummary(actor), email: actor.email, address: actor.address, household: actor.household }));
 
 const Patch = z.object({
   name: z.string().trim().min(1).max(60).optional(),
@@ -17,9 +17,14 @@ const Patch = z.object({
   city: z.enum(CITIES).optional(),
   locality: z.string().max(60).optional(),
   line: z.string().trim().max(160).optional(),
+  household: z
+    .array(z.object({ name: z.string().trim().min(1).max(30), diet: z.enum(DIETS), allergens: z.array(z.string().max(40)).max(20).default([]) }))
+    .max(8)
+    .optional(),
 });
 
 export const PATCH = withActor(async (req, actor) => {
+  if (actor.delegation) return json({ error: "FORBIDDEN", message: "An assistant cannot change the profile." }, { status: 403 });
   const parsed = Patch.safeParse(await body(req));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: parsed.error.issues[0]?.message }, { status: 400 });
   const d = parsed.data;
@@ -35,6 +40,7 @@ export const PATCH = withActor(async (req, actor) => {
       ...(d.allergens ? { allergens: normaliseAllergens(d.allergens) } : {}),
       ...(d.budget ? { defaultBudget: d.budget } : {}),
       ...(address ? { address } : {}),
+      ...(d.household ? { household: d.household.map((m) => ({ name: m.name, diet: m.diet, allergens: normaliseAllergens(m.allergens) })) } : {}),
     })
     .where(eq(schema.users.id, actor.id));
   const updated = (await loadActor(actor.id))!;

@@ -32,6 +32,38 @@ export function tightenConstraints(current: CartConstraints, extra: { avoid_alle
   };
 }
 
+/** Find a household member by name (case-insensitive). Members are set only by the person, on their profile. */
+export function findMember(actor: Actor, name: string) {
+  const m = actor.household.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
+  if (!m) {
+    throw new CommerceError(
+      "NOT_FOUND",
+      `${name} is not in this account's household.`,
+      actor.household.length ? `Household members: ${actor.household.map((x) => x.name).join(", ")}.` : "The person can add household members on the Profile page.",
+    );
+  }
+  return m;
+}
+
+/** Everyone a line is for, as rule sets: the member's own rules, tightened by anything stated for this order. */
+export function eaterProfiles(actor: Actor, c: CartConstraints, forMembers: string[] = []): { who: string; profile: Profile }[] {
+  if (!forMembers.length) return [{ who: "you", profile: effectiveProfile(actor, c) }];
+  return forMembers.map((name) => {
+    const m = findMember(actor, name);
+    return {
+      who: m.name,
+      profile: { diet: stricterDiet(m.diet as Diet, c.diet as Diet | undefined), allergens: normaliseAllergens([...m.allergens, ...(c.avoidAllergens ?? [])]) },
+    };
+  });
+}
+
+/** Why this dish is unsafe for anyone it is for (empty = safe for all of them). */
+export function lineViolations(actor: Actor, c: CartConstraints, dish: Dish, forMembers: string[] = []) {
+  return eaterProfiles(actor, c, forMembers).flatMap(({ who, profile }) =>
+    dishViolations(dish, profile).map((v) => (who === "you" ? v : { ...v, message: `For ${who}: ${v.message}` })),
+  );
+}
+
 /** The rules a dish must pass for this cart: the profile, tightened by anything stated for this order. */
 export function effectiveProfile(actor: Actor, c: CartConstraints): Profile {
   return { diet: stricterDiet(actor.diet, c.diet as Diet | undefined), allergens: normaliseAllergens([...actor.allergens, ...(c.avoidAllergens ?? [])]) };
@@ -52,7 +84,7 @@ export async function setCartPriceCap(actor: Actor, cap: number | null) {
 export type CartLine = OrderLine & { dish: Dish };
 
 /** Price a set of lines against the catalogue. Pure apart from the catalogue read. */
-export function priceLines(items: { dishId: string; quantity: number }[], dishes: Map<string, Dish>): CartLine[] {
+export function priceLines(items: { dishId: string; quantity: number; forMembers?: string[] }[], dishes: Map<string, Dish>): CartLine[] {
   return items.map((i) => {
     const dish = dishes.get(i.dishId);
     if (!dish) throw new CommerceError("NOT_FOUND", `Dish ${i.dishId} is no longer on the menu.`);
@@ -64,6 +96,7 @@ export function priceLines(items: { dishId: string; quantity: number }[], dishes
       unitPrice: dish.price,
       lineTotal: dish.price * i.quantity,
       prepMinutes: dish.prepMinutes,
+      ...(i.forMembers?.length ? { for: i.forMembers } : {}),
     };
   });
 }
@@ -87,7 +120,7 @@ async function readCart(tx: Tx | typeof db, actor: Actor) {
   const [cart] = await tx.select().from(schema.carts).where(eq(schema.carts.userId, actor.id)).limit(1);
   const items = cart
     ? await tx
-        .select({ dishId: schema.cartItems.dishId, quantity: schema.cartItems.quantity })
+        .select({ dishId: schema.cartItems.dishId, quantity: schema.cartItems.quantity, forMembers: schema.cartItems.forMembers })
         .from(schema.cartItems)
         .where(eq(schema.cartItems.userId, actor.id))
         .orderBy(schema.cartItems.addedAt)
@@ -105,7 +138,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
   const warnings: string[] = [];
   if (restaurant && !isOpen(restaurant)) warnings.push(`${restaurant.name} is closed; this cart cannot be ordered.`);
   for (const l of lines) {
-    const v = dishViolations(l.dish, effectiveProfile(actor, constraints));
+    const v = lineViolations(actor, constraints, l.dish, l.for);
     if (v.length) warnings.push(...v.map((x) => x.message));
   }
   const acks = requiredAcks(t.total, budget);
@@ -124,6 +157,7 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
       veg_type: l.dish.vegType,
       spice_level: l.dish.spiceLevel,
       allergens: l.dish.allergens,
+      ...(l.for?.length ? { for: l.for } : {}),
     })),
     item_count: t.itemCount,
     subtotal: t.subtotal,
@@ -157,6 +191,8 @@ export type AddToCartInput = {
   diet?: Diet;
   /** Retries with the same key return the first result instead of adding again. */
   idempotency_key?: string;
+  /** A household member this dish is for; the dish must fit *their* diet and allergies. */
+  for_member?: string;
 };
 
 export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add_to_cart") {
@@ -184,11 +220,18 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
       if (seen) return { ...(seen.response as CartView), replayed: true };
     }
     const constraints = tightenConstraints(cart.constraints, input);
+    let eaters: string[] = [];
 
     const removing = mode === "set" && qty === 0;
     if (!removing) {
       // Guardrails run in code on every add, whatever the caller was told.
-      const violations = dishViolations(dish, effectiveProfile(actor, constraints));
+      // Who will eat it: the named household member (plus anyone it was already for), or the person.
+      const [already] = await tx
+        .select({ forMembers: schema.cartItems.forMembers })
+        .from(schema.cartItems)
+        .where(and(eq(schema.cartItems.userId, actor.id), eq(schema.cartItems.dishId, dish.id)));
+      eaters = input.for_member ? [...new Set([...(already?.forMembers ?? []), findMember(actor, input.for_member).name])] : (already?.forMembers ?? []);
+      const violations = lineViolations(actor, constraints, dish, eaters);
       if (violations.length) {
         await logGuardrail(actor.id, violations[0].code === "ALLERGEN" ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", tool, {
           dish_id: dish.id,
@@ -250,10 +293,10 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
     } else if (existing) {
       await tx
         .update(schema.cartItems)
-        .set({ quantity: newQty })
+        .set({ quantity: newQty, forMembers: eaters })
         .where(and(eq(schema.cartItems.userId, actor.id), eq(schema.cartItems.dishId, dish.id)));
     } else {
-      await tx.insert(schema.cartItems).values({ userId: actor.id, dishId: dish.id, quantity: newQty });
+      await tx.insert(schema.cartItems).values({ userId: actor.id, dishId: dish.id, quantity: newQty, forMembers: eaters });
     }
 
     // A conversation limit such as "under ₹300" is a hard cap on this cart.

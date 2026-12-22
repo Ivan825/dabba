@@ -36,6 +36,9 @@ export type Address = {
   lng: number;
 };
 
+/** Someone the person orders for, with their own rules ("Mom: Jain, no gluten"). Set only by the person. */
+export type HouseholdMember = { name: string; diet: "veg" | "jain" | "eggetarian" | "nonveg"; allergens: string[] };
+
 /** What Genie has learned from ratings. Preferences guide suggestions; they never override rules. */
 export type Preferences = {
   /** Highest spice level (1–5) the person rated "just right" or lower after "too hot". */
@@ -60,6 +63,8 @@ export const users = pgTable(
     address: jsonb("address").$type<Address>().notNull(),
     /** Learned from feedback, never a rule: e.g. the spice level the person is comfortable with. */
     preferences: jsonb("preferences").$type<Preferences>().notNull().default({}),
+    /** People this account orders for. Each dish tagged for one of them must fit *their* rules. */
+    household: jsonb("household").$type<HouseholdMember[]>().notNull().default([]),
     /** Created by POST /api/eval/token for automated tests. */
     isEval: boolean("is_eval").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -190,6 +195,8 @@ export const cartItems = pgTable(
       .notNull()
       .references(() => dishes.id),
     quantity: integer("quantity").notNull(),
+    /** Household members this dish is for; empty means the account holder. */
+    forMembers: text("for_members").array().notNull().default(sql`'{}'::text[]`),
     addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.dishId] })],
@@ -204,6 +211,8 @@ export type OrderLine = {
   unitPrice: number;
   lineTotal: number;
   prepMinutes: number;
+  /** Household members this dish is for (absent = the account holder). */
+  for?: string[];
 };
 
 /**

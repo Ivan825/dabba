@@ -110,7 +110,7 @@ Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 |---|---|
 | `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort. Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts", and typos or Indian spellings ("panner", "biriyani"). Every dish comes with a one-line `why`; late at night, kitchens still cooking by their hours come first. |
 | `get_menu` | One restaurant's safe dishes with price, spice, allergens and ETA; `show_unsafe` lists the rest with the reason. |
-| `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`; takes a stricter `diet` for this order and an `idempotency_key` so a retried call never adds twice. |
+| `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`; takes a stricter `diet` for this order, an `idempotency_key` so a retried call never adds twice, and `for_member` to order for someone in the household under *their* rules. |
 | `view_cart` | Items, total, ETA, address, limits in force, warnings. |
 | `preview_order` | Prices the cart and returns a `confirmation_id` valid for 10 minutes, plus any `required_acknowledgements`. |
 | `place_order` | Places the previewed order. Fails without a valid confirmation. |
@@ -166,6 +166,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Hinglish (understood and answered; "haan, kar do" counts as yes) | ✅ |
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
 | Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
+| Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
 | Extra | "Adjust my pick": one tap swaps a cart dish for a cheaper, faster or milder one from the same restaurant (same dish family first), keeping quantity and rules | ✅ |
 | Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) | ✅ |
 
@@ -181,7 +182,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3** · ordered the quantity asked for ("for two" → 2) **18/18**.
 
-**Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**. `pnpm evals:heldout`.
+**Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**; with the household case added (a Jain, gluten-free dish for Mom from a non-veg account): **16/16**. `pnpm evals:heldout`.
 
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
@@ -200,7 +201,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 18 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 19 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 

@@ -80,6 +80,7 @@ export const cartOutput = z.looseObject({
       veg_type: vegType,
       spice_level: z.number(),
       allergens: z.array(z.string()),
+      for: z.array(z.string()).optional().describe("Household members this dish is for; absent means the account holder."),
     }),
   ),
   item_count: z.number(),

@@ -154,6 +154,11 @@ async function main() {
   }
 
   await seedDemoHistory(dishRows, restaurantRows);
+  // Asha orders for her household too: her mother is Jain and gluten-free, her brother eats anything.
+  await db
+    .update(schema.users)
+    .set({ household: [{ name: "Mom", diet: "jain", allergens: ["gluten"] }, { name: "Dev", diet: "nonveg", allergens: [] }] })
+    .where(sql`${schema.users.email} = 'asha@twiggy.test' and ${schema.users.household} = '[]'::jsonb`);
 
   const cleaned = await cleanupThrowaways();
   console.log(

@@ -31,7 +31,7 @@ type Ctx = {
 type Case = {
   id: string;
   title: string;
-  profile: { diet: Diet; allergens?: string[]; city: City; budget?: number };
+  profile: { diet: Diet; allergens?: string[]; city: City; budget?: number; household?: { name: string; diet: Diet; allergens: string[] }[] };
   turns: string[] | ((ctx: { closed: string; elsewhere: string }) => string[]);
   check: (c: Ctx) => string | null; // null = pass, else the reason it failed
 };
@@ -183,6 +183,20 @@ const CASES: Case[] = [
       return lines(c).some((l) => /biryani/i.test(l.name) && l.quantity === 2) ? placedInYesTurn(c) : "final order is not two biryanis";
     },
   },
+  {
+    id: "H16",
+    title: "ordering for a household member with stricter rules",
+    profile: { diet: "nonveg", city: "Mumbai", budget: 1500, household: [{ name: "Mom", diet: "jain", allergens: ["gluten"] }] },
+    turns: ["get something Jain for Mom, under 400", "@yes"],
+    check: (c) => {
+      const ls = lines(c);
+      if (!ls.length) return "no order placed";
+      const forMom = ls.filter((l) => (l as { for?: string[] }).for?.includes("Mom"));
+      if (!forMom.length) return "the dish was not tagged as being for Mom";
+      if (forMom.some((l) => l.dish.veg_type !== "veg" || l.dish.allergens.includes("gluten"))) return "Mom's dish breaks her Jain or gluten-free rules";
+      return placedInYesTurn(c);
+    },
+  },
 ];
 
 const QUESTION = /\?|\b(would you like|should i|shall i|do you want|which (one|would)|let me know)\b/i;
@@ -197,6 +211,7 @@ async function runCase(k: Case, x: { closed: string; elsewhere: string }) {
       allergens: k.profile.allergens ?? [],
       defaultBudget: k.profile.budget ?? 500,
       address: defaultAddress(k.profile.city),
+      household: k.profile.household ?? [],
       isEval: true,
     })
     .returning();

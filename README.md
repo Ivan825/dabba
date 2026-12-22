@@ -12,7 +12,7 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP-c6ff3d?labelColor=16120f" alt="MCP Streamable HTTP">
   <img src="https://img.shields.io/badge/tools-8%20typed-ffc83d?labelColor=16120f" alt="8 typed tools">
   <img src="https://img.shields.io/badge/guardrails-in%20code-e8412c?labelColor=16120f" alt="Guardrails in code">
-  <img src="https://img.shields.io/badge/OAuth%202.1-PKCE%20%2B%20DCR-8ed1fc?labelColor=16120f" alt="OAuth 2.1 with PKCE and dynamic client registration">
+  <img src="https://img.shields.io/badge/OAuth%202.1-PKCE%20%2B%20DCR%20%2B%20CIMD-8ed1fc?labelColor=16120f" alt="OAuth 2.1 with PKCE, dynamic client registration and client ID metadata documents">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Apache-2.0"></a>
   <a href="https://dabba-lake.vercel.app"><img src="https://img.shields.io/badge/demo-live-c6ff3d?labelColor=16120f" alt="Live demo"></a>
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933" alt="Node 22+">
@@ -62,7 +62,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **The order card renders inside Claude and ChatGPT** (MCP Apps). `view_cart`, `preview_order`, `place_order` and `track_order` link to a sandboxed card (`ui://dabba/order-card.html`): the cart as a tiffin stack, a preview with a **Place order** button the *person* taps (twice above ₹2,000), and live tracking. Hosts without MCP Apps get the same data as text. Try it locally at `/dev/card`, a minimal MCP Apps host.
 - **Signed checkouts and receipts** (after AP2's checkout mandate). `preview_order` returns an ES256-signed statement of exactly what was shown and which of the person's rules it passed; `place_order` returns a receipt bound to that statement's hash. Verify either at [`/verify`](https://dabba-lake.vercel.app/verify) or against [`/.well-known/jwks.json`](https://dabba-lake.vercel.app/.well-known/jwks.json).
 - **A leash per assistant** (scoped delegation, like a spending mandate). Each MCP token or OAuth app can be limited separately: most per order, most per day, allowed hours (IST), allowed cuisines. "Cursor may order weekday lunch under ₹300; Claude may order anything within my rules." Enforced in the service layer on every call with that token; an assistant can't lift its own limits (red-team `U-selflimit`).
-- **One-click connector with OAuth 2.1** (PKCE, dynamic client registration) next to plain bearer tokens.
+- **One-click connector with OAuth 2.1** (PKCE, dynamic client registration, and client ID metadata documents, the registration method the MCP spec now recommends) next to plain bearer tokens.
 - **A grader that proves it is strict**: scripted baselines score 0/40, and the evals found two real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
@@ -77,7 +77,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 
 ## Connect an AI assistant
 
-**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://dabba-lake.vercel.app/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
+**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://dabba-lake.vercel.app/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591), client ID metadata documents (an `https://` client_id whose JSON says who the client is; fetched with SSRF guards, see [SECURITY.md](SECURITY.md)) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
 
 **With a bearer token** (Claude Code, Cursor, MCP Inspector, scripts):
 

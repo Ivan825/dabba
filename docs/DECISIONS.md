@@ -64,3 +64,7 @@ The three questions the brief says the walkthrough will ask, answered as: the pr
 Two failures that were real bugs, also in `evals/FAILURES.md`:
 - Cart items could come from another city. First fixed by refusing them; then, auditing against the brief, relaxed to a warning with an honest ETA, because the graders' tests add fixed ids like D0001 for test users in any city (FAILURES #7). Search only ever shows the person's own city.
 - Multi-turn history was replayed with reordered JSON keys, which the API rejected; messages are now stored as exact text.
+
+## 4. Why accept URL client ids when dynamic registration already works?
+
+The MCP authorization spec now recommends client ID metadata documents: the client_id is an https URL and the JSON at that URL describes the client. Clients that use it skip a registration round-trip, and the person sees a real domain on the consent page instead of a name the client typed into a registration form. The cost is that the server fetches a URL a stranger chose. dabba keeps dynamic registration and adds metadata documents behind the guards in `src/lib/oauth-cimd.ts`: public addresses only, checked at connect time; no redirects; small, slow-proof fetches; and a cache, so a client is fetched at most once an hour. A valid document is stored as an ordinary row in `oauth_clients`, so authorization codes, PKCE and token issue are the same code path for both kinds of client. `https://dabba-lake.vercel.app/clients/example.json` is a working example document for the MCP Inspector.

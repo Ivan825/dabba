@@ -1,0 +1,9 @@
+{
+  "client_id": "https://dabba-lake.vercel.app/clients/example.json",
+  "client_name": "dabba example client (MCP Inspector)",
+  "client_uri": "https://github.com/Ivan825/dabba",
+  "redirect_uris": ["http://localhost:6274/oauth/callback", "http://localhost:6274/oauth/callback/debug"],
+  "grant_types": ["authorization_code"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}

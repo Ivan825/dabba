@@ -1,6 +1,7 @@
 /**
- * A minimal OAuth 2.1 authorization server for MCP clients: dynamic client registration,
- * authorization code with PKCE (S256 only), public clients. The access token it issues is an
+ * A minimal OAuth 2.1 authorization server for MCP clients: dynamic client registration or a
+ * client ID metadata document (an https client_id, see oauth-cimd.ts), authorization code with
+ * PKCE (S256 only), public clients. The access token it issues is an
  * ordinary per-user Twiggy token, so /mcp and every guardrail behind it are unchanged.
  */
 import { createHash, randomBytes } from "node:crypto";
@@ -8,6 +9,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { createApiToken } from "@/lib/auth";
 import { sha256 } from "@/lib/ids";
+import { isMetadataClientId, resolveMetadataClient } from "@/lib/oauth-cimd";
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
 
@@ -21,6 +23,7 @@ export function metadata(base: string) {
     grant_types_supported: ["authorization_code"],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
+    client_id_metadata_document_supported: true,
     scopes_supported: ["twiggy"],
   };
 }
@@ -49,9 +52,21 @@ export async function registerClient(name: string, redirectUris: string[]) {
   return id;
 }
 
-export async function getClient(id: string) {
+export type OAuthClient = { id: string; name: string; redirectUris: string[]; metadataUrl?: string };
+
+/** A registered client, or one described by the metadata document its https client_id points at. */
+export async function findClient(id: string): Promise<{ client: OAuthClient } | { error: string }> {
+  if (isMetadataClientId(id)) {
+    const r = await resolveMetadataClient(id, validRedirectUri);
+    return "error" in r ? r : { client: { ...r, metadataUrl: id } };
+  }
   const [c] = await db.select().from(schema.oauthClients).where(eq(schema.oauthClients.id, id)).limit(1);
-  return c ?? null;
+  return c ? { client: { id: c.id, name: c.name, redirectUris: c.redirectUris } } : { error: "Unknown app." };
+}
+
+export async function getClient(id: string): Promise<OAuthClient | null> {
+  const r = await findClient(id);
+  return "client" in r ? r.client : null;
 }
 
 export async function issueCode(clientId: string, userId: string, redirectUri: string, codeChallenge: string) {
@@ -77,7 +92,8 @@ export async function exchangeCode(p: { code?: string; client_id?: string; redir
     if (row.clientId !== p.client_id || row.redirectUri !== p.redirect_uri) return { error: "invalid_grant", error_description: "The code was issued to a different client or redirect URI." } as TokenError;
     if (s256(p.code_verifier!) !== row.codeChallenge) return { error: "invalid_grant", error_description: "PKCE verification failed." } as TokenError;
     await tx.update(schema.oauthCodes).set({ usedAt: new Date() }).where(eq(schema.oauthCodes.codeHash, row.codeHash));
-    const client = await getClient(row.clientId);
+    // Read the stored name directly: no metadata fetch inside the transaction.
+    const [client] = await tx.select({ name: schema.oauthClients.name }).from(schema.oauthClients).where(eq(schema.oauthClients.id, row.clientId));
     const { token } = await createApiToken(row.userId, `OAuth · ${client?.name ?? "MCP client"}`);
     return { access_token: token };
   });

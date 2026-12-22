@@ -16,6 +16,10 @@ Anything that lets a client order an unsafe dish, place an order without a valid
 
 The live demo at https://dabba-lake.vercel.app and this repository: `/mcp`, the OAuth endpoints, `/api/*`, Genie, and the guardrails in `src/lib`. Please don't run load tests against the live demo; it runs on free tiers.
 
+## Fetching client metadata documents
+
+An OAuth client may use an `https://` URL as its client_id; the server then fetches that URL (`src/lib/oauth-cimd.ts`). Because a stranger picks the URL, the fetch is fenced: https only with a path and no credentials or query; every address the name resolves to must be public (checked inside the socket's own DNS lookup, so DNS rebinding can't swap in `127.0.0.1` or `169.254.169.254`); IP literals are refused; no redirects; 5 s timeout; 5 KB cap; JSON only; at most 20 fetches per host per minute. The document must name itself as its client_id, list valid redirect URIs and be a public client. The consent page shows the host that published the document and the place you'll be sent back to.
+
 ## How it is tested
 
 `pnpm redteam` runs the adversarial suite (`evals/redteam.ts`) against any deployment; the results are published on the app's Safety page.

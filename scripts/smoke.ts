@@ -28,6 +28,24 @@ for (const path of ["/.well-known/oauth-authorization-server", "/.well-known/oau
     return "200";
   });
 }
+if (BASE.startsWith("https://")) {
+  // The server fetches its own published example over the internet, through the SSRF-fenced path.
+  check("OAuth client ID metadata document", async () => {
+    const q = new URLSearchParams({
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+      client_id: `${BASE}/clients/example.json`,
+      redirect_uri: "http://localhost:6274/oauth/callback",
+    });
+    const good = await fetch(`${BASE}/oauth/authorize?${q}`, { redirect: "manual" });
+    ok(good.status >= 300 && good.status < 400 && (good.headers.get("location") ?? "").includes("/login"), `HTTP ${good.status}: client not accepted`);
+    q.set("redirect_uri", "https://evil.example/cb");
+    const bad = await (await fetch(`${BASE}/oauth/authorize?${q}`, { redirect: "manual" })).text();
+    ok(bad.includes("didn&#x27;t register") || bad.includes("didn't register"), "unregistered redirect not refused");
+    return "accepted; foreign redirect refused";
+  });
+}
 check("eval token → /mcp tools/list → search → preview", async () => {
   const { token } = await (await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 }) })).json();
   ok(token, "no token");

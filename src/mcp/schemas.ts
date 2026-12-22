@@ -45,8 +45,10 @@ export const searchOutput = z.looseObject({
     z.looseObject({
       ...restaurantCore,
       fastest_eta_minutes: z.number(),
+      serving_now_by_hours: z.boolean().describe("Whether the kitchen is within its stated hours now (IST). Only is_open decides ordering."),
+      late_night_kitchen: z.boolean().optional(),
       matching_dish_count: z.number(),
-      top_dishes: z.array(dish),
+      top_dishes: z.array(dish.extend({ why: z.string().describe("One-line reason this dish was suggested.") })),
     }),
   ),
   hidden_by_your_rules: z.record(z.string(), z.number()),

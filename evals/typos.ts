@@ -6,7 +6,7 @@
  *
  *   pnpm typos
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { pool } from "../src/db";
 import { loadCatalogue, searchRestaurants } from "../src/lib/commerce/catalogue";
 import { defaultAddress, type City } from "../src/lib/geo";

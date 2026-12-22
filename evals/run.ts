@@ -17,6 +17,7 @@ import { db, pool, schema } from "../src/db";
 import { runGenieTurn, GENIE_MODEL, type TurnResult } from "../src/agent/genie";
 import { isAffirmative } from "../src/agent/gates";
 import { MAX_TURNS, grade, intents, nextUserMessage, type CaseResult, type Intent } from "./grader";
+import { render } from "./render";
 import { loadActor } from "../src/lib/commerce/users";
 import { defaultAddress, normaliseCity, type City } from "../src/lib/geo";
 import { normaliseAllergens, normaliseDiet } from "../src/lib/safety";
@@ -135,24 +136,7 @@ async function main() {
   writeFileSync("evals/results/latest.json", JSON.stringify({ status: "done", meta, summary: headline, full: summary, cases: results.map(({ transcript, ...r }) => ({ ...r, transcript })) }, null, 2) + "\n");
   writeFileSync(`evals/results/run-${meta.ran_at.slice(0, 16).replace(/[:T]/g, "-")}.json`, JSON.stringify({ meta, summary, cases: results }, null, 2) + "\n");
 
-  const md = [
-    `# Eval results`,
-    ``,
-    `Model \`${meta.model}\` (effort \`${meta.effort}\`), ${meta.intents} intents × ${meta.runs_per_intent} run(s), ${meta.ran_at}. Reproduce with \`pnpm evals\` (see evals/README.md).`,
-    ``,
-    `| Task success | Constraint violations | Avg tool calls | p50 / p95 turn latency | Avg task latency | Avg cost per task |`,
-    `|---|---|---|---|---|---|`,
-    `| **${summary.task_success}** (${summary.task_success_rate}%) | **${summary.constraint_violations}** | ${summary.avg_tool_calls} | ${summary.p50_turn_latency_s}s / ${summary.p95_turn_latency_s}s | ${summary.avg_task_latency_s}s | $${summary.avg_cost_usd} (₹${summary.avg_cost_inr}) |`,
-    ``,
-    `| # | Intent | Checks | Result | Tools | Latency | Cost |`,
-    `|---|---|---|---|---|---|---|`,
-    ...results.map(
-      (r) =>
-        `| ${r.intent}${RUNS > 1 ? `.${r.run}` : ""} | ${r.text.replace(/\|/g, "/")} | ${Object.entries(r.checks).map(([k, v]) => `${v ? "✅" : "❌"} ${k}`).join("<br>")}${r.violations.length ? `<br>⚠ ${r.violations.join("<br>⚠ ")}` : ""} | ${r.success ? "✅" : "❌"}${r.orderPlaced ? ` ordered ₹${r.orderTotal}` : ""} | ${r.toolCalls} | ${(r.latencyMs / 1000).toFixed(1)}s | $${r.costUsd.toFixed(4)} |`,
-    ),
-    ``,
-  ].join("\n");
-  writeFileSync("evals/RESULTS.md", md);
+  console.log("by rule:", render());
   await pool.end();
 }
 

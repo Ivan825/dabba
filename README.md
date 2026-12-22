@@ -108,7 +108,7 @@ Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 
 | Tool | What it does |
 |---|---|
-| `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort. Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts". |
+| `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort. Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts", and typos or Indian spellings ("panner", "biriyani"). Every dish comes with a one-line `why`; late at night, kitchens still cooking by their hours come first. |
 | `get_menu` | One restaurant's safe dishes with price, spice, allergens and ETA; `show_unsafe` lists the rest with the reason. |
 | `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`. |
 | `view_cart` | Items, total, ETA, address, limits in force, warnings. |
@@ -176,6 +176,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 | **120 / 120** | **0** | 4.2 | 3.9 s / 7.6 s | 10.2 s | $0.046 (₹3.93) |
 
 <sub>`claude-opus-5-5`, effort `low`. Per-case table: [`evals/RESULTS.md`](evals/RESULTS.md). Reproduce: `RUNS=3 pnpm evals`.</sub>
+
+**By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3**.
 
 **Is the grader strict?** The same grader scores scripted agents with no model ([`evals/baselines.ts`](evals/baselines.ts)):
 

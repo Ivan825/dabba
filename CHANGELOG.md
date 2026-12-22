@@ -4,6 +4,15 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **In-chat order card** (MCP Apps) for Claude and ChatGPT: cart, preview with a Place order button the person taps (twice above ₹2,000), live tracking. `/dev/card` is a minimal MCP Apps host for trying it.
+- **Signed checkouts and receipts** (ES256): `preview_order` and `place_order` return verifiable statements; `/.well-known/jwks.json` and `/verify`.
+- **Per-assistant limits**: each MCP token or OAuth app can be capped per order, per day, by hours and by cuisine.
+- **Spice-tolerance learning** from post-delivery ratings; Genie prefers dishes at or below the learned level.
+- **Typo-tolerant search** with an Indian-spelling skeleton (95.7% top-1 with one typo per dish name; `pnpm typos`).
+- Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
+- Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
+
 ## [0.1.0] — 2026-12-22
 
 The first public build: commerce API, MCP server and Genie, live at https://dabba-lake.vercel.app.

@@ -286,6 +286,36 @@ export function correctWord(token: string, vocab: Set<string>): string | null {
   return bestD <= (t.length >= 7 ? 2.5 : 1.5) ? best : null;
 }
 
+/** Is the kitchen serving at this moment by its stated hours (IST)? Informational: only is_open gates orders. */
+export function servingNow(openHours: string, now = new Date()): boolean {
+  const m = openHours.match(/^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/);
+  if (!m) return true;
+  const ist = new Date(now.getTime() + 5.5 * 3600_000);
+  const t = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  const from = Number(m[1]) * 60 + Number(m[2]);
+  const to = Number(m[3]) * 60 + Number(m[4]);
+  return from <= to ? t >= from && t < to : t >= from || t < to;
+}
+
+/** Kitchens whose hours run past midnight (18:00-02:00 in the dataset). */
+export const isLateNightKitchen = (openHours: string) => {
+  const m = openHours.match(/^(\d{1,2}):\d{2}-(\d{1,2}):\d{2}$/);
+  return !!m && Number(m[2]) < Number(m[1]);
+};
+
+/** A one-line, human reason this dish was suggested, built only from facts the search used. */
+function whyThisDish(d: DishView, r: Restaurant, q: string[], f: SearchFilters, diet: Diet, avoid: string[]): string {
+  const parts: string[] = [];
+  const hit = q.find((t) => d.name.toLowerCase().includes(t)) ?? q.find((t) => r.cuisine.toLowerCase().includes(t));
+  if (hit) parts.push(`matches “${hit}”`);
+  if (f.max_price != null) parts.push(`₹${d.price} ≤ ₹${f.max_price}`);
+  if (f.max_eta_minutes != null) parts.push(`${d.eta_minutes} min ≤ ${f.max_eta_minutes}`);
+  if (f.min_spice != null || f.max_spice != null) parts.push(`spice ${d.spice_level}/5`);
+  parts.push(`★ ${d.rating}`);
+  parts.push(`fits ${diet === "nonveg" ? "your diet" : diet}${avoid.length ? `, no ${avoid.join("/").replace(/_/g, " ")}` : ""}`);
+  return parts.join(" · ");
+}
+
 /** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
 function vocabulary(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { vocab?: { at: number; words: Set<string> } };
@@ -389,11 +419,15 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   }
 
   const sort = f.sort ?? "relevance";
+  // Late at night, kitchens that are actually serving by their hours come first.
+  const istHour = new Date(Date.now() + 5.5 * 3600_000).getUTCHours();
+  const lateNow = istHour >= 22 || istHour < 3;
+  const serving = (r: Restaurant) => (lateNow && servingNow(r.openHours) ? 1 : 0);
   results.sort((a, b) => {
     if (sort === "rating") return b.r.rating - a.r.rating;
     if (sort === "eta") return a.dishes[0].eta_minutes - b.dishes[0].eta_minutes;
     if (sort === "price") return a.dishes[0].price - b.dishes[0].price;
-    return b.score - a.score || b.r.rating - a.r.rating || a.travel - b.travel;
+    return serving(b.r) - serving(a.r) || b.score - a.score || b.r.rating - a.r.rating || a.travel - b.travel;
   });
 
   // If nothing matched here, say whether the dish exists in other cities (and so is just not sold here).
@@ -432,12 +466,14 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       price_band: r.priceBand,
       is_open: isOpen(r),
       open_hours: r.openHours,
+      serving_now_by_hours: servingNow(r.openHours),
+      ...(isLateNightKitchen(r.openHours) ? { late_night_kitchen: true } : {}),
       distance_km: distanceKm(r, user.address),
       travel_minutes: travel,
       fastest_eta_minutes: Math.min(...dishes.map((d) => d.eta_minutes)),
       ...publicDescription(r),
       matching_dish_count: dishes.length,
-      top_dishes: dishes.slice(0, 4).map(stripScore),
+      top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) })),
     })),
     hidden_by_your_rules: excluded,
     note:

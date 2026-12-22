@@ -70,7 +70,7 @@ export function suggestionHint(slot: ReturnType<typeof mealSlot>, w: Weather | n
     lunch: "lunch: thalis, biryani and rice meals are popular",
     "evening snacks": "evening: street food and chaat are popular",
     dinner: "dinner: North Indian, biryani and Chinese are popular",
-    "late night": "late night: quick-prep dishes and desserts are popular",
+    "late night": "late night: only some kitchens are still cooking; prefer restaurants with late_night_kitchen or serving_now_by_hours true, and say so",
   };
   parts.push(bySlot[slot]);
   return parts.join("; ");

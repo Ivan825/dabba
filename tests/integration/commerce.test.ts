@@ -65,6 +65,18 @@ describe("search", () => {
     }
   });
 
+  it("explains every suggestion in one line", async () => {
+    const res = await searchRestaurants(veg, { query: "paneer", max_price: 300, limit: 5 });
+    for (const r of res.restaurants) {
+      expect(typeof r.serving_now_by_hours).toBe("boolean");
+      for (const d of r.top_dishes) {
+        expect(d.why).toMatch(/matches “paneer”/);
+        expect(d.why).toMatch(/≤ ₹300/);
+        expect(d.why).toMatch(/fits veg, no peanut/);
+      }
+    }
+  });
+
   it("filters by price, ETA and spice, and every ETA is prep + travel", async () => {
     const res = await searchRestaurants(veg, { max_price: 300, max_eta_minutes: 30, min_spice: 4, limit: 20 });
     for (const r of res.restaurants) {

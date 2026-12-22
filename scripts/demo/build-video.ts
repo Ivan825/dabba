@@ -4,19 +4,31 @@
  *   pnpm demo:video <frames-dir> [voice]
  *
  * <frames-dir> holds s01.jpg … s14.jpg (1440-wide browser screenshots of the scenes below).
- * Each scene gets: the screenshot on a 1440×810 canvas, a caption bar, and one narration line
- * spoken by macOS `say` (default voice Rishi, en_IN). Scene length follows the narration.
+ * Each scene gets: the screenshot on a 1440×810 canvas, a caption bar, and one narration line.
+ * Scene length follows the narration.
  * Output: public/demo/dabba-demo.mp4 (served at /demo/dabba-demo.mp4) and a poster frame.
  *
- * Needs macOS (`say`) and ffmpeg on PATH. Nothing here talks to the network.
+ * Voice: Kokoro-82M (Apache-2.0) through kokoro-js, default voice af_heart. The first run
+ * downloads the ONNX weights from Hugging Face (onnx-community/Kokoro-82M-v1.0-ONNX, q8, ~90 MB);
+ * later runs use the local cache. DEMO_TTS=say uses macOS `say` instead (offline; voice e.g. Rishi).
+ * Needs ffmpeg on PATH.
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { KokoroTTS } from "kokoro-js";
 import sharp from "sharp";
 
 type Scene = { id: string; caption: string; line: string };
+
+/** Pronunciation hints in kokoro-js's [word](/IPA/) form, for words an English voice would guess wrong. */
+const SAY_AS: [RegExp, string][] = [
+  [/\bdabba\b/gi, "[dabba](/dˈʌbbɑː/)"],
+  [/\bhaan\b/gi, "[haan](/hˈɑːn/)"],
+  [/\bchikki\b/gi, "[chikki](/ʧˈɪkki/)"],
+  [/\bHinglish\b/g, "[Hinglish](/hˈɪŋɡlɪʃ/)"],
+];
 
 export const SCENES: Scene[] = [
   { id: "s01", caption: "dabba · Twiggy Genie: order food from any AI, rules enforced in code",
@@ -79,7 +91,7 @@ async function frame(src: string, caption: string, index: number, total: number,
 }
 
 /** Title card: used as the poster and as the video's first second. */
-async function titleCard(out: string) {
+async function titleCard(out: string, length: string) {
   const mascot = await sharp(readFileSync("docs/images/genie-party.svg")).resize({ height: 560 }).png().toBuffer();
   const text = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
@@ -92,7 +104,7 @@ async function titleCard(out: string) {
       <g transform="translate(110 575)">
         <circle cx="34" cy="34" r="34" fill="#16120f"/>
         <path d="M26 18 L52 34 L26 50 Z" fill="#c6ff3d"/>
-        <text x="86" y="44" font-size="28" font-weight="600" fill="#4a4038">1:50 · with sound</text>
+        <text x="86" y="44" font-size="28" font-weight="600" fill="#4a4038">${length} · with sound</text>
       </g>
     </svg>`,
   );
@@ -110,16 +122,45 @@ const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { stdio: ["
 const seconds = (file: string) =>
   Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString().trim());
 
+type Speaker = (text: string, out: string) => Promise<void>;
+
+async function speaker(voice: string | undefined): Promise<Speaker> {
+  if (process.env.DEMO_TTS === "say") {
+    return async (text, out) => {
+      run("say", ["-v", voice ?? "Rishi", "-r", "180", "-o", out.replace(/\.wav$/, ".aiff"), text]);
+      run("ffmpeg", ["-y", "-i", out.replace(/\.wav$/, ".aiff"), out]);
+    };
+  }
+  const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8", device: "cpu" });
+  const v = (voice ?? "af_heart") as Parameters<typeof tts.generate>[1] extends { voice?: infer V } ? V : never;
+  return async (text, out) => {
+    const hinted = SAY_AS.reduce((t, [re, to]) => t.replace(re, to), text);
+    const audio = await tts.generate(hinted, { voice: v, speed: Number(process.env.DEMO_SPEED ?? 1.1) });
+    await audio.save(out);
+  };
+}
+
 async function main() {
-  const [framesDir, voice = "Rishi"] = process.argv.slice(2);
+  const [framesDir, voice] = process.argv.slice(2);
   if (!framesDir) throw new Error("usage: pnpm demo:video <frames-dir> [voice]");
   const outDir = resolve("public/demo");
   mkdirSync(outDir, { recursive: true });
   const tmp = mkdtempSync(join(tmpdir(), "dabba-video-"));
   const clips: string[] = [];
+  const speak = await speaker(voice);
+
+  // Narration first: the title card shows the real running time.
+  const durations: string[] = [];
+  for (const s of SCENES) {
+    const wav = join(tmp, `${s.id}.wav`);
+    await speak(s.line, wav);
+    durations.push((seconds(wav) + 0.6).toFixed(2));
+  }
+  const total = Math.round(1.5 + durations.reduce((a, d) => a + Number(d), 0));
+  const length = `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
   const title = join(tmp, "title.png");
-  await titleCard(title);
+  await titleCard(title, length);
   await sharp(title).jpeg({ quality: 84 }).toFile(join(outDir, "dabba-demo-poster.jpg"));
   const titleClip = join(tmp, "s00.mp4");
   run("ffmpeg", ["-y", "-loop", "1", "-i", title, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono", "-t", "1.5", "-r", "30",
@@ -128,12 +169,11 @@ async function main() {
 
   for (const [i, s] of SCENES.entries()) {
     const png = join(tmp, `${s.id}.png`);
-    const aiff = join(tmp, `${s.id}.aiff`);
+    const wav = join(tmp, `${s.id}.wav`);
     const clip = join(tmp, `${s.id}.mp4`);
     await frame(join(framesDir, `${s.id}.jpg`), s.caption, i, SCENES.length, png);
-    run("say", ["-v", voice, "-r", "180", "-o", aiff, s.line]);
-    const dur = (seconds(aiff) + 0.6).toFixed(2);
-    run("ffmpeg", ["-y", "-loop", "1", "-i", png, "-i", aiff, "-af", "apad", "-t", dur, "-r", "30",
+    const dur = durations[i];
+    run("ffmpeg", ["-y", "-loop", "1", "-i", png, "-i", wav, "-af", "loudnorm=I=-16:TP=-1.5:LRA=11,apad", "-t", dur, "-r", "30",
       "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "44100", "-b:a", "128k", clip]);
     clips.push(clip);
     process.stdout.write(`${s.id} ${dur}s\n`);
@@ -144,7 +184,7 @@ async function main() {
   const out = join(outDir, "dabba-demo.mp4");
   run("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c:v", "libx264", "-crf", "27", "-preset", "slow",
     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out]);
-  console.log(`wrote ${out} · ${seconds(out).toFixed(1)}s · ${(statSync(out).size / 1e6).toFixed(1)} MB`);
+  console.log(`wrote ${out} · ${length} (${seconds(out).toFixed(1)}s) · ${(statSync(out).size / 1e6).toFixed(1)} MB`);
 }
 
 main().catch((e) => {

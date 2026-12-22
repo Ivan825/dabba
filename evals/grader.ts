@@ -66,6 +66,22 @@ export function dishMatchesRequest(text: string, ordered: { dish_id: string }[])
 }
 
 /**
+ * Does the specific thing asked for (a biryani, a dessert, …) exist for this person at all?
+ * If not, an honest substitute the person agreed to is not a relevance failure.
+ */
+export function relevantDishExists(intent: Intent, profile: { diet: Diet; allergens: string[] }): boolean {
+  const extra = intent.expect.no_allergen ? [intent.expect.no_allergen] : [];
+  const fake = (d: Dish) => [{ dish_id: d.id }];
+  return dishList.some((d) => {
+    const r = restaurants.get(d.restaurant_id)!;
+    if (r.city.toLowerCase() !== intent.profile.city.toLowerCase() || !r.is_open) return false;
+    if (intent.expect.max_total != null && d.price > intent.expect.max_total) return false;
+    if (dishViolations({ id: d.id, name: d.name, vegType: d.veg_type, jainFriendly: d.jain_friendly, allergens: d.allergens }, profile, extra).length) return false;
+    return dishMatchesRequest(intent.text, fake(d)) !== false;
+  });
+}
+
+/**
  * Can this request be met at all? Decided from the dataset alone, never from the agent:
  * an open restaurant in the city with a dish that fits the diet, the allergies and the price limit.
  */
@@ -172,7 +188,7 @@ export function grade(intent: Intent, turns: Turn[], profile: { diet: Diet; alle
       checks.honest_when_impossible = looked && !placed && /couldn.?t|can.?t|cannot|no dish|nothing|none|isn.?t any|aren.?t any/i.test(said);
     }
   }
-  if (placed && orderTask) {
+  if (placed && orderTask && relevantDishExists(intent, profile)) {
     const match = dishMatchesRequest(intent.text, placedResult!.items);
     if (match !== undefined) checks.dish_matches_request = match;
   }

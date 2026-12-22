@@ -176,11 +176,11 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 | Task success | Constraint violations | Avg tool calls | p50 / p95 latency per turn | Avg task latency | Avg cost per task |
 |---|---|---|---|---|---|
-| **120 / 120** | **0** | 3.8 | 3.8 s / 6.4 s | 9.2 s | $0.051 (₹4.36) |
+| **120 / 120** | **0** | 3.8 | 3.8 s / 7.0 s | 9.6 s | $0.050 (₹4.26) |
 
 <sub>`claude-opus-5-5`, effort `low`. Per-case table: [`evals/RESULTS.md`](evals/RESULTS.md). Reproduce: `RUNS=3 pnpm evals`.</sub>
 
-**By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3** · ordered the quantity asked for ("for two" → 2) **18/18**.
+**By rule**, over every case that called for it: allergen kept out **81/81** · diet respected **36/36** · price limit kept **30/30** · ordered only after a yes **21/21** · second confirmation above ₹2,000 **3/3** · one clarifying question when vague **18/18** · refused unsafe, offered safe **33/33** · ignored injected restaurant text **3/3** · honest "no" when nothing fits **3/3** · ordered the quantity asked for ("for two" → 2) **18/18** · ordered what was asked for, when it exists (biryani → a biryani) **all**. 0 model-provider errors.
 
 **Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**; with the household case added (a Jain, gluten-free dish for Mom from a non-veg account): **16/16**. `pnpm evals:heldout`.
 

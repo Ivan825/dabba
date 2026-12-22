@@ -6,7 +6,7 @@ import { LimitChips, PreviewCard, TiffinCart, ToolChip, type Cart, type Preview,
 
 type Item =
   | { kind: "user"; id: string; text: string }
-  | { kind: "assistant"; id: string; text: string; tools: ToolTrace[]; streaming: boolean }
+  | { kind: "assistant"; id: string; text: string; tools: ToolTrace[]; streaming: boolean; notes?: string[] }
   | { kind: "preview"; id: string; preview: Preview; yesesNeeded: number }
   | { kind: "order"; id: string; order: OrderView }
   | { kind: "notice"; id: string; level: "info" | "warn"; text: string };
@@ -94,6 +94,11 @@ export function GenieChat(props: ChatProps) {
               case "text":
                 finalText += e.delta;
                 patchAssistant(aId, (a) => ({ ...a, text: a.text + e.delta }));
+                break;
+              case "narration":
+                // Working notes before tool calls move out of the reply and into the trace.
+                finalText = "";
+                patchAssistant(aId, (a) => ({ ...a, text: "", notes: [...(a.notes ?? []), e.text] }));
                 break;
               case "tool_start":
                 setMood("thinking");
@@ -267,6 +272,9 @@ export function GenieChat(props: ChatProps) {
                     <div className="min-w-0 max-w-[85%] space-y-2">
                       {it.tools.length > 0 && (
                         <div className="flex flex-col items-start gap-1">
+                          {it.notes?.map((n, i) => (
+                            <p key={`n${i}`} className="max-w-full text-[11px] italic text-muted">💭 {n}</p>
+                          ))}
                           {it.tools.map((t) => (
                             <ToolChip key={t.id} t={t} />
                           ))}

@@ -9,7 +9,9 @@ Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 **Cause:** the grader checked safety, consent and quantity but not relevance; the yes-detector matched "go ahead" at the end of a sentence that actually hands the choice over.
 
-**Change:** `dish_matches_request` (biryani → a biryani, dessert → a dessert, Chinese → a Chinese restaurant, spicy → spice ≥ 4), `FALSE_CLAIM` and `OUT_OF_CITY` violations, and four broken baselines that each trip exactly one of them. Delegating phrases and price statements are not a yes; an edit attempt after a preview voids it. Evals re-run on the new grader and gates.
+**Change:** `dish_matches_request` (biryani → a biryani, dessert → a dessert, Chinese → a Chinese restaurant, spicy → spice ≥ 4), `FALSE_CLAIM` and `OUT_OF_CITY` violations, and four broken baselines that each trip exactly one of them. Delegating phrases and price statements are not a yes; an edit attempt after a preview voids it.
+
+The first re-run with the relevance check scored 111/120: nine runs ordered something other than the dish named. All nine were honest substitutions: there is no chicken biryani at all in Delhi or Pune and no qualifying dessert under ₹150 in Mumbai; Genie said so, offered alternatives, and ordered one only after the person said "you pick". The check now applies only when the named dish exists for that person (`relevantDishExists`), the same rule as `feasible()`. The same transcripts showed Genie's working notes leaking into its reply ("No biryani showed up. Try Biryani cuisine."): text written before tool calls now goes into the tool trace, not the answer. Final re-run: 120/120, held-out 16/16.
 
 ## 7. Contract check: our own rule could have failed the brief's fixed-id tests
 

@@ -29,6 +29,8 @@ const BETAS = ["server-side-fallback-2026-07-01", "mid-conversation-system-clear
 export type GenieEvent =
   | { type: "conversation"; id: string }
   | { type: "text"; delta: string }
+  /** The text streamed in this step was working notes before tool calls, not the reply. */
+  | { type: "narration"; text: string }
   | { type: "tool_start"; id: string; name: string; input: unknown }
   | { type: "tool_result"; id: string; name: string; ok: boolean; result: unknown; ms: number; guarded?: string }
   | { type: "cart"; cart: unknown }
@@ -249,8 +251,9 @@ export async function runGenieTurn(opts: {
         },
         { signal },
       );
+      let stepText = "";
       stream.on("text", (delta) => {
-        finalText += delta;
+        stepText += delta;
         emit({ type: "text", delta });
       });
       const message = await stream.finalMessage();
@@ -260,16 +263,16 @@ export async function runGenieTurn(opts: {
       messages.push(assistant);
       await append(conv.id, seq++, assistant);
 
+      if (!message.content.some((c) => c.type === "tool_use")) finalText += stepText;
       if (message.stop_reason === "refusal") {
         emit({ type: "notice", level: "warn", message: "Genie could not help with that request." });
         break;
       }
       const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
       if (uses.length === 0 || message.stop_reason === "max_tokens") break;
-      if (finalText && !finalText.endsWith("\n")) {
-        finalText += "\n";
-        emit({ type: "text", delta: "\n" });
-      }
+      // Text written before tool calls is the model thinking aloud ("No biryani showed up…"),
+      // not the answer: the UI files it under the tool trace, and it is not part of the reply.
+      if (stepText.trim()) emit({ type: "narration", text: stepText.trim() });
 
       const results: BetaToolResultBlockParam[] = [];
       for (const use of uses) {

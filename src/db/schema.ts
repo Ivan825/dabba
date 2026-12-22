@@ -289,3 +289,54 @@ export const llmUsage = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
+
+// ─── Genie conversations ─────────────────────────────────────────────────────
+
+/** What the code (not the model) knows about the order being confirmed in this conversation. */
+export type PendingConfirmation = {
+  confirmationId: string;
+  total: number;
+  requiredAcks: string[];
+  /** Explicit yeses from the person since this preview was shown. */
+  yeses: number;
+  /** Message seq of the preview, so a yes must come after it. */
+  previewSeq: number;
+};
+
+/** Limits the person stated in this conversation ("no peanuts", "under ₹300"). They only tighten. */
+export type SessionLimits = { avoidAllergens?: string[]; maxTotal?: number };
+
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull().default("New order"),
+    pending: jsonb("pending").$type<PendingConfirmation | null>(),
+    limits: jsonb("limits").$type<SessionLimits>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("conversations_user_idx").on(t.userId, t.updatedAt)],
+);
+
+/**
+ * The conversation exactly as sent to Claude: append-only, so earlier turns (and the
+ * thinking blocks in them) are never edited and the prompt cache stays valid.
+ */
+export const conversationMessages = pgTable(
+  "conversation_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    role: text("role").$type<"user" | "assistant">().notNull(),
+    content: jsonb("content").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("conversation_messages_seq_idx").on(t.conversationId, t.seq)],
+);

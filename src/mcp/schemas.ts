@@ -44,6 +44,10 @@ const restaurantCore = {
 
 export const searchOutput = z.looseObject({
   unchecked_allergens: uncheckedAllergens,
+  no_dish_matches_query: z
+    .boolean()
+    .optional()
+    .describe("True when restaurants matched only by name and no dish matches what was asked for (e.g. every biryani is hidden by the person's diet)."),
   city: z.string().nullable(),
   not_sold_here_but_in: z.array(z.object({ city: z.string(), restaurants: z.number() })).optional(),
   closest_if_you_relax: z

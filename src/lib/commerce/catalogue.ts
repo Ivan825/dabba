@@ -221,6 +221,17 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   return { tokens: tokens(text), filters, boostHealthy };
 }
 
+const hits = (qTokens: string[], words: string[]) =>
+  qTokens.map(stem).some((q) => words.some((w) => w === q || (q.length >= 4 && w.startsWith(q))));
+
+/** What a search matched on for this restaurant: a dish name, its cuisine, or only its name. */
+function matchedOn(qTokens: string[], dishNames: string[], r: Restaurant): "dish" | "cuisine" | "restaurant_name" | null {
+  if (!qTokens.length) return null;
+  if (dishNames.some((n) => hits(qTokens, tokens(n).map(stem)))) return "dish";
+  if (hits(qTokens, tokens(r.cuisine).map(stem))) return "cuisine";
+  return "restaurant_name";
+}
+
 function matchScore(qTokens: string[], dish: Dish, r: Restaurant): number {
   if (qTokens.length === 0) return 1;
   const dishWords = tokens(dish.name).map(stem);
@@ -441,13 +452,20 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     return serving(b.r) - serving(a.r) || b.score - a.score || b.r.rating - a.r.rating || a.travel - b.travel;
   });
 
+  // A restaurant named "Biryani Express" can match "biryani" when no dish it lists is a biryani
+  // (none sold here, or all hidden by the person's rules): say so, instead of letting its desserts
+  // pass for a match.
+  const onlyNameMatches = qTokens.length > 0 && results.length > 0 && results.every(({ r, dishes }) => matchedOn(qTokens, dishes.map((d) => d.name), r) === "restaurant_name");
+
   // If nothing matched here, say whether the dish exists in other cities (and so is just not sold here).
   let elsewhere: { city: string; restaurants: number }[] | undefined;
-  if (results.length === 0 && qTokens.length > 0) {
+  if ((results.length === 0 || onlyNameMatches) && qTokens.length > 0) {
     const counts = new Map<string, number>();
     for (const r of cat.restaurants.values()) {
       if (r.city === city) continue;
-      if ((cat.dishesByRestaurant.get(r.id) ?? []).some((d) => matchScore(qTokens, d, r) > 0)) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
+      const dishes = cat.dishesByRestaurant.get(r.id) ?? [];
+      const sold = onlyNameMatches ? dishes.some((d) => hits(qTokens, tokens(d.name).map(stem))) : dishes.some((d) => matchScore(qTokens, d, r) > 0);
+      if (sold) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
     }
     if (counts.size) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
   }
@@ -507,6 +525,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...(f.max_spice != null ? { max_spice: f.max_spice } : {}),
     },
     count: results.length,
+    ...(onlyNameMatches ? { no_dish_matches_query: true } : {}),
     restaurants: results.slice(0, limit).map(({ r, dishes, travel }) => ({
       restaurant_id: r.id,
       name: r.name,
@@ -523,6 +542,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       fastest_eta_minutes: Math.min(...dishes.map((d) => d.eta_minutes)),
       ...publicDescription(r),
       matching_dish_count: dishes.length,
+      ...(qTokens.length ? { matched_on: matchedOn(qTokens, dishes.map((d) => d.name), r) } : {}),
       top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) })),
     })),
     hidden_by_your_rules: excluded,
@@ -531,7 +551,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
         ? elsewhere && Object.values(excluded).every((n) => n === 0)
           ? `Nothing like that is sold in ${city}; it is only on menus in ${elsewhere.map((e) => e.city).join(", ")}. Twiggy delivers within a city, so suggest something similar that is sold in ${city}.`
           : explainEmpty(excluded, diet, avoid)
-        : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
+        : onlyNameMatches
+          ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}. These restaurants are listed only because their name matches; their dishes are not what was asked for. Say that plainly before suggesting anything.`
+          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
   };
 }
 

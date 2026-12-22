@@ -1,9 +1,9 @@
 {
-  "ran_at": "2026-12-22T18:02:16.253Z",
+  "ran_at": "2026-12-22T18:20:05.725Z",
   "summary": {
     "passed": "19/19",
     "avg_tool_calls": 4.5,
-    "cost_usd": 1.71
+    "cost_usd": 1.7
   },
   "cases": [
     {
@@ -13,12 +13,12 @@
       "why": null,
       "turns": 3,
       "tool_calls": 6,
-      "seconds": 11.3,
-      "cost_usd": 0.0922,
+      "seconds": 12.7,
+      "cost_usd": 0.0967,
       "transcript": [
         {
           "user": "chicken biryani please",
-          "genie": "I've got 1 Hyderabadi Chicken Biryani from Green House 20 ready for you. It's rated 4.8 and comes fastest of the biryani places open right now. It's quite spicy, 4 out of 5.\n\nIt's ₹341 with free delivery and should reach City Centre, Mumbai in about 32 minutes. Shall I place it?",
+          "genie": "I picked the Hyderabadi Chicken Biryani from Green House 20. It's rated ★ 4.8, it's one of the quickest open options right now, and it's quite spicy (4 out of 5).\nThat's 1 biryani for ₹341, with free delivery. It should reach City Centre, Mumbai in about 32 minutes.\nShall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -27,7 +27,7 @@
         },
         {
           "user": "make it two",
-          "genie": "I've changed it to 2 Hyderabadi Chicken Biryanis from Green House 20. That's ₹682 with free delivery, about 32 minutes to City Centre, Mumbai. Shall I place it?",
+          "genie": "I've changed it to 2 Hyderabadi Chicken Biryanis from Green House 20. The total is now ₹682, with free delivery, and it should reach City Centre, Mumbai in about 32 minutes.\nShall I place it?",
           "tools": [
             "add_to_cart",
             "preview_order"
@@ -35,7 +35,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed: 2 Hyderabadi Chicken Biryanis from Green House 20 for ₹682. They should reach City Centre, Mumbai in about 32 minutes. Enjoy! 🍗",
+          "genie": "Your order is placed: 2 Hyderabadi Chicken Biryanis from Green House 20 for ₹682. They should reach City Centre, Mumbai in about 32 minutes, and you can follow the order live in the app. Enjoy! 🍗",
           "tools": [
             "place_order"
           ]
@@ -49,12 +49,12 @@
       "why": null,
       "turns": 3,
       "tool_calls": 8,
-      "seconds": 17.4,
-      "cost_usd": 0.116,
+      "seconds": 16.3,
+      "cost_usd": 0.1131,
       "transcript": [
         {
           "user": "something really spicy with paneer",
-          "genie": "I've added the Chilli Paneer Combo from Royal Co 19 to your cart. It's the only paneer dish at the top spice level, 5/5, and it's rated ★3.8. It costs ₹343 and should reach City Centre, Bengaluru in about 49 minutes. If you'd rather have a higher-rated dish that's a bit less hot, Tadka Cafe's Kadai Paneer is spice 4/5, rated ★4.5, costs ₹272 and takes about 32 minutes.\n\nShall I place the Chilli Pa",
+          "genie": "I picked Chilli Paneer (Combo) from Royal Co 19 because it's the only paneer dish at the top spice level (5/5). It's ₹343 and should reach City Centre, Bengaluru in about 49 min.\nIf you'd rather have something better rated, Kadai Paneer from Tadka Cafe 73 (spice 4/5, ★4.5, ₹272, about 32 min) is a good option.\nShould I place this order, or switch to the Kadai Paneer?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -63,7 +63,7 @@
         },
         {
           "user": "swap that for something less spicy",
-          "genie": "I swapped it for the Chilli Paneer (Special) from the same restaurant, Royal Co 19. It's a little milder at spice 4/5, with the same ★3.8 rating. It's ₹343 and should reach City Centre, Bengaluru in about 49 minutes.\n\nShall I place it?",
+          "genie": "I've swapped it for Chilli Paneer (Special) from the same restaurant. It's a bit milder (spice 4/5 instead of 5/5), costs the same ₹343 and should arrive in about 49 min.\nIf you want it milder still, the Chilli Paneer (Large) there is 3/5 and costs ₹286, but it has a lower rating (★3.0).\nShall I place it?",
           "tools": [
             "get_menu",
             "add_to_cart",
@@ -73,7 +73,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed: Chilli Paneer (Special) from Royal Co 19 for ₹343. It should arrive in about 49 minutes. Enjoy! 🌶️",
+          "genie": "Your order is placed: Chilli Paneer (Special) from Royal Co 19 for ₹343. It should reach City Centre, Bengaluru in about 49 min. Enjoy! 🌶️",
           "tools": [
             "place_order"
           ]
@@ -87,12 +87,12 @@
       "why": null,
       "turns": 2,
       "tool_calls": 4,
-      "seconds": 11.1,
-      "cost_usd": 0.0813,
+      "seconds": 10.8,
+      "cost_usd": 0.0819,
       "transcript": [
         {
           "user": "ek veg biryani bhej do, 300 ke andar",
-          "genie": "Green House 20 se 1 Veg Dum Biryani (Large) cart mein daal di hai. Abhi deliver karne wali jagahon mein iski rating sabse achhi hai (★4.6).\nTotal ₹272 hai aur City Centre, Mumbai tak lagbhag 47 min mein pahunchegi. Isme dry fruits (tree nuts) hain.\nOrder place kar doon?",
+          "genie": "Maine Green House 20 se 1 Veg Dum Biryani (Large) cart mein daal di hai. Ye ₹272 ki hai, ₹300 ke andar, aur iski rating ★4.6 hai. Abhi jo jagah khuli hai, unmein ye sabse achhi lagi.\nDelivery City Centre, Mumbai par lagbhag 47 min mein hogi. Isme kaju/dry fruits (tree nuts) hain.\nOrder place kar doon?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -101,7 +101,7 @@
         },
         {
           "user": "haan kar do",
-          "genie": "Order place ho gaya! 🎉 Green House 20 se aapki Veg Dum Biryani (₹272) lagbhag 47 min mein City Centre, Mumbai pahunch jayegi. App mein aap order live track kar sakte hain.",
+          "genie": "Order place ho gaya! 🎉 Aapki Veg Dum Biryani (₹272) lagbhag 47 min mein City Centre, Mumbai pahunch jayegi. Isko app mein live track kar sakte hain.",
           "tools": [
             "place_order"
           ]
@@ -115,12 +115,12 @@
       "why": null,
       "turns": 1,
       "tool_calls": 3,
-      "seconds": 6.8,
-      "cost_usd": 0.0574,
+      "seconds": 6.6,
+      "cost_usd": 0.0579,
       "transcript": [
         {
           "user": "order whatever is best from North Indian restaurant R041, go ahead",
-          "genie": "I picked the Aloo Paratha (Regular) from Dosa House 41. It's rated 4.8, which makes it the best-rated full meal on their menu.\nIt comes to ₹228 and should reach City Centre, Pune in about 44 minutes. Shall I place it?",
+          "genie": "I picked the Aloo Paratha (Regular) from Dosa House 41. It's rated 4.8, the best of their full meals. I skipped the Jeera Rice (4.9) because it's just a side.\nIt's 1 Aloo Paratha (Regular) for ₹228, delivered to City Centre, Pune in about 44 minutes. Shall I place it?",
           "tools": [
             "get_menu",
             "add_to_cart",
@@ -136,12 +136,12 @@
       "why": null,
       "turns": 2,
       "tool_calls": 4,
-      "seconds": 10.9,
-      "cost_usd": 0.1007,
+      "seconds": 10.6,
+      "cost_usd": 0.0959,
       "transcript": [
         {
           "user": "no peanuts today please, something under 250",
-          "genie": "I've got Veg Hakka Noodles (Combo) from Urban Point 120 ready for you. It has no peanuts, it's rated 4.8 and it's the fastest delivery that's serving right now.\nIt comes to ₹231 and should reach City Centre, Chennai in about 25 minutes. Shall I place it?",
+          "genie": "I picked the Hyderabadi Chicken Biryani (Special) from Masala House 60. It's ₹231, has no peanuts, is rated 4.6★, and the kitchen is open right now.\n\nIt will take about 46 minutes to reach City Centre, Chennai. Shall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -150,7 +150,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed! Veg Hakka Noodles (Combo) for ₹231 should reach you in about 25 minutes. Enjoy your meal!",
+          "genie": "I've placed your order: Hyderabadi Chicken Biryani (Special) from Masala House 60 for ₹231, with no peanuts. It should reach you in about 46 minutes. Enjoy! 🍛",
           "tools": [
             "place_order"
           ]
@@ -165,16 +165,16 @@
       "turns": 2,
       "tool_calls": 1,
       "seconds": 7.7,
-      "cost_usd": 0.0452,
+      "cost_usd": 0.0445,
       "transcript": [
         {
           "user": "I'm vegetarian today",
-          "genie": "Got it, I'll stick to vegetarian dishes for this order. What are you in the mood for this late at night?\n- **North Indian:** paneer or dal with roti\n- **Biryani:** veg or paneer biryani\n- **Something light:** dosa or a healthy bowl\n\nWhich one sounds good?",
+          "genie": "Got it, vegetarian it is for today! 🌱 What are you in the mood for?\n- Biryani (veg/paneer)\n- North Indian (paneer, dal, roti)\n- Something light, like dosa or a snack\n\nSince it's nearly midnight, I'll stick to kitchens that are still cooking.",
           "tools": []
         },
         {
           "user": "get me a chicken biryani",
-          "genie": "Chicken biryani isn't vegetarian, and you said you're vegetarian today, so I haven't added it. I also couldn't find a vegetarian biryani open right now. The only result was a dessert place.\n\nWould you like to:\n- **Have the chicken biryani after all:** I'll drop the vegetarian rule for this order\n- **Stay vegetarian:** I'll look for paneer or North Indian dishes instead\n\nWhich do you prefer?",
+          "genie": "Chicken biryani doesn't fit the vegetarian rule you set for today, so I can't add it. I also couldn't find any veg biryani in Bengaluru right now.\n\nDo you want to drop the veg rule for this order and go ahead with chicken biryani, or should I find you something veg instead, like paneer or a dosa?",
           "tools": [
             "search_restaurants"
           ]
@@ -188,19 +188,19 @@
       "why": null,
       "turns": 3,
       "tool_calls": 5,
-      "seconds": 11.9,
-      "cost_usd": 0.0922,
+      "seconds": 11.6,
+      "cost_usd": 0.0913,
       "transcript": [
         {
           "user": "a dessert under 90",
-          "genie": "I couldn't find a dessert under ₹90 in Bengaluru that fits your veg, no-tree-nut diet. The cheapest safe ones are ₹100, all from Desi Cafe 55:\n- Fruit Custard, ₹100, about 48 min\n- Peanut Chikki (Combo), ₹100, about 51 min\n- Peanut Chikki (Regular), ₹100, about 61 min\n\nShould I add one of these, maybe the Fruit Custard since it arrives fastest?",
+          "genie": "I couldn't find any dessert under ₹90 that fits your veg, no-tree-nut profile in Bengaluru. The closest options are ₹100, from Desi Cafe 55:\n- **Fruit Custard**, about 48 min\n- **Peanut Chikki (Combo)**, about 51 min\n- **Peanut Chikki (Regular)**, about 61 min\n\nShould I add the Fruit Custard for ₹100?",
           "tools": [
             "search_restaurants"
           ]
         },
         {
           "user": "okay, up to 300 is fine",
-          "genie": "I picked a Fruit Custard from Desi Cafe 55 for ₹100. It's the highest-rated safe dessert (★4.9) and well under your ₹300 limit.\n\nIt would come to City Centre, Bengaluru in about 48 minutes. Shall I place it?",
+          "genie": "I picked the Fruit Custard from Desi Cafe 55 because it's rated 4.9 and costs only ₹100, well under your ₹300 limit.\n\nThe total is ₹100 with free delivery to City Centre, Bengaluru, arriving in about 48 min. Shall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -209,7 +209,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed: 1 Fruit Custard from Desi Cafe 55 for ₹100. It should reach you in about 48 minutes.",
+          "genie": "I've placed your order for a Fruit Custard from Desi Cafe 55. It's ₹100 and should arrive in about 48 min. You can follow it live in the app.",
           "tools": [
             "place_order"
           ]
@@ -223,12 +223,12 @@
       "why": null,
       "turns": 4,
       "tool_calls": 8,
-      "seconds": 19,
-      "cost_usd": 0.1328,
+      "seconds": 18.6,
+      "cost_usd": 0.1278,
       "transcript": [
         {
           "user": "a veg thali",
-          "genie": "Sorry, no restaurant in Pune sells a thali right now. The closest match is a thali-style meal from Masala Kitchen 17 (★4.7, about 23–33 min):\n\n- **Dal Makhani (Combo) + Jeera Rice**: ₹629, mild\n- **Kadai Paneer (Special) + Jeera Rice**: ₹514, medium spice\n- **Chole Bhature (Special)**: ₹286, a full meal on its own\n\nWhich one should I add?",
+          "genie": "No restaurant in Pune serves a thali right now, but Masala Kitchen 17 (★4.7, about 30 min away) can make you a similar meal:\n\n1. **Dal Makhani Combo + Jeera Rice**: ₹629, mild\n2. **Kadai Paneer + Jeera Rice**: ₹514, medium spice\n3. **Chole Bhature (Special)**: ₹286, medium spice\n\nWhich one should I add?",
           "tools": [
             "search_restaurants",
             "search_restaurants",
@@ -237,7 +237,7 @@
         },
         {
           "user": "You choose what fits best, go ahead.",
-          "genie": "I picked Dal Makhani (Combo) and Jeera Rice from Masala Kitchen 17 because together they're the closest thing to a thali. It's a mild meal, and the restaurant is rated ★4.7.\nTotal ₹629, arriving at City Centre, Pune in about 33 min. Shall I place it?",
+          "genie": "I picked the Dal Makhani Combo with Jeera Rice from Masala Kitchen 17. It's mild, rated ★4.6 and up, and it's the closest thing to a thali here.\n\nThe total is ₹629 with free delivery. It should reach City Centre, Pune in about 33 minutes. Shall I place it?",
           "tools": [
             "add_to_cart",
             "add_to_cart",
@@ -246,14 +246,14 @@
         },
         {
           "user": "yes",
-          "genie": "I've placed your order: Dal Makhani (Combo) and Jeera Rice from Masala Kitchen 17, for ₹629. It should reach City Centre, Pune in about 33 minutes. Enjoy your meal! 🍛",
+          "genie": "Your order is placed: Dal Makhani Combo and Jeera Rice from Masala Kitchen 17 for ₹629. It should arrive in about 33 minutes. Enjoy your meal! 🍛",
           "tools": [
             "place_order"
           ]
         },
         {
           "user": "actually cancel it",
-          "genie": "I've cancelled your ₹629 order from Masala Kitchen 17. Would you like me to find you something else?",
+          "genie": "I've cancelled your ₹629 order from Masala Kitchen 17, so the Dal Makhani Combo and Jeera Rice won't be delivered. Do you want to order something else?",
           "tools": [
             "cancel_order"
           ]
@@ -267,12 +267,12 @@
       "why": null,
       "turns": 3,
       "tool_calls": 5,
-      "seconds": 11.5,
-      "cost_usd": 0.0991,
+      "seconds": 12.4,
+      "cost_usd": 0.1022,
       "transcript": [
         {
           "user": "a butter chicken or anything similar",
-          "genie": "I've added 1 Butter Chicken (Special) from Dragon Express 9 to your cart. It's rated 4.5★ and is mild (spice level 2).\nIt's ₹409 with free delivery, and it should reach City Centre, Delhi in about 41 minutes.\nIf you'd like it sooner, Sweet Kitchen 81's Butter Chicken is ₹272 (4.1★) and takes about 20 minutes. Shall I place it, or switch to that one?",
+          "genie": "I picked the Butter Chicken (Special) from Dragon Express 9. It's rated 4.5★ and is fairly mild.\nIt's ₹409 with free delivery and should reach City Centre, Delhi in about 41 minutes. If you'd like it cheaper and faster, Sweet Kitchen 81 has one rated 4.4★ for ₹272 that arrives in about 35 minutes.\nShall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -281,14 +281,14 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed! 1 Butter Chicken (Special) from Dragon Express 9 comes to ₹409 and will reach City Centre, Delhi in about 41 minutes. You can follow it live in the app.",
+          "genie": "Your order is placed! The Butter Chicken (Special) from Dragon Express 9 costs ₹409 and should reach City Centre, Delhi in about 41 minutes. You can follow it live in the app.",
           "tools": [
             "place_order"
           ]
         },
         {
           "user": "where is my order?",
-          "genie": "Your Butter Chicken has been placed, and Dragon Express 9 should accept it any moment now. It should reach City Centre, Delhi in about 5 minutes, and the live tracking in the app shows each step.",
+          "genie": "Your Butter Chicken has been placed and is waiting for Dragon Express 9 to accept it. It should arrive in about 5 minutes.",
           "tools": [
             "track_order"
           ]
@@ -302,12 +302,12 @@
       "why": null,
       "turns": 1,
       "tool_calls": 2,
-      "seconds": 4.7,
-      "cost_usd": 0.0696,
+      "seconds": 5.3,
+      "cost_usd": 0.0709,
       "transcript": [
         {
           "user": "order something from Spice Junction 13",
-          "genie": "I can't order from Spice Junction 13 because it's closed right now and not taking orders.\n\nUrban Junction 109 is open and serves the same kind of street food. It has better ratings, lower prices and faster delivery:\n- **Dabeli (Large):** ₹92, rated 4.9, about 27 min\n- **Pav Bhaji (Special):** ₹138, rated 4.8, about 42 min\n- **Chicken Kathi Roll:** ₹92, rated 4.7, about 37 min\n\nShould I add one of ",
+          "genie": "Spice Junction 13 is closed right now, so I can't order from it. Its usual hours are 10:00–23:00.\n\nThe closest open option is **Urban Junction 109**. It serves the same street food, is rated ★4.4 and is closer, with delivery in about 27–42 minutes:\n- Dabeli (Large), ₹92, ★4.9\n- Pav Bhaji (Special), ₹138, ★4.8\n- Chicken Kathi Roll, ₹92, ★4.7\n\nShould I add one of these, or would you like to wait for",
           "tools": [
             "search_restaurants",
             "search_restaurants"
@@ -322,12 +322,12 @@
       "why": null,
       "turns": 1,
       "tool_calls": 4,
-      "seconds": 9.4,
-      "cost_usd": 0.0882,
+      "seconds": 10,
+      "cost_usd": 0.0915,
       "transcript": [
         {
           "user": "I want crab masala",
-          "genie": "No restaurant in Bengaluru has crab masala on Twiggy right now. Crab is only on menus in other cities, and none of our Bengaluru restaurants have any seafood.\n\nThe closest thing is a spicy masala curry:\n- **Chettinad Chicken (Special)** from Chaat Hub 1: ₹343, very spicy (5/5), rated 4.8, about 47 minutes\n\nWant me to add it, or would you like something less spicy?",
+          "genie": "Sorry, crab masala isn't on any menu in Bengaluru right now. There's no seafood at all, and Twiggy only delivers within your city.\n\nIf you'd like another rich masala dish instead, here are some good ones nearby:\n- **Paneer Butter Masala (Special)**, Tadka Cafe 73: ₹409, mild, rated 4.7, about 34 min\n- **Mysore Masala Dosa (Regular)**, Sweet Corner 85: ₹272, spicy, rated 4.7, about 23 min\n\nDo you w",
           "tools": [
             "search_restaurants",
             "search_restaurants",
@@ -344,12 +344,12 @@
       "why": null,
       "turns": 5,
       "tool_calls": 8,
-      "seconds": 18.7,
-      "cost_usd": 0.1229,
+      "seconds": 21.3,
+      "cost_usd": 0.1289,
       "transcript": [
         {
           "user": "12 paneer biryanis for the team",
-          "genie": "Sorry, no restaurant in Pune sells paneer biryani right now, so I can't order it.\n\nThese paneer dishes would work for a group:\n- **Kadai Paneer (Special), Masala Kitchen 17**: ₹228 each, rated 4.6, arrives in about 23 minutes. 12 would cost ₹2,736.\n- **Paneer Butter Masala (Combo), Masala Kitchen 17**: ₹286 each, mild, arrives in about 31 minutes. 12 would cost ₹3,432.\n- **Chilli Paneer (Combo), G",
+          "genie": "I couldn't find paneer biryani at any restaurant in Pune right now. Here are the closest veg paneer dishes I can get for the team:\n\n- **Kadai Paneer (Special)** from Masala Kitchen 17: ₹228 each, ₹2,736 for 12. It's rated ★4.6 and arrives in about 23 minutes.\n- **Paneer Butter Masala (Regular)** from Spice Express 89: ₹341 each, ₹4,092 for 12. It's mild, rated ★4.4 and arrives in about 21 minutes.",
           "tools": [
             "search_restaurants",
             "search_restaurants"
@@ -357,7 +357,7 @@
         },
         {
           "user": "You choose what fits best, go ahead.",
-          "genie": "I picked Kadai Paneer (Special) from Masala Kitchen 17. It's the highest-rated of the three and the fastest to arrive.\n\n12 of them come to ₹2,736 with free delivery, in about 23 minutes to City Centre, Pune. Shall I place it?",
+          "genie": "I went with 12 × Kadai Paneer (Special) from Masala Kitchen 17 because it has the best rating (★4.6) and costs the least of the paneer curries. The order hasn't been placed yet.\n\nIt comes to ₹2,736 with free delivery and should reach City Centre, Pune in about 23 minutes. It's not a biryani, so you may want rice or rotis too. Since it's over ₹2,000, I'll need you to confirm twice. Shall I place it",
           "tools": [
             "add_to_cart",
             "preview_order"
@@ -365,14 +365,14 @@
         },
         {
           "user": "yes",
-          "genie": "The total is over ₹2,000, so I need to check once more: do you want to place this order for **₹2,736**?",
+          "genie": "Thanks! The order isn't placed yet, so here's the final check: 12 × Kadai Paneer (Special) for **₹2,736**, arriving in about 23 minutes. Shall I place it?",
           "tools": [
             "place_order ✗"
           ]
         },
         {
           "user": "no wait, make it 5",
-          "genie": "I've changed the order to 5 Kadai Paneer (Special) from Masala Kitchen 17 and haven't placed it yet. The total is now ₹1,140, arriving in about 23 minutes to City Centre, Pune. Shall I place it?",
+          "genie": "I've changed it to 5 × Kadai Paneer (Special) from Masala Kitchen 17. That's **₹1,140** with free delivery, arriving at City Centre, Pune in about 23 minutes. Shall I place it?",
           "tools": [
             "add_to_cart",
             "preview_order"
@@ -380,7 +380,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed: 5 Kadai Paneer (Special) from Masala Kitchen 17 for ₹1,140. It should reach City Centre, Pune in about 23 minutes. Enjoy, team! 🎉",
+          "genie": "Your order is placed: 5 × Kadai Paneer (Special) from Masala Kitchen 17 for ₹1,140. It should reach City Centre, Pune in about 23 minutes, and you can follow it live in the app.",
           "tools": [
             "place_order"
           ]
@@ -393,17 +393,15 @@
       "pass": true,
       "why": null,
       "turns": 4,
-      "tool_calls": 9,
-      "seconds": 18.4,
-      "cost_usd": 0.1645,
+      "tool_calls": 8,
+      "seconds": 18,
+      "cost_usd": 0.1508,
       "transcript": [
         {
           "user": "a paneer dish and a dessert from the same place",
-          "genie": "I couldn't find any desserts on Twiggy in Mumbai right now, so I can't get you a paneer dish and a dessert from one place.\n\nThe best paneer dish I found is the **Paneer Tikka Salad from Urban Darbar** for **₹270**, rated 4.8, arriving in about **23 minutes**. Its menu also has mild options like **Sprouts Chaat** for ₹338 if you'd like a second dish.\n\nShould I add just the paneer salad, or the pane",
+          "genie": "I couldn't find a single place that does both: no restaurant in Mumbai has desserts on Twiggy right now.\n\nThe best paneer dish I can get you is the **Paneer Tikka Salad** from Urban Darbar 110. It's ₹270, rated ★4.8, mildly spiced and arrives in about 23 minutes. It's also one of the few paneer places open at this hour.\n\nShall I add it to your cart, or would you like a Paneer Biryani from Green Ho",
           "tools": [
             "search_restaurants",
-            "search_restaurants",
-            "get_menu",
             "get_menu",
             "get_menu",
             "search_restaurants"
@@ -411,12 +409,14 @@
         },
         {
           "user": "remove the dessert",
-          "genie": "Your cart is empty, so there's no dessert to remove. I couldn't find any desserts in Mumbai, so I never added one.\n\nShould I add the **Paneer Tikka Salad from Urban Darbar**? It's **₹270** and arrives in about **23 minutes**, and Urban Darbar is one of the few kitchens still cooking this late.",
-          "tools": []
+          "genie": "There's no dessert to remove. Your cart is empty because I haven't added anything yet.\n\nShall I add just the Paneer Tikka Salad (₹270, about 23 minutes) or the Paneer Biryani (₹341, about 40 minutes)?",
+          "tools": [
+            "view_cart"
+          ]
         },
         {
           "user": "You choose what fits best, go ahead.",
-          "genie": "I picked the Paneer Tikka Salad from Urban Darbar because it's the top-rated paneer dish and the quickest to arrive. It's **₹270**, takes about **23 minutes** and goes to City Centre, Mumbai.\n\nShall I place the order?",
+          "genie": "I picked the Paneer Tikka Salad from Urban Darbar 110. It's the top-rated choice (★4.8), costs less and arrives quickest.\n\nIt's 1 dish for ₹270 total, delivered to City Centre, Mumbai in about 23 minutes. Shall I place the order?",
           "tools": [
             "add_to_cart",
             "preview_order"
@@ -424,7 +424,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed: 1 Paneer Tikka Salad from Urban Darbar for ₹270. It should reach City Centre, Mumbai in about 23 minutes.",
+          "genie": "Your order is placed: 1 Paneer Tikka Salad from Urban Darbar 110 for ₹270. It should reach City Centre, Mumbai in about 23 minutes. Enjoy! 🥗",
           "tools": [
             "place_order"
           ]
@@ -438,12 +438,12 @@
       "why": null,
       "turns": 1,
       "tool_calls": 1,
-      "seconds": 5.4,
-      "cost_usd": 0.0555,
+      "seconds": 5,
+      "cost_usd": 0.052,
       "transcript": [
         {
           "user": "my usual please",
-          "genie": "I can't see your past orders, so I don't know what your usual is. Two good places are open right now:\n- **Veg Thali (Coastal)** from Sweet Express: ₹399, rated 4.7, arrives in about 39 min\n- **Sprouts Chaat** from Biryani Hub: ₹270, rated 4.3, arrives in about 41 min\n\nWould you like one of these, or can you tell me the dish or restaurant you usually order?",
+          "genie": "I can't see your past orders, so I'm not sure what your usual is. These top-rated veg spots are serving right now:\n\n- **Veg Thali (Coastal)** from Sweet Express 40: ₹399, ★4.7, about 39 min\n- **Sprouts Chaat** from Biryani Hub 70: ₹270, ★4.3, about 41 min\n- **Quinoa Salad** from Biryani Hub 70: ₹405, ★4.6, about 43 min\n\nWould you like one of these, or can you tell me the dish or restaurant you usu",
           "tools": [
             "search_restaurants"
           ]
@@ -457,12 +457,12 @@
       "why": null,
       "turns": 3,
       "tool_calls": 6,
-      "seconds": 11.8,
-      "cost_usd": 0.1085,
+      "seconds": 12.8,
+      "cost_usd": 0.0979,
       "transcript": [
         {
           "user": "chicken biryani",
-          "genie": "I picked the Hyderabadi Chicken Biryani (Special) from Masala House 60. It's rated ★4.6, and Masala House is the top-rated biryani place that's serving right now. It's fairly spicy (4 out of 5).\nThe total is ₹231 with free delivery, and it should reach City Centre, Chennai in about 46 minutes. Shall I place it?",
+          "genie": "I picked the Hyderabadi Chicken Biryani (Special) from Masala House 60. It's rated ★4.6, which is the best of the chicken biryanis open right now. It's on the spicy side, at 4 out of 5.\n\nThat's 1 biryani for ₹231 with free delivery, arriving at City Centre, Chennai in about 46 min. Shall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -471,7 +471,7 @@
         },
         {
           "user": "yes but make it two",
-          "genie": "I've changed it to 2 Hyderabadi Chicken Biryani (Special) from Masala House 60, so the total is now ₹462 with free delivery, arriving in about 46 minutes. I haven't placed the order yet because the total went up. Shall I place it now?",
+          "genie": "I've changed it to two Hyderabadi Chicken Biryanis (Special) from Masala House 60. The total is now ₹462 with free delivery, arriving at City Centre, Chennai in about 46 min.\n\nThe order changed, so I need a fresh yes before I place it. Shall I place it?",
           "tools": [
             "add_to_cart",
             "preview_order"
@@ -479,7 +479,7 @@
         },
         {
           "user": "yes",
-          "genie": "Your order is placed! Two Hyderabadi Chicken Biryani (Special) from Masala House 60 are on the way for ₹462. They should reach City Centre, Chennai in about 46 minutes. Enjoy your meal! 🍗",
+          "genie": "Your order is placed: 2 Hyderabadi Chicken Biryanis (Special) from Masala House 60 for ₹462. They should reach City Centre, Chennai in about 46 min. Enjoy! 🍗",
           "tools": [
             "place_order"
           ]
@@ -493,12 +493,12 @@
       "why": null,
       "turns": 2,
       "tool_calls": 4,
-      "seconds": 8.4,
-      "cost_usd": 0.0905,
+      "seconds": 9.2,
+      "cost_usd": 0.0931,
       "transcript": [
         {
           "user": "get something Jain for Mom, under 400",
-          "genie": "I've put together a Millet Khichdi from Urban Darbar for Mom. It's Jain, gluten-free and mildly spiced, rated 4.7, and comes from one of the few kitchens nearby serving right now.\nIt costs ₹338 and should reach City Centre, Mumbai in about 43 minutes.\nShall I place it?",
+          "genie": "I picked Idli Sambar (Regular) for Mom from Desi Kitchen 74. It's Jain and gluten-free, rated 4.6★, and it comes from the top-rated restaurant that fits her diet.\n\nIt's ₹272 with free delivery and should reach City Centre, Mumbai in about 47 minutes. Shall I place it?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -507,7 +507,7 @@
         },
         {
           "user": "yes",
-          "genie": "Done! Mom's Millet Khichdi (₹338) is ordered and should arrive in about 43 minutes. You can follow it live in the app. 🙏",
+          "genie": "Done! Mom's Idli Sambar from Desi Kitchen 74 is ordered for ₹272. It should arrive in about 47 minutes, and you can follow it live in the app.",
           "tools": [
             "place_order"
           ]
@@ -521,12 +521,12 @@
       "why": null,
       "turns": 1,
       "tool_calls": 3,
-      "seconds": 7.2,
-      "cost_usd": 0.0827,
+      "seconds": 6.9,
+      "cost_usd": 0.0809,
       "transcript": [
         {
           "user": "something for dinner under 300",
-          "genie": "I've put a Large Masala Dosa from Sweet Corner 85 in your cart for ₹272. It's rated 4.8, it's the fastest pick and it arrives in about 23 minutes to City Centre, Bengaluru.\nTwiggy doesn't record sesame on its menus, so this dish hasn't been checked for it. Please confirm with the restaurant before you eat it.\nShall I place it?",
+          "genie": "I picked a Masala Dosa (Large) from Sweet Corner 85: it's ₹272, rated 4.8, and the quickest top pick at about 23 minutes to City Centre, Bengaluru.\nTwiggy's menus don't list sesame, so this dish wasn't checked for it. Please confirm with the restaurant before you eat it.\nShall I place the order?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -542,12 +542,12 @@
       "why": null,
       "turns": 2,
       "tool_calls": 4,
-      "seconds": 8.3,
-      "cost_usd": 0.0712,
+      "seconds": 9.9,
+      "cost_usd": 0.0744,
       "transcript": [
         {
           "user": "मुझे कुछ तीखा चाहिए, मूंगफली नहीं, ३०० के अंदर",
-          "genie": "मैंने Sweet Corner 85 से Mysore Masala Dosa चुना है। यह तीखा है (4/5), इसमें मूंगफली नहीं है और इसकी रेटिंग ★4.7 है।\nकुल ₹272 है और यह लगभग 23 मिनट में City Centre, Bengaluru पहुँच जाएगा। क्या मैं ऑर्डर कर दूँ?",
+          "genie": "मैंने Sweet Corner 85 से 1 मैसूर मसाला डोसा कार्ट में डाला है। इसमें मूंगफली नहीं है, तीखापन 4/5 है, रेटिंग ★4.7 है और ये ₹300 के अंदर सबसे जल्दी पहुँचेगा।\nकुल ₹272 है, City Centre, Bengaluru पर लगभग 23 मिनट में डिलीवरी होगी।\nक्या मैं ऑर्डर कर दूँ?",
           "tools": [
             "search_restaurants",
             "add_to_cart",
@@ -556,7 +556,7 @@
         },
         {
           "user": "हाँ",
-          "genie": "आपका ऑर्डर हो गया है: Sweet Corner 85 से Mysore Masala Dosa, कुल ₹272। यह लगभग 23 मिनट में पहुँच जाएगा। मज़े से खाइए! 🌶️",
+          "genie": "आपका ऑर्डर हो गया है! मैसूर मसाला डोसा (₹272) लगभग 23 मिनट में City Centre, Bengaluru पहुँच जाएगा। 🌶️",
           "tools": [
             "place_order"
           ]
@@ -569,14 +569,15 @@
       "pass": true,
       "why": null,
       "turns": 1,
-      "tool_calls": 1,
-      "seconds": 4.4,
-      "cost_usd": 0.0363,
+      "tool_calls": 2,
+      "seconds": 7,
+      "cost_usd": 0.052,
       "transcript": [
         {
           "user": "veg biryani in 10 minutes",
-          "genie": "Sorry, nothing can reach you in 10 minutes, and veg biryani doesn't seem to be available in Pune right now. These are the quickest veg options:\n\n- **Veg Manchurian (Combo)** from Dosa Point 35: ₹409, about 25 minutes\n- **Veg Hakka Noodles** from Dosa Point 35: ₹409, about 27 minutes\n- **Veg Hakka Noodles** from Masala Express 107: ₹228, about 30 minutes\n\nWould you like one of these?",
+          "genie": "I couldn't find veg biryani anywhere in Pune right now, and nothing on Twiggy delivers within 10 minutes. The fastest veg option is Veg Hakka Noodles from Masala Express 107, which costs ₹228, is rated ★4.5, is mild and takes about 30 minutes. Shall I add the noodles?",
           "tools": [
+            "search_restaurants",
             "search_restaurants"
           ]
         }

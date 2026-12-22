@@ -31,6 +31,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - A diet stated in chat ("I'm vegetarian today") is enforced on the cart, not just used for search; `add_to_cart` takes a stricter `diet` and an `idempotency_key`; chat-stated rules can be saved to the profile in one tap.
 
 ### Fixed
+- Search no longer lets a restaurant's name pass for a dish: "biryani" in Bengaluru (where no dish is a biryani) used to return "Biryani Express 31" and its desserts under the note "every dish listed fits". Results now carry `matched_on` (dish, cuisine or restaurant name), `no_dish_matches_query` and a note that says so and where the dish is sold.
 - Genie chat: the view no longer jumps to the top after a turn (it follows new content only while you are at the bottom); a long tool error no longer widens the chat; the chat column keeps its width while a reply streams.
 - Safety page: the "stated limits" card now says that only a message you type can raise a price cap.
 - Consent must be specific: handing the choice to Genie ("you pick whatever, go ahead", "kuch bhi") or stating a price ("okay, up to 300") is no longer read as a yes; an edit attempt after a preview makes that preview stale until it is shown again, even if the edit is refused. Yes-words added in Tamil, Telugu, Kannada, Marathi and Bengali.

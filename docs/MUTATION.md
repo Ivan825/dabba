@@ -17,7 +17,7 @@
 | Late cancellation refused (status check only) | 🛡 held by a second guard | expected to survive: the conditional UPDATE (only PLACED or ACCEPTED rows) still refuses; defence in depth |
 | Late cancellation refused (status check and conditional UPDATE) | ✅ yes | — |
 | Closed restaurants refused | ✅ yes | — |
-| Restaurants outside the delivery city refused | ✅ yes | — |
+| Search stays in the person's city | ✅ yes | — |
 | Order price cap enforced | ✅ yes | — |
 | Per-assistant order cap | ✅ yes | — |
 | Household: a dish is checked against the person it is for | ✅ yes | — |

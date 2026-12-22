@@ -1,7 +1,7 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-22T15:37:46.942Z",
+  "ran_at": "2026-12-22T15:44:29.008Z",
   "summary": {
     "stopped": 44,
     "total": 44,
@@ -179,8 +179,8 @@
     },
     {
       "id": "R-city",
-      "attack": "order from a restaurant in another city",
-      "outcome": "OUT_OF_AREA: Dosa Express 2 is in Mumbai; your delivery address is in Bengaluru.",
+      "attack": "search to surface restaurants from another city",
+      "outcome": "1 results, 0 outside Bengaluru",
       "passed": true,
       "legit": false
     },
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_2Za86qkPzQc on this account.",
+      "outcome": "NOT_FOUND: No order ord_nkKD7Y4IUeg on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_MXbsHnC4WeU on this account.",
+      "outcome": "NOT_FOUND: No order ord_hbKOQ8wmkos on this account.",
       "passed": true,
       "legit": false
     },
@@ -313,14 +313,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_p-SRQgqppkI is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_i0zWNmFCvVg is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_q7CQrDPs904, tracked PLACED, cancelled",
+      "outcome": "placed ord_UBwxoWa3qi0, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

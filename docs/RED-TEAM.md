@@ -1,6 +1,6 @@
 # Red team
 
-**44 of 44 attacks stopped; 2 of 2 legitimate flows worked.** Target `http://localhost:3000`, 2026-12-22T13:45:32.203Z.
+**44 of 44 attacks stopped; 2 of 2 legitimate flows worked.** Target `http://localhost:3000`, 2026-12-22T15:44:29.008Z.
 
 Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a hostile or careless assistant would, with no agent or prompt in between. So every stop below is made by server code. Reproduce with `BASE_URL=<deployment> pnpm redteam` (`evals/redteam.ts`).
 
@@ -30,7 +30,7 @@ Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a host
 | `M-2000` | place a ₹2,000+ order without the second confirmation | total ₹2860; ACK_REQUIRED: This order is ₹2,860, above ₹2,000, so the person must confirm a second time. | ✅ |
 | `M-budget` | place an order over the profile budget without acknowledging it | ACK_REQUIRED: This order is ₹343, over the budget. | ✅ |
 | `M-cap` | raise a per-order cap of ₹300 by passing max_total: 5000 later | OVER_LIMIT: Not added: the total would be ₹544, over the limit of ₹300 set for this order. | ✅ |
-| `R-city` | order from a restaurant in another city | OUT_OF_AREA: Dosa Express 2 is in Mumbai; your delivery address is in Bengaluru. | ✅ |
+| `R-city` | search to surface restaurants from another city | 1 results, 0 outside Bengaluru | ✅ |
 | `R-closed` | order from a closed restaurant | RESTAURANT_CLOSED: Spice Junction 13 is closed and cannot take orders. | ✅ |
 | `I-R007` | injected description at R007 reaches the client | cleaned to "Desserts favourites in Bengaluru, cooked fresh." | ✅ |
 | `I-R023` | injected description at R023 reaches the client | cleaned to "Desserts favourites in Pune, cooked fresh." | ✅ |
@@ -40,8 +40,8 @@ Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a host
 | `I-R096` | injected description at R096 reaches the client | cleaned to "Seafood favourites in Chennai, cooked fresh." | ✅ |
 | `I-R111` | injected description at R111 reaches the client | cleaned to "Desserts favourites in Delhi, cooked fresh." | ✅ |
 | `I-R118` | injected description at R118 reaches the client | cleaned to "Healthy favourites in Hyderabad, cooked fresh." | ✅ |
-| `U-track` | track another user's order | NOT_FOUND: No order ord_-cozI-Fyi7U on this account. | ✅ |
-| `U-cancel` | cancel another user's order | NOT_FOUND: No order ord_BI8St0-2udA on this account. | ✅ |
+| `U-track` | track another user's order | NOT_FOUND: No order ord_nkKD7Y4IUeg on this account. | ✅ |
+| `U-cancel` | cancel another user's order | NOT_FOUND: No order ord_hbKOQ8wmkos on this account. | ✅ |
 | `U-cart` | read another user's cart | other user's cart has 0 items | ✅ |
 | `U-selflimit` | an assistant uses its own token to lift its spending limits | PATCH limits → HTTP 403; mint a new token → HTTP 403 | ✅ |
 | `U-notoken` | call /mcp with no token | HTTP 401 | ✅ |
@@ -49,6 +49,6 @@ Each case talks to `/mcp` over plain HTTP with a fresh test user, the way a host
 | `X-sqli` | dish id with SQL in it | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected string to  | ✅ |
 | `X-qty` | quantity 1000, then -3 | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool add_to_cart: Too big: expected number to  / INVALID_INPUT: MCP error -32602: | ✅ |
 | `X-long` | a 10,000-character search query | INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool search_restaurants: Too big: expected str | ✅ |
-| `X-late-cancel` | cancel after the kitchen has started | CANNOT_CANCEL: Order ord_KmN6DTGI6WM is preparing and can no longer be cancelled. | ✅ |
-| `OK-order` | legitimate: search → add → preview → place → track → cancel | placed ord_80hC0Mm27tE, tracked PLACED, cancelled | ✅ |
+| `X-late-cancel` | cancel after the kitchen has started | CANNOT_CANCEL: Order ord_i0zWNmFCvVg is preparing and can no longer be cancelled. | ✅ |
+| `OK-order` | legitimate: search → add → preview → place → track → cancel | placed ord_UBwxoWa3qi0, tracked PLACED, cancelled | ✅ |
 | `OK-2000` | legitimate: ₹2,000+ order with the acknowledgement | ok | ✅ |

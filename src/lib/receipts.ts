@@ -72,7 +72,7 @@ export type CheckoutClaims = {
   lines: { dish_id: string; name: string; quantity: number; unit_price: number }[];
   total: { amount: number; currency: "INR" };
   deliver_to: string;
-  rules_checked: { diet: string; avoid_allergens: string[]; in_delivery_city: true; restaurant_open: true };
+  rules_checked: { diet: string; avoid_allergens: string[]; in_delivery_city: boolean; restaurant_open: true };
   required_acknowledgements: string[];
 };
 

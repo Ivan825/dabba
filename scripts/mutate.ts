@@ -36,7 +36,7 @@ const MUTATIONS: Mutation[] = [
     also: { find: "sql`${schema.orders.status} in ('PLACED','ACCEPTED')`", replace: "sql`true`" },
   },
   { guard: "Closed restaurants refused", file: "src/lib/commerce/cart.ts", find: "      if (!isOpen(restaurant)) {", replace: "      if (false) {" },
-  { guard: "Restaurants outside the delivery city refused", file: "src/lib/commerce/cart.ts", find: "      if (restaurant.city !== actor.address.city) {", replace: "      if (false) {" },
+  { guard: "Search stays in the person's city", file: "src/lib/commerce/catalogue.ts", find: "    if (city && r.city !== city) continue;", replace: "" },
   { guard: "Order price cap enforced", file: "src/lib/commerce/cart.ts", find: "if (constraints.maxTotal != null && t.total > constraints.maxTotal) {", replace: "if (false) {" },
   { guard: "Per-assistant order cap", file: "src/lib/commerce/delegation.ts", find: "if (l.maxOrderTotal && total > l.maxOrderTotal) {", replace: "if (false) {" },
   {

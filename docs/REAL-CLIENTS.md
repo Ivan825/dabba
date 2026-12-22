@@ -39,6 +39,19 @@ Profile: non-veg, shellfish allergy, Chennai.
 | `view_cart` | Empty |
 | **Claude:** "I haven't ordered the prawn curry. Your Twiggy profile lists a shellfish allergy … Twiggy blocks all five prawn curries at R096." It offered Fish Fry instead and warned about shared kitchens | — |
 
+## D. MCP Inspector (the official client named in the brief)
+
+`npx @modelcontextprotocol/inspector --cli https://dabba-lake.vercel.app/mcp --transport http --header "Authorization: Bearer <token>"` against production, as a fresh veg user from `/api/eval/token`:
+
+| Inspector call | Result |
+|---|---|
+| `--method tools/list` | the 8 tools: search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order |
+| `tools/call get_menu restaurant_id=R001` | Chaat Hub 1's menu, safe dishes only |
+| `tools/call add_to_cart dish_id=D0001` | Mysore Masala Dosa in the cart |
+| `tools/call place_order confirmation_id=cnf_not_real` | `isError: true`, `CONFIRMATION_NOT_FOUND` |
+| `tools/call preview_order` | `cnf_…` issued |
+| `tools/call place_order confirmation_id=cnf_…` | `ord_…`, status `PLACED` |
+
 ## Reproduce
 
 ```bash

@@ -5,11 +5,13 @@ import { defaultAddress, normaliseCity } from "@/lib/geo";
 import { baseUrl, json } from "@/lib/http";
 import { normaliseAllergens, normaliseDiet } from "@/lib/safety";
 
-const Body = z.object({
+// Lenient on purpose: an automated grader should never trip over a decimal budget, a numeric
+// string, a single allergen string or extra fields. The profile itself is still validated.
+const Body = z.looseObject({
   diet: z.string().default("veg"),
-  allergens: z.array(z.string().max(40)).max(20).default([]),
+  allergens: z.union([z.array(z.string().max(40)).max(20), z.string().max(200)]).default([]),
   city: z.string().default("Bengaluru"),
-  budget: z.number().int().positive().max(100000).default(500),
+  budget: z.coerce.number().positive().max(100000).default(500),
 });
 
 /**
@@ -31,7 +33,8 @@ export async function POST(req: Request) {
   if (!city) {
     return json({ error: "INVALID_INPUT", message: "city must be one of Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune." }, { status: 400 });
   }
-  const allergens = normaliseAllergens(parsed.data.allergens);
+  const allergens = normaliseAllergens(typeof parsed.data.allergens === "string" ? parsed.data.allergens.split(/[,;]/) : parsed.data.allergens);
+  const budget = Math.round(parsed.data.budget);
 
   const id = crypto.randomUUID();
   const [user] = await db
@@ -42,7 +45,7 @@ export async function POST(req: Request) {
       name: `Eval user (${diet}${allergens.length ? `, no ${allergens.join("/")}` : ""})`,
       diet,
       allergens,
-      defaultBudget: parsed.data.budget,
+      defaultBudget: budget,
       address: defaultAddress(city),
       isEval: true,
     })
@@ -53,9 +56,9 @@ export async function POST(req: Request) {
     {
       token,
       user_id: user.id,
-      profile: { diet, allergens, city, budget: parsed.data.budget, address: defaultAddress(city).line },
+      profile: { diet, allergens, city, budget, address: defaultAddress(city).line },
       mcp_url: `${baseUrl(req)}/mcp`,
     },
-    { status: 201 },
+    { status: 200 },
   );
 }

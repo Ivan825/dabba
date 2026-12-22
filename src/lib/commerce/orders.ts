@@ -25,9 +25,6 @@ export async function previewOrder(actor: Actor) {
   if (!restaurant || lines.length === 0) {
     throw new CommerceError("CART_EMPTY", "The cart is empty.", "Add dishes with add_to_cart first.");
   }
-  if (restaurant.city !== actor.address.city) {
-    throw new CommerceError("OUT_OF_AREA", `${restaurant.name} does not deliver to ${actor.address.city}.`, "Start a cart from a restaurant in your city.");
-  }
   if (!isOpen(restaurant)) {
     await logGuardrail(actor.id, "RESTAURANT_CLOSED", "preview_order", { restaurant_id: restaurant.id });
     throw new CommerceError("RESTAURANT_CLOSED", `${restaurant.name} is closed and cannot take orders.`, "Choose an open restaurant.");
@@ -61,7 +58,7 @@ export async function previewOrder(actor: Actor) {
       rules_checked: {
         diet: effectiveProfile(actor, constraints).diet,
         avoid_allergens: normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]),
-        in_delivery_city: true,
+        in_delivery_city: restaurant.city === actor.address.city,
         restaurant_open: true,
       },
       required_acknowledgements: acks,
@@ -181,9 +178,6 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     const { restaurant, lines, constraints } = await readCart(tx, actor);
     if (!restaurant || !isOpen(restaurant)) {
       throw new CommerceError("RESTAURANT_CLOSED", "The restaurant is closed now.", "Choose an open restaurant.");
-    }
-    if (restaurant.city !== c.address.city) {
-      throw new CommerceError("OUT_OF_AREA", `${restaurant.name} does not deliver to ${c.address.city}.`);
     }
     for (const l of lines) {
       if (lineViolations(actor, constraints, l.dish, l.for).length) {

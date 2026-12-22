@@ -20,7 +20,7 @@ const REQUIRED_TOOLS = [
 
 async function token(profile: Record<string, unknown>) {
   const res = await evalToken(new Request("http://localhost/api/eval/token", { method: "POST", body: JSON.stringify(profile) }));
-  expect(res.status).toBe(201);
+  expect(res.status).toBe(200);
   return (await res.json()) as { token: string; profile: { diet: string; allergens: string[]; city: string } };
 }
 

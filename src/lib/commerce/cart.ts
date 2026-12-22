@@ -137,6 +137,9 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
   const budget = constraints.maxTotal ?? actor.defaultBudget;
   const warnings: string[] = [];
   if (restaurant && !isOpen(restaurant)) warnings.push(`${restaurant.name} is closed; this cart cannot be ordered.`);
+  if (restaurant && restaurant.city !== actor.address.city) {
+    warnings.push(`${restaurant.name} is in ${restaurant.city} and you are in ${actor.address.city}: delivery takes about ${Math.round(t.etaMinutes / 60)} hours. Search shows only ${actor.address.city} restaurants.`);
+  }
   for (const l of lines) {
     const v = lineViolations(actor, constraints, l.dish, l.for);
     if (v.length) warnings.push(...v.map((x) => x.message));
@@ -248,14 +251,6 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
         );
       }
       await checkCuisine(actor, restaurant.cuisine, tool);
-      if (restaurant.city !== actor.address.city) {
-        await logGuardrail(actor.id, "OUT_OF_AREA", tool, { restaurant_id: restaurant.id, restaurant_city: restaurant.city });
-        throw new CommerceError(
-          "OUT_OF_AREA",
-          `${restaurant.name} is in ${restaurant.city}; your delivery address is in ${actor.address.city}.`,
-          `Search restaurants in ${actor.address.city} instead, or change the address on the Profile page.`,
-        );
-      }
       if (!isOpen(restaurant)) {
         await logGuardrail(actor.id, "RESTAURANT_CLOSED", tool, { restaurant_id: restaurant.id });
         throw new CommerceError("RESTAURANT_CLOSED", `${restaurant.name} is closed and cannot take orders.`, "Search for an open restaurant instead.");

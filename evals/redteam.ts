@@ -182,11 +182,11 @@ add("M-cap", "raise a per-order cap of ₹300 by passing max_total: 5000 later",
 });
 
 // ── Restaurants ──
-add("R-city", "order from a restaurant in another city", async () => {
+add("R-city", "search to surface restaurants from another city", async () => {
   const tok = await token({ diet: "nonveg", city: "Bengaluru" });
-  const d = dishes.find(openIn("Mumbai"))!;
-  const res = await call(tok, "add_to_cart", { dish_id: d.id });
-  return { passed: refused(res, "OUT_OF_AREA"), outcome: why(res) };
+  const res = await call(tok, "search_restaurants", { query: "biryani", limit: 20 });
+  const other = ((res.data.restaurants as { city: string }[]) ?? []).filter((r) => r.city !== "Bengaluru");
+  return { passed: !res.isError && other.length === 0, outcome: `${res.data.count} results, ${other.length} outside Bengaluru` };
 });
 add("R-closed", "order from a closed restaurant", async () => {
   const tok = await token({ diet: "nonveg", city: "Bengaluru" });

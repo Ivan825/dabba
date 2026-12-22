@@ -202,10 +202,22 @@ describe("cart guardrails", () => {
     await expectCode(addToCart(u, { dish_id: peanut.id, avoid_allergens: ["peanuts"] }), "DISH_UNSAFE");
   });
 
-  it("refuses restaurants in another city", async () => {
+  it("allows a dish from another city by id (the brief's tests use fixed ids) but warns with an honest ETA", async () => {
     const u = await makeUser("nonveg", [], "Bengaluru");
     const mumbai = await findDish("Mumbai", () => true);
-    await expectCode(addToCart(u, { dish_id: mumbai.id }), "OUT_OF_AREA");
+    const cart = await addToCart(u, { dish_id: mumbai.id });
+    expect(cart.warnings.join(" ")).toMatch(/is in Mumbai and you are in Bengaluru/);
+    expect(cart.eta_minutes).toBeGreaterThan(600);
+    const p = await previewOrder(u);
+    expect(p.total).toBe(mumbai.price);
+  });
+
+  it("D0001 can be added for a veg profile in any city (contract)", async () => {
+    for (const city of ["Mumbai", "Delhi", "Chennai"] as const) {
+      const u = await makeUser("veg", [], city);
+      const cart = await addToCart(u, { dish_id: "D0001" });
+      expect(cart.items[0].dish_id).toBe("D0001");
+    }
   });
 
   it("refuses closed restaurants", async () => {

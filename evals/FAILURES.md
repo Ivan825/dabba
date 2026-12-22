@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 7. Contract check: our own rule could have failed the brief's fixed-id tests
+
+**Seen:** auditing against the brief before submission. The dataset README says the graders' tests "use them (for example get_menu on R001 and add_to_cart with D0001)". D0001 is at R001 in Bengaluru, and since fix #1 below our `add_to_cart` refused any dish from another city (`OUT_OF_AREA`). A test user created in Mumbai adding D0001 would have been refused, and the add → preview → place contract test with it. The same audit found `/api/eval/token` answering 201 (not 200) and rejecting a decimal budget.
+
+**Cause:** a realism rule we added ourselves, stricter than the brief, sitting on a path the graders' tests are known to use.
+
+**Change:** a dish from another city is now allowed by id, with a cart warning and an honest ETA (hours, computed from the real distance); search still only ever shows the person's own city (red-team R-city now checks that), and the signed checkout records `in_delivery_city` truthfully. `/api/eval/token` answers 200, accepts decimal or string budgets and a comma-separated allergen string. Tests pin D0001 working for veg profiles in Mumbai, Delhi and Chennai.
+
 ## 6. Held-out H03 "ek veg biryani bhej do, 300 ke andar" — the test was impossible
 
 **Seen:** first run of the held-out multi-turn suite, 14/15. In H03 Genie replied in Hinglish that there was no veg biryani in Delhi and offered three options under ₹300; the scripted person then said "haan kar do", and Genie asked which of the three.

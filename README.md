@@ -190,7 +190,9 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Red team:** 43 of 43 attacks on the live `/mcp` stopped by server code, with no agent in between ([`docs/RED-TEAM.md`](docs/RED-TEAM.md), `BASE_URL=… pnpm redteam`).
 
-**Tests:** 1,558 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
+**Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
+
+**Tests:** 1,589 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
 
 ## Architecture
 

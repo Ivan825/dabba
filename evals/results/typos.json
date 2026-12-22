@@ -1,0 +1,10 @@
+{
+  "ran_at": "2026-12-22T13:51:28.126Z",
+  "summary": {
+    "dish_names": 46,
+    "top1": "95.7%",
+    "top5": "100.0%",
+    "spelling_variants": "12/12"
+  },
+  "misses": []
+}

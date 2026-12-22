@@ -230,6 +230,62 @@ export function effectiveDiet(profileDiet: Diet, requested?: Diet, vegOnly?: boo
   return d;
 }
 
+/**
+ * A spelling "skeleton" for Indian food words, so biriyani/biryani, daal/dal, jamoon/jamun,
+ * bature/bhature and panner/paneer land on the same key: lowercase, ee→i, oo→u, y→i,
+ * aspirated h dropped after a consonant, doubled letters collapsed, final vowel dropped.
+ */
+export function skeleton(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u")
+    .replace(/y/g, "i")
+    .replace(/([bcdgjkpt])h/g, "$1")
+    .replace(/(.)\1+/g, "$1")
+    .replace(/[aeiou]$/, "");
+}
+
+/** Edit distance, capped: returns cap+1 as soon as it is exceeded. */
+export function editDistance(a: string, b: string, cap = 2): number {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  // Optimal string alignment: insert, delete, substitute, or swap two adjacent letters (each costs 1).
+  let before: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j], before[j - 2] + 1);
+      best = Math.min(best, cur[j]);
+    }
+    if (best > cap) return cap + 1;
+    before = prev;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** The catalogue word a mistyped or variant-spelled query word most likely means, or null. */
+export function correctWord(token: string, vocab: Set<string>): string | null {
+  const t = stem(token);
+  if (vocab.has(t)) return t;
+  if (t.length < 4) return null;
+  const sk = skeleton(t);
+  let best: string | null = null;
+  let bestD = 99;
+  for (const w of vocab) {
+    if (w.length < 3) continue;
+    const d = skeleton(w) === sk ? 0 : editDistance(sk, skeleton(w), t.length >= 7 ? 2 : 1) + 0.5;
+    if (d < bestD || (d === bestD && best && w.length > best.length)) {
+      best = w;
+      bestD = d;
+    }
+  }
+  return bestD <= (t.length >= 7 ? 2.5 : 1.5) ? best : null;
+}
+
 /** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
 function vocabulary(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { vocab?: { at: number; words: Set<string> } };
@@ -247,7 +303,18 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const { filters: f, boostHealthy } = parsed;
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
-  const qTokens = parsed.tokens.filter((t) => [...vocab].some((w) => w === stem(t) || (stem(t).length >= 4 && w.startsWith(stem(t)))));
+  // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
+  const corrections: Record<string, string> = {};
+  const qTokens = parsed.tokens.flatMap((t) => {
+    const st = stem(t);
+    if ([...vocab].some((w) => w === st || (st.length >= 4 && w.startsWith(st)))) return [t];
+    const fixed = correctWord(t, vocab);
+    if (fixed) {
+      corrections[t] = fixed;
+      return [fixed];
+    }
+    return [];
+  });
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);
   if (f.city && !normaliseCity(f.city)) {
     throw new CommerceError("INVALID_INPUT", `Twiggy does not deliver in ${f.city}.`, "Twiggy delivers in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.");
@@ -346,6 +413,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     applied: {
       diet,
       avoid_allergens: avoid,
+      ...(Object.keys(corrections).length ? { read_as: corrections } : {}),
       ...(f.query ? { query: f.query } : {}),
       ...(f.cuisine ? { cuisine: f.cuisine } : {}),
       ...(f.max_price != null ? { max_price: f.max_price } : {}),

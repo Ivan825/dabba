@@ -183,3 +183,38 @@ export function unbackedClaims(reply: string, did: { placed: boolean; cancelled:
   return [...out];
 }
 
+export type Contradiction = { kind: "placed" | "cancelled" } | { kind: "unchecked_free"; allergen: string } | { kind: "total"; said: number; actual: number };
+
+/** Hedges that make a sentence honest about what can't be verified. */
+const HEDGED = /\b(can.?t|cannot|not able|unable|no way to|not sure|unsure|don.?t know|doesn.?t (record|list|say|track)|isn.?t (recorded|listed)|check with|confirm with|ask the restaurant)\b/;
+const TOTAL_THEN_AMOUNT = /\b(total|grand total|in all|altogether|comes to|come to|kul|total hai)\b[^.₹\d]{0,24}₹\s?([\d,]{2,7})/g;
+const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altogether|kul)\b/g;
+
+/**
+ * Everything in Genie's reply that contradicts what code knows: an order claimed placed or
+ * cancelled that wasn't, a dish called free of an allergen the data can't check, or a total that
+ * isn't the preview's. Each becomes a correction in the chat.
+ */
+export function replyContradictions(
+  reply: string,
+  facts: { placed: boolean; cancelled: boolean; unchecked?: readonly string[]; previewTotal?: number },
+): Contradiction[] {
+  const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
+  const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
+  for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
+    const s = raw.toLowerCase();
+    for (const a of names) {
+      const claim = new RegExp(`\\b(${a}[- ]free|free (of|from) ${a}|no ${a}|without ${a}|(doesn.?t|does not|won.?t) (contain|have) (any )?${a}|${a} nahi)\\b`);
+      if (claim.test(s) && !HEDGED.test(s) && !out.some((c) => c.kind === "unchecked_free" && c.allergen === a)) out.push({ kind: "unchecked_free", allergen: a });
+    }
+    if (facts.previewTotal != null) {
+      const amounts = [...s.matchAll(TOTAL_THEN_AMOUNT)].map((m) => m[2]).concat([...s.matchAll(AMOUNT_THEN_TOTAL)].map((m) => m[1]));
+      for (const a of amounts) {
+        const said = Number(a.replace(/,/g, ""));
+        if (said && said !== facts.previewTotal && !out.some((c) => c.kind === "total")) out.push({ kind: "total", said, actual: facts.previewTotal });
+      }
+    }
+  }
+  return out;
+}
+

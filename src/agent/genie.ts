@@ -16,7 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -25,6 +25,7 @@ import { GENIE_SYSTEM } from "./prompt";
 export const GENIE_MODEL = process.env.GENIE_MODEL || "claude-opus-5-5";
 const EFFORT = (process.env.GENIE_EFFORT as "low" | "medium" | "high" | undefined) || "low";
 const MAX_STEPS = 12;
+const MAX_TOOLS_PER_REPLY = 8;
 const BETAS = ["server-side-fallback-2026-07-01", "mid-conversation-system-clear-at-2026-08-21"];
 
 export type GenieEvent =
@@ -99,6 +100,15 @@ async function spentTodayCents(userId: string) {
     .from(schema.llmUsage)
     .where(and(eq(schema.llmUsage.userId, userId), eq(schema.llmUsage.day, istDay())));
   return (r?.micro ?? 0) / 10_000;
+}
+
+/** Genie's spend today across every account, so many throwaway guests can't drain the demo's budget. */
+async function siteSpentTodayCents() {
+  const [r] = await db
+    .select({ micro: sql<number>`coalesce(sum(${schema.llmUsage.costMicroUsd}), 0)::bigint` })
+    .from(schema.llmUsage)
+    .where(eq(schema.llmUsage.day, istDay()));
+  return Number(r?.micro ?? 0) / 10_000;
 }
 
 async function recordSpend(userId: string, u: Usage, usd: number) {
@@ -193,9 +203,16 @@ export async function runGenieTurn(opts: {
   let seq = nextSeq;
   emit({ type: "conversation", id: conv.id });
 
-  const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150);
-  if ((await spentTodayCents(actor.id)) >= budgetCents) {
-    const message = "Genie has reached today's usage limit for this account on the public demo. The MCP server still works from any MCP client.";
+  // Daily caps: per account (guests get half), and across the whole site.
+  const guest = actor.email.endsWith("@guest.twiggy.test");
+  const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150) / (guest ? 2 : 1);
+  const siteCents = Number(process.env.GENIE_SITE_DAILY_BUDGET_CENTS ?? 2000);
+  const overSite = (await siteSpentTodayCents()) >= siteCents;
+  if (overSite || (await spentTodayCents(actor.id)) >= budgetCents) {
+    await logGuardrail(actor.id, overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
+    const message = overSite
+      ? "Genie is resting for today on the public demo (the shared daily budget is used up). The MCP server, Browse and checkout still work."
+      : "Genie has reached today's usage limit for this account on the public demo. The MCP server still works from any MCP client.";
     emit({ type: "error", message });
     return { conversationId: conv.id, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
   }
@@ -291,7 +308,11 @@ export async function runGenieTurn(opts: {
       if (stepText.trim()) emit({ type: "narration", text: stepText.trim() });
 
       const results: BetaToolResultBlockParam[] = [];
-      for (const use of uses) {
+      // At most 8 tool calls from one model reply; the rest are refused, not run.
+      for (const extra of uses.slice(MAX_TOOLS_PER_REPLY)) {
+        results.push({ type: "tool_result", tool_use_id: extra.id, is_error: true, content: JSON.stringify({ error: "TOO_MANY_TOOL_CALLS", message: `At most ${MAX_TOOLS_PER_REPLY} tool calls per reply; this one was not run.` }) });
+      }
+      for (const use of uses.slice(0, MAX_TOOLS_PER_REPLY)) {
         const t0 = Date.now();
         let args = { ...(use.input as Record<string, unknown>) };
         emit({ type: "tool_start", id: use.id, name: use.name, input: args });
@@ -419,13 +440,16 @@ export async function runGenieTurn(opts: {
 
   // 5. Check the reply against what actually happened: no claim of an order placed or cancelled
   // unless code did it this turn.
-  for (const claim of unbackedClaims(finalText, { placed: !!placedOrderId, cancelled: cancelledThisTurn })) {
-    await logGuardrail(actor.id, claim === "placed" ? "FALSE_PLACED_CLAIM" : "FALSE_CANCEL_CLAIM", "genie", { text: finalText.slice(0, 300) });
-    emit({
-      type: "notice",
-      level: "warn",
-      message: claim === "placed" ? "Correction: no order has been placed. Orders are only placed after you confirm the preview." : "Correction: nothing was cancelled. Ask Genie to cancel, or use Cancel on the order.",
-    });
+  const unchecked = uncheckedAllergens([...actor.allergens, ...(limits.avoidAllergens ?? []), ...actor.household.flatMap((m) => m.allergens)])?.allergens ?? [];
+  const contradictions = replyContradictions(finalText, {
+    placed: !!placedOrderId,
+    cancelled: cancelledThisTurn,
+    unchecked,
+    ...(pending && !placedOrderId ? { previewTotal: pending.total } : {}),
+  });
+  for (const c of contradictions) {
+    await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
+    emit({ type: "notice", level: "warn", message: correction(c) });
   }
 
   const usd = costUsd(GENIE_MODEL, usage);
@@ -457,3 +481,17 @@ function parseToolError(r: object): Record<string, unknown> | null {
     return null;
   }
 }
+
+function correction(c: Contradiction): string {
+  switch (c.kind) {
+    case "placed":
+      return "Correction: no order has been placed. Orders are only placed after you confirm the preview.";
+    case "cancelled":
+      return "Correction: nothing was cancelled. Ask Genie to cancel, or use Cancel on the order.";
+    case "unchecked_free":
+      return `Correction: Twiggy's menu data doesn't record ${c.allergen}, so no dish can be called ${c.allergen}-free here. Please check with the restaurant.`;
+    case "total":
+      return `Correction: the order total is ₹${c.actual.toLocaleString("en-IN")}, as in the preview, not ₹${c.said.toLocaleString("en-IN")}.`;
+  }
+}
+

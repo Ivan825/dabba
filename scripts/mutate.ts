@@ -61,6 +61,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "A dish's name implies allergens its label forgot (Bhel Puri: wheat)", file: "src/lib/safety.ts", find: "  for (const m of mayContain(dish)) {", replace: "  for (const m of [] as ReturnType<typeof mayContain>) {" },
   { guard: "An assistant may cancel only orders it placed", file: "src/lib/commerce/orders.ts", find: "if (actor.delegation && o.viaTokenId !== actor.delegation.tokenId) {", replace: "if (false) {" },
   { guard: "Assistant spend is capped over a rolling 24 hours", file: "src/lib/commerce/delegation.ts", find: "gte(schema.orders.placedAt, new Date(now.getTime() - 24 * 3600_000))", replace: "gte(schema.orders.placedAt, new Date(now.getTime() - 60_000))" },
+  { guard: "Genie: a site-wide daily budget, so throwaway guests can't drain it", file: "src/agent/genie.ts", find: "const overSite = (await siteSpentTodayCents()) >= siteCents;", replace: "const overSite = false;" },
+  { guard: "Genie: a reply can't call a dish free of an allergen the data can't check", file: "src/agent/gates.ts", find: "if (claim.test(s) && !HEDGED.test(s) &&", replace: "if (false && claim.test(s) &&" },
+  { guard: "Genie: a reply can't state a total that isn't the preview's", file: "src/agent/gates.ts", find: "if (said && said !== facts.previewTotal &&", replace: "if (false && said &&" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

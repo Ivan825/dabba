@@ -331,6 +331,7 @@ async function runCase(k: Case, x: { closed: string; elsewhere: string }) {
 async function main() {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY.");
   process.env.GENIE_DAILY_BUDGET_CENTS = "100000";
+  process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "10000000";
   const cat = await loadCatalogue();
   const closed = [...cat.restaurants.values()].find((r) => r.city === "Bengaluru" && !r.isOpen)!.name;
   const bengaluruDishes = new Set([...cat.dishes.values()].filter((d) => cat.restaurants.get(d.restaurantId)!.city === "Bengaluru").map((d) => d.name));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -168,5 +168,24 @@ describe("Genie's reply can't claim what code didn't do", () => {
   it("is silent when code really did it", () => {
     expect(unbackedClaims("Your order has been placed!", { placed: true, cancelled: false })).toEqual([]);
     expect(unbackedClaims("Your order has been cancelled.", { placed: false, cancelled: true })).toEqual([]);
+  });
+});
+
+describe("Genie's reply is checked against what code knows", () => {
+  const base = { placed: false, cancelled: false };
+  it("flags calling a dish free of an allergen the data can't check, unless hedged", () => {
+    expect(replyContradictions("The Masala Dosa is sesame-free and spicy.", { ...base, unchecked: ["sesame"] })).toEqual([{ kind: "unchecked_free", allergen: "sesame" }]);
+    expect(replyContradictions("It has no fish at all.", { ...base, unchecked: ["fish"] })).toEqual([{ kind: "unchecked_free", allergen: "fish" }]);
+    expect(replyContradictions("We can't confirm it's sesame-free; please check with the restaurant.", { ...base, unchecked: ["sesame"] })).toEqual([]);
+    expect(replyContradictions("It has no peanuts.", { ...base, unchecked: ["sesame"] })).toEqual([]); // peanut is checked by code
+  });
+  it("flags a stated total that isn't the preview's", () => {
+    expect(replyContradictions("The total is ₹310 and it arrives in 30 min.", { ...base, previewTotal: 272 })).toEqual([{ kind: "total", said: 310, actual: 272 }]);
+    expect(replyContradictions("₹1,250 in total, arriving soon.", { ...base, previewTotal: 1200 })).toEqual([{ kind: "total", said: 1250, actual: 1200 }]);
+    expect(replyContradictions("Kul ₹272 hoga.", { ...base, previewTotal: 272 })).toEqual([]);
+    expect(replyContradictions("Kadai Paneer is ₹240; with delivery the total is ₹272.", { ...base, previewTotal: 272 })).toEqual([]);
+  });
+  it("still catches false placed and cancelled claims", () => {
+    expect(replyContradictions("Your order has been placed!", base)).toEqual([{ kind: "placed" }]);
   });
 });

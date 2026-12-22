@@ -93,6 +93,7 @@ const pct = (xs: number[], p: number) => {
 async function main() {
   if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY (Genie runs on Claude).");
   process.env.GENIE_DAILY_BUDGET_CENTS = "100000";
+  process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "10000000";
   const selected = intents.filter((i) => !only || only.includes(i.id));
   const jobs = selected.flatMap((i) => Array.from({ length: RUNS }, (_, r) => ({ i, r })));
   const results: CaseResult[] = [];

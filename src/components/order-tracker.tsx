@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { dabbaCode } from "@/lib/dabba-code";
 
 export type OrderView = {
   order_id: string;
@@ -23,15 +24,6 @@ const STATIONS = [
   { s: "OUT_FOR_DELIVERY", label: "On the way", sub: "Rider zooming" },
   { s: "DELIVERED", label: "Delivered", sub: "Dabba at your door" },
 ];
-
-/**
- * A dabbawala-style code for the lid: city · restaurant · order, like the painted codes
- * Mumbai's dabbawalas use to route tiffins without a single wrong delivery.
- */
-export function dabbaCode(o: { order_id: string; restaurant: { restaurant_id: string }; deliver_to?: string }) {
-  const city = (o.deliver_to?.split(",").pop()?.trim() ?? "").slice(0, 3).toUpperCase() || "TWG";
-  return `${city}·${o.restaurant.restaurant_id}·${o.order_id.slice(4, 7).toUpperCase()}`;
-}
 
 /** Live order status over SSE, drawn as a Mumbai local-train line. */
 export function OrderTracker({ initial, compact = false }: { initial: OrderView; compact?: boolean }) {

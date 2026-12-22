@@ -16,6 +16,26 @@ for (const path of ["/", "/login", "/connect", "/safety", "/verify"]) {
     return "200";
   });
 }
+// Signed-in pages, as a seeded demo account that has past orders (public demo credentials from the README).
+check("signed-in pages (demo account with past orders)", async () => {
+  const login = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: process.env.SMOKE_EMAIL ?? "rohan@twiggy.test", password: process.env.SMOKE_PASSWORD ?? "twiggy-demo-2026" }),
+  });
+  ok(login.status === 200, `login HTTP ${login.status}`);
+  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const pages = ["/app", "/orders", "/profile", "/connect", "/safety", "/browse"];
+  const html = await (await fetch(`${BASE}/orders`, { headers: { cookie } })).text();
+  const firstOrder = html.match(/href="\/orders\/(ord_[A-Za-z0-9_-]+)"/)?.[1];
+  ok(firstOrder, "no past order listed on /orders");
+  pages.push(`/orders/${firstOrder}`);
+  for (const path of pages) {
+    const r = await fetch(BASE + path, { headers: { cookie }, redirect: "manual" });
+    ok(r.status === 200, `${path} → HTTP ${r.status}`);
+  }
+  return `${pages.length} pages 200`;
+});
 check("health (deep)", async () => {
   const j = await (await fetch(`${BASE}/api/health?deep=1`)).json();
   ok(j.ok && j.restaurants === 120 && j.dishes === 3000, JSON.stringify(j));

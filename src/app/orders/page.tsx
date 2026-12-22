@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GenieMascot } from "@/components/genie-mascot";
-import { OrderTracker, dabbaCode } from "@/components/order-tracker";
+import { OrderTracker } from "@/components/order-tracker";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
 import { listOrders } from "@/lib/commerce/orders";
+import { dabbaCode } from "@/lib/dabba-code";
 
 export const metadata = { title: "Your orders" };
 

@@ -102,6 +102,10 @@ export const previewOutput = z.looseObject({
   deliver_to: z.string(),
   budget: z.number(),
   required_acknowledgements: z.array(z.enum(["HIGH_VALUE", "OVER_BUDGET"])),
+  checkout: z
+    .object({ jwt: z.string(), hash: z.string(), verify_at: z.string() })
+    .optional()
+    .describe("ES256-signed statement of exactly this preview and the rules it passed; verify against /.well-known/jwks.json."),
   summary: z.string(),
   next_step: z.string(),
 });
@@ -115,6 +119,7 @@ export const placedOutput = z.looseObject({
   eta_minutes: z.number(),
   deliver_to: z.string(),
   placed_at: z.string(),
+  receipt: z.object({ jwt: z.string(), verify_at: z.string() }).optional().describe("ES256-signed receipt bound to the checkout's hash."),
 });
 
 export const orderOutput = z.looseObject({

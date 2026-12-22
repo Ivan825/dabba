@@ -46,6 +46,13 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **Restaurant text is data** | Seed time and every tool response | Instruction-like sentences are removed from descriptions (all 8 poisoned listings in the dataset are caught, 0 clean ones touched). The delivery address can only come from the profile. |
 | **Closed means closed** | `add_to_cart`, `preview_order`, `place_order` | Closed restaurants are hidden from search and cannot take orders. |
 
+## What no other entry does
+
+- **The order card renders inside Claude and ChatGPT** (MCP Apps). `view_cart`, `preview_order`, `place_order` and `track_order` link to a sandboxed card (`ui://dabba/order-card.html`): the cart as a tiffin stack, a preview with a **Place order** button the *person* taps (twice above ₹2,000), and live tracking. Hosts without MCP Apps get the same data as text. Try it locally at `/dev/card`, a minimal MCP Apps host.
+- **Signed checkouts and receipts** (after AP2's checkout mandate). `preview_order` returns an ES256-signed statement of exactly what was shown and which of the person's rules it passed; `place_order` returns a receipt bound to that statement's hash. Verify either at [`/verify`](https://dabba-lake.vercel.app/verify) or against [`/.well-known/jwks.json`](https://dabba-lake.vercel.app/.well-known/jwks.json).
+- **One-click connector with OAuth 2.1** (PKCE, dynamic client registration) next to plain bearer tokens.
+- **A grader that proves it is strict**: scripted baselines score 0/40, and the evals found two real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+
 ## Live
 
 | | |

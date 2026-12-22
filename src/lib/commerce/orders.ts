@@ -1,6 +1,10 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { newId } from "@/lib/ids";
+import { sha256b64, signCheckout, signReceipt } from "@/lib/receipts";
+import { normaliseAllergens } from "@/lib/safety";
+
+const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
 import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
 import { isOpen } from "./catalogue";
 import { clearCart, readCart, totals } from "./cart";
@@ -43,7 +47,28 @@ export async function previewOrder(actor: Actor) {
 
   const id = newId("cnf");
   const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
+  // A signed statement of exactly what is being shown, and which of the person's rules it passed.
+  const checkoutJwt = await signCheckout(
+    {
+      confirmation_id: id,
+      user: actor.id,
+      merchant: { id: restaurant.id, name: restaurant.name, city: restaurant.city },
+      lines: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice })),
+      total: { amount: t.total, currency: "INR" },
+      deliver_to: actor.address.line,
+      rules_checked: {
+        diet: actor.diet,
+        avoid_allergens: normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]),
+        in_delivery_city: true,
+        restaurant_open: true,
+      },
+      required_acknowledgements: acks,
+    },
+    ISSUER(),
+    CONFIRMATION_TTL_MS / 1000,
+  );
   await db.insert(schema.confirmations).values({
+    checkoutJwt,
     id,
     userId: actor.id,
     restaurantId: restaurant.id,
@@ -71,6 +96,7 @@ export async function previewOrder(actor: Actor) {
     deliver_to: actor.address.line,
     budget,
     required_acknowledgements: acks,
+    checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
     summary,
     next_step: nextStep(acks, t.total, budget),
   };
@@ -186,6 +212,18 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       status: "PLACED",
       placedAt,
     });
+    const receiptJwt = await signReceipt(
+      {
+        order_id: orderId,
+        confirmation_id: c.id,
+        checkout_hash: sha256b64(c.checkoutJwt ?? c.id),
+        total: { amount: c.total, currency: "INR" },
+        placed_at: placedAt.toISOString(),
+        acknowledged: c.requiredAcks,
+      },
+      ISSUER(),
+    );
+    await tx.update(schema.orders).set({ receiptJwt }).where(eq(schema.orders.id, orderId));
     await tx.insert(schema.orderEvents).values({ orderId, status: "PLACED", at: placedAt });
     await clearCart(actor, tx);
 
@@ -198,6 +236,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       eta_minutes: c.etaMinutes,
       deliver_to: c.address.line,
       placed_at: placedAt.toISOString(),
+      receipt: { jwt: receiptJwt, verify_at: `${ISSUER()}/verify` },
       ...(speed > 1 ? { simulator_note: `Status updates run ${speed}× faster than real time in this demo.` } : {}),
     };
   });

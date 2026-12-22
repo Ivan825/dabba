@@ -89,6 +89,7 @@ export function SiteFooter() {
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba/blob/main/ARCHITECTURE.md">Architecture</a>
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba/blob/main/evals/RESULTS.md">Eval results</a>
           <Link className="block hover:underline" href="/connect">MCP endpoint: /mcp</Link>
+          <Link className="block hover:underline" href="/verify">Verify a receipt</Link>
         </div>
         <div className="text-sm space-y-1.5">
           <p className="font-bold text-lime">Fine print</p>

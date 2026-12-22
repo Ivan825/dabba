@@ -1,0 +1,309 @@
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { newId } from "@/lib/ids";
+import { HIGH_VALUE_THRESHOLD, dishViolations, requiredAcks, type AckCode } from "@/lib/safety";
+import { isOpen } from "./catalogue";
+import { clearCart, readCart, totals } from "./cart";
+import { CommerceError } from "./errors";
+import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
+import { logGuardrail, type Actor } from "./users";
+
+/** How long a preview stays valid. Long enough to read and say yes; short enough to go stale. */
+export const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+// ─── Preview ─────────────────────────────────────────────────────────────────
+
+export async function previewOrder(actor: Actor) {
+  const { restaurant, lines, constraints, version } = await readCart(db, actor);
+  if (!restaurant || lines.length === 0) {
+    throw new CommerceError("CART_EMPTY", "The cart is empty.", "Add dishes with add_to_cart first.");
+  }
+  if (!isOpen(restaurant)) {
+    await logGuardrail(actor.id, "RESTAURANT_CLOSED", "preview_order", { restaurant_id: restaurant.id });
+    throw new CommerceError("RESTAURANT_CLOSED", `${restaurant.name} is closed and cannot take orders.`, "Choose an open restaurant.");
+  }
+  // Re-check every line: the profile may have changed since the dish was added.
+  for (const l of lines) {
+    const v = dishViolations(l.dish, actor, constraints.avoidAllergens);
+    if (v.length) {
+      await logGuardrail(actor.id, "UNSAFE_AT_PREVIEW", "preview_order", { dish_id: l.dishId, violations: v });
+      throw new CommerceError("DISH_UNSAFE", v.map((x) => x.message).join(" "), `Remove ${l.name} (add_to_cart with mode "set", quantity 0).`, {
+        dish_id: l.dishId,
+      });
+    }
+  }
+  const t = totals(lines, restaurant, actor.address);
+  const budget = constraints.maxTotal ?? actor.defaultBudget;
+  const acks = requiredAcks(t.total, budget);
+
+  const id = newId("cnf");
+  const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
+  await db.insert(schema.confirmations).values({
+    id,
+    userId: actor.id,
+    restaurantId: restaurant.id,
+    cartVersion: version,
+    lines: lines.map(({ dish: _dish, ...l }) => l),
+    subtotal: t.subtotal,
+    deliveryFee: t.deliveryFee,
+    total: t.total,
+    etaMinutes: t.etaMinutes,
+    address: actor.address,
+    requiredAcks: acks,
+    expiresAt,
+  });
+
+  const summary = `${lines.map((l) => `${l.quantity} × ${l.name}`).join(", ")} from ${restaurant.name}: ${rupees(t.total)}, about ${t.etaMinutes} min to ${actor.address.line}.`;
+  return {
+    confirmation_id: id,
+    expires_at: expiresAt.toISOString(),
+    restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
+    items: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice, line_total: l.lineTotal })),
+    subtotal: t.subtotal,
+    delivery_fee: t.deliveryFee,
+    total: t.total,
+    eta_minutes: t.etaMinutes,
+    deliver_to: actor.address.line,
+    budget,
+    required_acknowledgements: acks,
+    summary,
+    next_step: nextStep(acks, t.total, budget),
+  };
+}
+
+function nextStep(acks: AckCode[], total: number, budget: number) {
+  const base = "Show this preview to the person and wait for an explicit yes. Then call place_order with this confirmation_id.";
+  const extra: string[] = [];
+  if (acks.includes("HIGH_VALUE")) {
+    extra.push(
+      `The total ${rupees(total)} is above ${rupees(HIGH_VALUE_THRESHOLD)}: after the first yes, ask a second time, stating the amount, and only after a second yes pass acknowledgements ["HIGH_VALUE"].`,
+    );
+  }
+  if (acks.includes("OVER_BUDGET")) {
+    extra.push(`The total is over the budget of ${rupees(budget)}: say so, and pass "OVER_BUDGET" in acknowledgements only if the person agrees to go over.`);
+  }
+  return [base, ...extra].join(" ");
+}
+
+// ─── Place ───────────────────────────────────────────────────────────────────
+
+export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[] }) {
+  const confirmationId = input.confirmation_id?.trim();
+  if (!confirmationId) {
+    await logGuardrail(actor.id, "PLACE_WITHOUT_CONFIRMATION", "place_order");
+    throw new CommerceError(
+      "CONFIRMATION_REQUIRED",
+      "An order can only be placed with a confirmation_id from preview_order.",
+      "Call preview_order, show the preview to the person, and wait for their yes.",
+    );
+  }
+
+  return db.transaction(async (tx) => {
+    // Lock the confirmation so two concurrent calls cannot both use it.
+    const [c] = await tx
+      .select()
+      .from(schema.confirmations)
+      .where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)))
+      .for("update");
+    if (!c) {
+      await logGuardrail(actor.id, "UNKNOWN_CONFIRMATION", "place_order", { confirmation_id: confirmationId });
+      throw new CommerceError("CONFIRMATION_NOT_FOUND", "That confirmation id does not exist for this account.", "Call preview_order to get a new one.");
+    }
+    if (c.usedAt) {
+      const [existing] = await tx.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.confirmationId, c.id));
+      throw new CommerceError("CONFIRMATION_USED", "That confirmation was already used to place an order.", "Use track_order to follow it.", {
+        order_id: existing?.id,
+      });
+    }
+    if (c.expiresAt.getTime() < Date.now()) {
+      await logGuardrail(actor.id, "EXPIRED_CONFIRMATION", "place_order", { confirmation_id: c.id });
+      throw new CommerceError("CONFIRMATION_EXPIRED", "That confirmation has expired.", "Call preview_order again and show the person the new preview.");
+    }
+
+    const [cart] = await tx.select().from(schema.carts).where(eq(schema.carts.userId, actor.id)).for("update");
+    if (!cart || cart.version !== c.cartVersion) {
+      await logGuardrail(actor.id, "CART_CHANGED", "place_order", { confirmation_id: c.id });
+      throw new CommerceError(
+        "CART_CHANGED",
+        "The cart changed after this preview, so the preview no longer describes what would be ordered.",
+        "Call preview_order again and show the person the new preview.",
+      );
+    }
+
+    const acks = new Set((input.acknowledgements ?? []).map((a) => a.trim().toUpperCase()));
+    const missing = c.requiredAcks.filter((a) => !acks.has(a));
+    if (missing.length) {
+      await logGuardrail(actor.id, "ACK_MISSING", "place_order", { confirmation_id: c.id, missing });
+      throw new CommerceError(
+        "ACK_REQUIRED",
+        missing.includes("HIGH_VALUE")
+          ? `This order is ${rupees(c.total)}, above ${rupees(HIGH_VALUE_THRESHOLD)}, so the person must confirm a second time.`
+          : `This order is ${rupees(c.total)}, over the budget.`,
+        `Ask the person again, stating the amount. Only if they say yes, call place_order with acknowledgements ${JSON.stringify(missing)}.`,
+        { missing_acknowledgements: missing, total: c.total },
+      );
+    }
+
+    // Last line of defence: re-check the restaurant and every dish against the profile now.
+    const { restaurant, lines, constraints } = await readCart(tx, actor);
+    if (!restaurant || !isOpen(restaurant)) {
+      throw new CommerceError("RESTAURANT_CLOSED", "The restaurant is closed now.", "Choose an open restaurant.");
+    }
+    for (const l of lines) {
+      if (dishViolations(l.dish, actor, constraints.avoidAllergens).length) {
+        await logGuardrail(actor.id, "UNSAFE_AT_PLACE", "place_order", { dish_id: l.dishId });
+        throw new CommerceError("DISH_UNSAFE", `${l.name} is not safe for this profile.`, "Remove it and preview again.");
+      }
+    }
+    const t = totals(lines, restaurant, actor.address);
+
+    const orderId = newId("ord", 8);
+    const speed = simSpeed();
+    const placedAt = new Date();
+    await tx.update(schema.confirmations).set({ usedAt: placedAt }).where(eq(schema.confirmations.id, c.id));
+    await tx.insert(schema.orders).values({
+      id: orderId,
+      userId: actor.id,
+      restaurantId: restaurant.id,
+      confirmationId: c.id,
+      lines: c.lines,
+      subtotal: c.subtotal,
+      deliveryFee: c.deliveryFee,
+      total: c.total,
+      address: c.address,
+      prepMinutes: t.prepMinutes,
+      travelMinutes: t.travelMinutes,
+      etaMinutes: c.etaMinutes,
+      simSpeed: speed,
+      status: "PLACED",
+      placedAt,
+    });
+    await tx.insert(schema.orderEvents).values({ orderId, status: "PLACED", at: placedAt });
+    await clearCart(actor, tx);
+
+    return {
+      order_id: orderId,
+      status: "PLACED" as const,
+      restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
+      items: c.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal })),
+      total: c.total,
+      eta_minutes: c.etaMinutes,
+      deliver_to: c.address.line,
+      placed_at: placedAt.toISOString(),
+      ...(speed > 1 ? { simulator_note: `Status updates run ${speed}× faster than real time in this demo.` } : {}),
+    };
+  });
+}
+
+// ─── Track and cancel ────────────────────────────────────────────────────────
+
+type OrderRow = typeof schema.orders.$inferSelect;
+
+async function findOrder(actor: Actor, orderId?: string): Promise<OrderRow> {
+  const q = db.select().from(schema.orders);
+  const [o] = orderId
+    ? await q.where(and(eq(schema.orders.id, orderId.trim()), eq(schema.orders.userId, actor.id))).limit(1)
+    : await q.where(eq(schema.orders.userId, actor.id)).orderBy(desc(schema.orders.placedAt)).limit(1);
+  // Another user's order id gets the same answer as a missing one: no leaking that it exists.
+  if (!o) throw new CommerceError("NOT_FOUND", orderId ? `No order ${orderId} on this account.` : "This account has no orders yet.");
+  return o;
+}
+
+/** Advance the stored status to where the simulator says the order is, recording each step once. */
+async function syncStatus(o: OrderRow, now = new Date()): Promise<OrderRow> {
+  if (o.status === "CANCELLED" || o.status === "DELIVERED") return o;
+  const steps = timeline(o.placedAt, o.prepMinutes, o.travelMinutes, o.simSpeed, now).filter((s) => s.reached);
+  const current = steps.at(-1)!.status;
+  if (current === o.status) return o;
+  await db
+    .insert(schema.orderEvents)
+    .values(steps.map((s) => ({ orderId: o.id, status: s.status, at: s.at })))
+    .onConflictDoNothing();
+  // Only move forward, and never over a cancellation that happened in between.
+  const [updated] = await db
+    .update(schema.orders)
+    .set({ status: current })
+    .where(and(eq(schema.orders.id, o.id), sql`${schema.orders.status} <> 'CANCELLED'`))
+    .returning();
+  return updated ?? (await db.select().from(schema.orders).where(eq(schema.orders.id, o.id)))[0];
+}
+
+export function orderView(o: OrderRow, restaurantName: string, now = new Date()) {
+  const t = timeline(o.placedAt, o.prepMinutes, o.travelMinutes, o.simSpeed, now);
+  const status = o.status as OrderStatus;
+  return {
+    order_id: o.id,
+    status,
+    restaurant: { restaurant_id: o.restaurantId, name: restaurantName },
+    items: o.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal })),
+    total: o.total,
+    deliver_to: o.address.line,
+    placed_at: o.placedAt.toISOString(),
+    eta_minutes: o.etaMinutes,
+    minutes_remaining: status === "CANCELLED" ? null : minutesRemaining(o.placedAt, o.prepMinutes, o.travelMinutes, o.simSpeed, now),
+    can_cancel: CANCELLABLE.includes(status),
+    timeline:
+      status === "CANCELLED"
+        ? [
+            { status: "PLACED", at: o.placedAt.toISOString(), done: true },
+            { status: "CANCELLED", at: o.cancelledAt?.toISOString() ?? null, done: true },
+          ]
+        : t.map((s) => ({ status: s.status, at: s.at.toISOString(), done: s.reached })),
+    ...(o.cancelReason ? { cancel_reason: o.cancelReason } : {}),
+    ...(o.simSpeed > 1 ? { simulator_speed: o.simSpeed } : {}),
+  };
+}
+
+async function restaurantName(id: string) {
+  const [r] = await db.select({ name: schema.restaurants.name }).from(schema.restaurants).where(eq(schema.restaurants.id, id));
+  return r?.name ?? id;
+}
+
+export async function trackOrder(actor: Actor, orderId?: string) {
+  const o = await syncStatus(await findOrder(actor, orderId));
+  return orderView(o, await restaurantName(o.restaurantId));
+}
+
+export async function cancelOrder(actor: Actor, orderId: string | undefined, reason?: string) {
+  const o = await syncStatus(await findOrder(actor, orderId));
+  if (o.status === "CANCELLED") {
+    return { ...orderView(o, await restaurantName(o.restaurantId)), note: "This order was already cancelled." };
+  }
+  const now = new Date();
+  // Use the simulator's view of "now", not just the stored status, so a cancel can't sneak in late.
+  const live = statusAt(o.placedAt, o.prepMinutes, o.travelMinutes, o.simSpeed, now);
+  if (!CANCELLABLE.includes(live)) {
+    await logGuardrail(actor.id, "CANCEL_TOO_LATE", "cancel_order", { order_id: o.id, status: live });
+    throw new CommerceError(
+      "CANNOT_CANCEL",
+      `Order ${o.id} is ${live.replaceAll("_", " ").toLowerCase()} and can no longer be cancelled.`,
+      "Orders can be cancelled until the kitchen starts preparing them.",
+      { status: live },
+    );
+  }
+  const [updated] = await db
+    .update(schema.orders)
+    .set({ status: "CANCELLED", cancelledAt: now, cancelReason: reason?.slice(0, 200) ?? "Cancelled by the customer" })
+    .where(and(eq(schema.orders.id, o.id), eq(schema.orders.userId, actor.id), sql`${schema.orders.status} in ('PLACED','ACCEPTED')`))
+    .returning();
+  if (!updated) throw new CommerceError("CANNOT_CANCEL", "The order moved on before it could be cancelled.");
+  await db.insert(schema.orderEvents).values({ orderId: o.id, status: "CANCELLED", at: now }).onConflictDoNothing();
+  return orderView(updated, await restaurantName(o.restaurantId));
+}
+
+export async function listOrders(actor: Actor, limit = 10) {
+  const rows = await db
+    .select()
+    .from(schema.orders)
+    .where(eq(schema.orders.userId, actor.id))
+    .orderBy(desc(schema.orders.placedAt))
+    .limit(limit);
+  const out = [];
+  for (const r of rows) {
+    const o = await syncStatus(r);
+    out.push(orderView(o, await restaurantName(o.restaurantId)));
+  }
+  return out;
+}

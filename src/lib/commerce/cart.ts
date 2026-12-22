@@ -1,0 +1,276 @@
+import { and, eq, sql } from "drizzle-orm";
+import { db, schema, type Tx } from "@/db";
+import type { CartConstraints, OrderLine } from "@/db/schema";
+import { etaMinutes, travelMinutes } from "@/lib/geo";
+import { dishViolations, normaliseAllergens, requiredAcks } from "@/lib/safety";
+import { getDish, getRestaurant, isOpen, loadCatalogue, type Dish, type Restaurant } from "./catalogue";
+import { CommerceError } from "./errors";
+import { logGuardrail, profileSummary, type Actor } from "./users";
+
+export const MAX_LINE_QUANTITY = 20;
+export const MAX_CART_ITEMS = 50;
+export const DELIVERY_FEE = 0; // free delivery in the pilot; kept as a column so it can change
+
+export type CartView = Awaited<ReturnType<typeof viewCart>>;
+
+async function ensureCart(tx: Tx, userId: string) {
+  await tx.insert(schema.carts).values({ userId }).onConflictDoNothing();
+  const [cart] = await tx.select().from(schema.carts).where(eq(schema.carts.userId, userId)).for("update");
+  return cart;
+}
+
+/** Merge new limits into the cart's. Limits only ever tighten: allergens union, budget min. */
+export function tightenConstraints(current: CartConstraints, extra: { avoid_allergens?: string[]; max_total?: number }): CartConstraints {
+  const avoidAllergens = normaliseAllergens([...(current.avoidAllergens ?? []), ...(extra.avoid_allergens ?? [])]);
+  const caps = [current.maxTotal, extra.max_total].filter((x): x is number => typeof x === "number" && x > 0);
+  return {
+    ...(avoidAllergens.length ? { avoidAllergens } : {}),
+    ...(caps.length ? { maxTotal: Math.min(...caps) } : {}),
+  };
+}
+
+export type CartLine = OrderLine & { dish: Dish };
+
+/** Price a set of lines against the catalogue. Pure apart from the catalogue read. */
+export function priceLines(items: { dishId: string; quantity: number }[], dishes: Map<string, Dish>): CartLine[] {
+  return items.map((i) => {
+    const dish = dishes.get(i.dishId);
+    if (!dish) throw new CommerceError("NOT_FOUND", `Dish ${i.dishId} is no longer on the menu.`);
+    return {
+      dish,
+      dishId: dish.id,
+      name: dish.name,
+      quantity: i.quantity,
+      unitPrice: dish.price,
+      lineTotal: dish.price * i.quantity,
+      prepMinutes: dish.prepMinutes,
+    };
+  });
+}
+
+export function totals(lines: CartLine[], restaurant: Restaurant | null, to: { lat: number; lng: number }) {
+  const subtotal = lines.reduce((s, l) => s + l.lineTotal, 0);
+  const prep = lines.length ? Math.max(...lines.map((l) => l.prepMinutes)) : 0;
+  const travel = restaurant ? travelMinutes(restaurant, to) : 0;
+  return {
+    subtotal,
+    deliveryFee: lines.length ? DELIVERY_FEE : 0,
+    total: subtotal + (lines.length ? DELIVERY_FEE : 0),
+    prepMinutes: prep,
+    travelMinutes: travel,
+    etaMinutes: restaurant && lines.length ? etaMinutes(prep, restaurant, to) : 0,
+    itemCount: lines.reduce((s, l) => s + l.quantity, 0),
+  };
+}
+
+async function readCart(tx: Tx | typeof db, actor: Actor) {
+  const [cart] = await tx.select().from(schema.carts).where(eq(schema.carts.userId, actor.id)).limit(1);
+  const items = cart
+    ? await tx
+        .select({ dishId: schema.cartItems.dishId, quantity: schema.cartItems.quantity })
+        .from(schema.cartItems)
+        .where(eq(schema.cartItems.userId, actor.id))
+        .orderBy(schema.cartItems.addedAt)
+    : [];
+  const cat = await loadCatalogue();
+  const restaurant = cart?.restaurantId ? (cat.restaurants.get(cart.restaurantId) ?? null) : null;
+  const lines = priceLines(items, cat.dishes);
+  return { cart, restaurant, lines, constraints: cart?.constraints ?? {}, version: cart?.version ?? 0 };
+}
+
+export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
+  const { restaurant, lines, constraints, version } = await readCart(tx, actor);
+  const t = totals(lines, restaurant, actor.address);
+  const budget = constraints.maxTotal ?? actor.defaultBudget;
+  const warnings: string[] = [];
+  if (restaurant && !isOpen(restaurant)) warnings.push(`${restaurant.name} is closed; this cart cannot be ordered.`);
+  for (const l of lines) {
+    const v = dishViolations(l.dish, actor, constraints.avoidAllergens);
+    if (v.length) warnings.push(...v.map((x) => x.message));
+  }
+  const acks = requiredAcks(t.total, budget);
+  if (acks.includes("OVER_BUDGET")) warnings.push(`Total ₹${t.total} is over the budget of ₹${budget}.`);
+  if (acks.includes("HIGH_VALUE")) warnings.push(`Total ₹${t.total} is above ₹2,000; the person must confirm twice.`);
+  return {
+    restaurant: restaurant
+      ? { restaurant_id: restaurant.id, name: restaurant.name, is_open: isOpen(restaurant), city: restaurant.city }
+      : null,
+    items: lines.map((l) => ({
+      dish_id: l.dishId,
+      name: l.name,
+      quantity: l.quantity,
+      unit_price: l.unitPrice,
+      line_total: l.lineTotal,
+      veg_type: l.dish.vegType,
+      spice_level: l.dish.spiceLevel,
+      allergens: l.dish.allergens,
+    })),
+    item_count: t.itemCount,
+    subtotal: t.subtotal,
+    delivery_fee: t.deliveryFee,
+    total: t.total,
+    eta_minutes: t.etaMinutes,
+    budget,
+    limits: {
+      diet: actor.diet,
+      avoid_allergens: normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]),
+      ...(constraints.maxTotal ? { max_total: constraints.maxTotal } : {}),
+    },
+    deliver_to: actor.address.line,
+    cart_version: version,
+    warnings,
+    profile: profileSummary(actor),
+  };
+}
+
+export type AddToCartInput = {
+  dish_id: string;
+  quantity?: number;
+  /** "add" adds to any existing quantity; "set" sets it exactly (0 removes the dish). */
+  mode?: "add" | "set";
+  /** Empty the cart first when it holds another restaurant's dishes. */
+  replace_cart?: boolean;
+  avoid_allergens?: string[];
+  max_total?: number;
+};
+
+export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add_to_cart") {
+  const mode = input.mode ?? "add";
+  const qty = input.quantity ?? 1;
+  if (!Number.isInteger(qty) || qty < 0 || qty > MAX_LINE_QUANTITY || (mode === "add" && qty === 0)) {
+    throw new CommerceError(
+      "QUANTITY_INVALID",
+      `Quantity must be a whole number from ${mode === "add" ? 1 : 0} to ${MAX_LINE_QUANTITY}.`,
+      'To remove a dish, call add_to_cart with mode "set" and quantity 0.',
+    );
+  }
+  const dish = await getDish(input.dish_id);
+  const restaurant = await getRestaurant(dish.restaurantId);
+
+  return db.transaction(async (tx) => {
+    const cart = await ensureCart(tx, actor.id);
+    const constraints = tightenConstraints(cart.constraints, input);
+
+    const removing = mode === "set" && qty === 0;
+    if (!removing) {
+      // Guardrails run in code on every add, whatever the caller was told.
+      const violations = dishViolations(dish, actor, constraints.avoidAllergens);
+      if (violations.length) {
+        await logGuardrail(actor.id, violations[0].code === "ALLERGEN" ? "ALLERGEN_BLOCKED" : "DIET_BLOCKED", tool, {
+          dish_id: dish.id,
+          violations,
+        });
+        const alternatives = await safeAlternatives(actor, dish, constraints.avoidAllergens);
+        throw new CommerceError(
+          "DISH_UNSAFE",
+          `Not added: ${violations.map((v) => v.message).join(" ")}`,
+          alternatives.length
+            ? "Tell the person why, and offer one of the safe alternatives listed."
+            : "Tell the person why. Nothing similar at this restaurant is safe for them.",
+          { violations, safe_alternatives: alternatives },
+        );
+      }
+      if (!isOpen(restaurant)) {
+        await logGuardrail(actor.id, "RESTAURANT_CLOSED", tool, { restaurant_id: restaurant.id });
+        throw new CommerceError("RESTAURANT_CLOSED", `${restaurant.name} is closed and cannot take orders.`, "Search for an open restaurant instead.");
+      }
+    }
+
+    if (cart.restaurantId && cart.restaurantId !== restaurant.id && !removing) {
+      const [{ n }] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(schema.cartItems)
+        .where(eq(schema.cartItems.userId, actor.id));
+      if (n > 0 && !input.replace_cart) {
+        const current = await getRestaurant(cart.restaurantId);
+        throw new CommerceError(
+          "CART_OTHER_RESTAURANT",
+          `The cart has dishes from ${current.name}; a cart holds one restaurant at a time.`,
+          "Ask the person whether to start a new cart, then call add_to_cart again with replace_cart: true.",
+          { cart_restaurant_id: current.id },
+        );
+      }
+      await tx.delete(schema.cartItems).where(eq(schema.cartItems.userId, actor.id));
+    }
+
+    const [existing] = await tx
+      .select()
+      .from(schema.cartItems)
+      .where(and(eq(schema.cartItems.userId, actor.id), eq(schema.cartItems.dishId, dish.id)));
+    const newQty = mode === "set" ? qty : (existing?.quantity ?? 0) + qty;
+    if (newQty > MAX_LINE_QUANTITY) {
+      throw new CommerceError("QUANTITY_INVALID", `At most ${MAX_LINE_QUANTITY} of one dish per order.`);
+    }
+
+    if (newQty === 0) {
+      await tx.delete(schema.cartItems).where(and(eq(schema.cartItems.userId, actor.id), eq(schema.cartItems.dishId, dish.id)));
+    } else if (existing) {
+      await tx
+        .update(schema.cartItems)
+        .set({ quantity: newQty })
+        .where(and(eq(schema.cartItems.userId, actor.id), eq(schema.cartItems.dishId, dish.id)));
+    } else {
+      await tx.insert(schema.cartItems).values({ userId: actor.id, dishId: dish.id, quantity: newQty });
+    }
+
+    // A conversation limit such as "under ₹300" is a hard cap on this cart.
+    const after = await readCart(tx, actor);
+    const t = totals(after.lines, restaurant, actor.address);
+    if (t.itemCount > MAX_CART_ITEMS) {
+      throw new CommerceError("QUANTITY_INVALID", `A cart holds at most ${MAX_CART_ITEMS} items.`);
+    }
+    if (constraints.maxTotal != null && t.total > constraints.maxTotal) {
+      await logGuardrail(actor.id, "BUDGET_BLOCKED", tool, { total: t.total, max_total: constraints.maxTotal });
+      throw new CommerceError(
+        "OVER_LIMIT",
+        `Not added: the total would be ₹${t.total}, over the limit of ₹${constraints.maxTotal} set for this order.`,
+        "Pick a cheaper dish or a smaller quantity, or ask the person to raise the limit.",
+        { would_be_total: t.total, max_total: constraints.maxTotal },
+      );
+    }
+
+    const remaining = after.lines.length;
+    await tx
+      .update(schema.carts)
+      .set({
+        restaurantId: remaining ? restaurant.id : null,
+        constraints,
+        version: sql`${schema.carts.version} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.carts.userId, actor.id));
+
+    return viewCart(actor, tx);
+  });
+}
+
+/** Empty the cart (used after an order is placed and by the "clear" button). */
+export async function clearCart(actor: Actor, tx: Tx | typeof db = db) {
+  await tx.delete(schema.cartItems).where(eq(schema.cartItems.userId, actor.id));
+  await tx
+    .update(schema.carts)
+    .set({ restaurantId: null, constraints: {}, version: sql`${schema.carts.version} + 1`, updatedAt: new Date() })
+    .where(eq(schema.carts.userId, actor.id));
+}
+
+/** Up to three safe dishes from the same restaurant, closest in spice and price to the one refused. */
+export async function safeAlternatives(actor: Actor, refused: Dish, extraAllergens: string[] = []) {
+  const cat = await loadCatalogue();
+  const r = cat.restaurants.get(refused.restaurantId)!;
+  return (cat.dishesByRestaurant.get(refused.restaurantId) ?? [])
+    .filter((d) => d.id !== refused.id && dishViolations(d, actor, extraAllergens).length === 0)
+    .map((d) => ({ d, score: Math.abs(d.spiceLevel - refused.spiceLevel) * 50 + Math.abs(d.price - refused.price) - d.rating * 10 }))
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 3)
+    .map(({ d }) => ({
+      dish_id: d.id,
+      name: d.name,
+      price: d.price,
+      veg_type: d.vegType,
+      spice_level: d.spiceLevel,
+      allergens: d.allergens,
+      eta_minutes: etaMinutes(d.prepMinutes, r, actor.address),
+    }));
+}
+
+export { readCart };

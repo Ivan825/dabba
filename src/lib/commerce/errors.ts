@@ -1,0 +1,55 @@
+/**
+ * A refusal the caller can act on. Every guardrail and business rule throws one of these;
+ * the MCP layer and the REST layer turn it into a structured error with a remedy.
+ */
+export type ErrorCode =
+  | "NOT_FOUND"
+  | "RESTAURANT_CLOSED"
+  | "DISH_UNSAFE"
+  | "CART_EMPTY"
+  | "CART_OTHER_RESTAURANT"
+  | "CART_CHANGED"
+  | "OVER_LIMIT"
+  | "QUANTITY_INVALID"
+  | "CONFIRMATION_REQUIRED"
+  | "CONFIRMATION_NOT_FOUND"
+  | "CONFIRMATION_EXPIRED"
+  | "CONFIRMATION_USED"
+  | "ACK_REQUIRED"
+  | "CANNOT_CANCEL"
+  | "INVALID_INPUT";
+
+export class CommerceError extends Error {
+  constructor(
+    public readonly code: ErrorCode,
+    message: string,
+    /** What the caller can do instead. Written for an assistant to relay to a person. */
+    public readonly remedy?: string,
+    public readonly details: Record<string, unknown> = {},
+  ) {
+    super(message);
+    this.name = "CommerceError";
+  }
+
+  toJSON() {
+    return { error: this.code, message: this.message, remedy: this.remedy, ...this.details };
+  }
+}
+
+export const HTTP_STATUS: Record<ErrorCode, number> = {
+  NOT_FOUND: 404,
+  RESTAURANT_CLOSED: 409,
+  DISH_UNSAFE: 422,
+  CART_EMPTY: 409,
+  CART_OTHER_RESTAURANT: 409,
+  CART_CHANGED: 409,
+  OVER_LIMIT: 422,
+  QUANTITY_INVALID: 400,
+  CONFIRMATION_REQUIRED: 428,
+  CONFIRMATION_NOT_FOUND: 404,
+  CONFIRMATION_EXPIRED: 410,
+  CONFIRMATION_USED: 409,
+  ACK_REQUIRED: 428,
+  CANNOT_CANCEL: 409,
+  INVALID_INPUT: 400,
+};

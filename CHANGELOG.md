@@ -12,6 +12,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Typo-tolerant search** with an Indian-spelling skeleton (95.7% top-1 with one typo per dish name; `pnpm typos`).
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
+- Held-out multi-turn evals (`pnpm evals:heldout`): 15 conversations covering edits, Hinglish, chat-stated rules, raising a limit, cancel/track, closed restaurants, other-city dishes and injection; first run 14/15 (a test problem), then 15/15.
 - A diet stated in chat ("I'm vegetarian today") is enforced on the cart, not just used for search; `add_to_cart` takes a stricter `diet` and an `idempotency_key`; chat-stated rules can be saved to the profile in one tap.
 
 ### Fixed

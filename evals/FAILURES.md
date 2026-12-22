@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 6. Held-out H03 "ek veg biryani bhej do, 300 ke andar" — the test was impossible
+
+**Seen:** first run of the held-out multi-turn suite, 14/15. In H03 Genie replied in Hinglish that there was no veg biryani in Delhi and offered three options under ₹300; the scripted person then said "haan kar do", and Genie asked which of the three.
+
+**Cause:** the dataset has no vegetarian biryani in Delhi (0 dishes; Mumbai has 37). Genie's reply was right, and so was asking again: "haan kar do" in answer to "which one?" names no dish.
+
+**Change:** the case now runs in Mumbai, where the request is possible; it passes (15/15). Lesson applied to every held-out case: check from the data that the request can be met before treating a refusal as a failure, as the main grader already does with `feasible()`.
+
 ## 5. Intent #22 run 3 "chicken biryani for two" — the scripted person never answered
 
 **Seen:** 119/120 on the three-run suite. In one run Genie found the best biryani for two came to ₹572, ₹72 over the ₹500 budget, and offered "keep it" or "switch to a ₹456 option" as a numbered list headed *Would you like to:*, with no question mark. The eval's scripted person only replied to replies containing "?", so the conversation ended without an order.

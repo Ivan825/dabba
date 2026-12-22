@@ -205,3 +205,11 @@ describe("Genie can't name a dish no menu has", () => {
     expect(replyContradictions("Try the Paneer Pizza.", { placed: false, cancelled: false, knownDishes: menu })).toEqual([{ kind: "invented_dish", name: "Paneer Pizza" }]);
   });
 });
+
+describe("a spoken yes never confirms an order", () => {
+  it("ignores voice, whatever was heard", () => {
+    expect(yesConfirmsPreview({ awaitingYes: true }, "yes", { voice: true })).toBe(false);
+    expect(yesConfirmsPreview({ awaitingYes: true }, "yes, place it", { voice: true })).toBe(false);
+    expect(yesConfirmsPreview({ awaitingYes: true }, "yes")).toBe(true); // typed or tapped
+  });
+});

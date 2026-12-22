@@ -71,7 +71,7 @@ export function GenieChat(props: ChatProps) {
   }, []);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, opts: { voice?: boolean } = {}) => {
       const msg = text.trim();
       if (!msg || busy) return;
       pinned.current = true;
@@ -86,7 +86,7 @@ export function GenieChat(props: ChatProps) {
         const res = await fetch("/api/genie", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ message: msg, conversation_id: conversationId }),
+          body: JSON.stringify({ message: msg, conversation_id: conversationId, ...(opts.voice ? { voice: true } : {}) }),
         });
         if (!res.ok || !res.body) {
           const j = await res.json().catch(() => ({}));
@@ -241,7 +241,7 @@ export function GenieChat(props: ChatProps) {
     rec.onresult = (e) => {
       const said = e.results[0][0].transcript;
       setInput(said);
-      void send(said);
+      void send(said, { voice: true }); // marked as speech: a spoken yes never places an order
     };
     rec.onend = () => setListening(false);
     recRef.current = rec;

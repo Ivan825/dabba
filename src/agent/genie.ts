@@ -128,7 +128,7 @@ async function recordSpend(userId: string, u: Usage, usd: number) {
 
 // ─── Per-turn context, sent as a system message that clears after this turn ──
 
-async function turnContext(actor: Actor, limits: SessionLimits, pending: PendingConfirmation | null, saidYes: boolean, yesAfterDetour = false) {
+async function turnContext(actor: Actor, limits: SessionLimits, pending: PendingConfirmation | null, saidYes: boolean, yesAfterDetour = false, yesByVoice = false) {
   const now = istNow();
   const slot = mealSlot(now.hour);
   const [weather, usual] = await Promise.all([cityWeather(actor.address.city), usualOrders(actor)]);
@@ -168,7 +168,9 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
     lines.push(
       saidYes
         ? `The person just said yes to the preview (confirmation ${pending.confirmationId}, ₹${pending.total}). ${pending.total > 2000 && pending.yeses < 2 ? "It is above ₹2,000: ask once more, stating the amount." : "You may place it now."}`
-        : yesAfterDetour
+        : yesByVoice
+          ? `The person said yes by voice. Speech recognition can mishear, so in code a spoken yes never confirms an order (₹${pending.total} preview still waiting). Ask them to tap "Yes, place it" or type yes.`
+          : yesAfterDetour
           ? `The person said yes, but your last message was about something else, so in code it is NOT a yes to the order preview (₹${pending.total}). Answer what they agreed to; if you want to place the order, ask about the order itself.`
           : `An order preview (₹${pending.total}) is waiting for the person's yes. Do not place it unless they say yes.`,
     );
@@ -184,6 +186,8 @@ export async function runGenieTurn(opts: {
   userText: string;
   emit?: (e: GenieEvent) => void;
   signal?: AbortSignal;
+  /** The message came from speech recognition. Voice can mishear, so it never confirms an order. */
+  voice?: boolean;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
   const started = Date.now();
@@ -221,8 +225,14 @@ export async function runGenieTurn(opts: {
   // 1. Code reads the message before the model does: stated limits and whether it is a yes.
   // A yes only confirms the preview if the preview was the open question (see yesConfirmsPreview).
   const pendingBefore: PendingConfirmation | null = conv.pending ?? null;
-  const saidYes = yesConfirmsPreview(pendingBefore, userText);
-  const yesAfterDetour = !!pendingBefore && !saidYes && isAffirmative(userText);
+  // A spoken yes never confirms an order: speech recognition can mishear ("yes" for "no, wait").
+  const yesByVoice = !!opts.voice && !!pendingBefore && isAffirmative(userText);
+  const saidYes = yesConfirmsPreview(pendingBefore, userText, { voice: opts.voice });
+  const yesAfterDetour = !!pendingBefore && !saidYes && !yesByVoice && isAffirmative(userText);
+  if (yesByVoice) {
+    await logGuardrail(actor.id, "VOICE_YES_IGNORED", "genie");
+    emit({ type: "notice", level: "info", message: "A spoken yes doesn't place orders. Tap “Yes, place it” or type yes." });
+  }
   turn.countedYes = saidYes;
   const applied = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText));
   const limits = applied.limits;
@@ -249,7 +259,7 @@ export async function runGenieTurn(opts: {
   const ctxMsg: BetaMessageParam = {
     role: "system",
     clear_at: "next_user_message",
-    content: await turnContext(actor, limits, pending, saidYes, yesAfterDetour),
+    content: await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice),
   };
   for (const m of [userMsg, ctxMsg]) {
     messages.push(m);

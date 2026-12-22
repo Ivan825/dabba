@@ -152,7 +152,9 @@ export function isExplicitPlace(text: string): boolean {
  * … "want something milder?") a bare "yes" answers that question, not the order; "place it"
  * still names the order and counts.
  */
-export function yesConfirmsPreview(pending: Pick<PendingConfirmation, "awaitingYes"> | null, text: string): boolean {
+export function yesConfirmsPreview(pending: Pick<PendingConfirmation, "awaitingYes"> | null, text: string, opts: { voice?: boolean } = {}): boolean {
+  // Speech recognition can mishear, so a spoken yes never confirms an order: tap or type it.
+  if (opts.voice) return false;
   if (!pending || !isAffirmative(text)) return false;
   return pending.awaitingYes !== false || isExplicitPlace(text);
 }

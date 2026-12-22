@@ -5,13 +5,13 @@ import { json } from "@/lib/http";
 
 export const maxDuration = 120;
 
-/** POST /api/genie {message, conversation_id?} → Server-Sent Events of the agent's turn. */
+/** POST /api/genie {message, conversation_id?, voice?} → Server-Sent Events of the agent's turn. voice: true marks speech, which can't confirm an order. */
 export async function POST(req: Request) {
   const actor = await requestActor(req);
   if (!actor) return json({ error: "UNAUTHENTICATED" }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) return json({ error: "NOT_CONFIGURED", message: "Genie needs ANTHROPIC_API_KEY on the server." }, { status: 503 });
   if (!rateLimit(`genie:${actor.id}`, 20, 60_000)) return json({ error: "RATE_LIMITED", message: "Slow down a little." }, { status: 429 });
-  const { message, conversation_id } = (await req.json().catch(() => ({}))) as { message?: string; conversation_id?: string };
+  const { message, conversation_id, voice } = (await req.json().catch(() => ({}))) as { message?: string; conversation_id?: string; voice?: boolean };
   if (!message?.trim()) return json({ error: "INVALID_INPUT", message: "message is required." }, { status: 400 });
 
   const enc = new TextEncoder();
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
           controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
         } catch {}
       };
-      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal });
+      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal, voice: voice === true });
       controller.close();
     },
   });

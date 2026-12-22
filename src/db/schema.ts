@@ -373,3 +373,28 @@ export const groupItems = pgTable(
   },
   (t) => [index("group_items_group_idx").on(t.groupId)],
 );
+
+// ─── OAuth 2.1 for MCP clients (Claude Desktop, claude.ai, ChatGPT connectors) ─
+
+/** Clients registered through dynamic client registration (RFC 7591). Public clients, PKCE only. */
+export const oauthClients = pgTable("oauth_clients", {
+  id: text("id").primaryKey(), // client_id
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Single-use authorization codes, bound to a PKCE challenge. Only the hash is stored. */
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});

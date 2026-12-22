@@ -22,6 +22,13 @@
       "when": 1797944875142,
       "tag": "0002_hot_quentin_quire",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797945011644,
+      "tag": "0003_wide_iron_monger",
+      "breakpoints": true
     }
   ]
 }

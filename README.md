@@ -12,6 +12,7 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP-c6ff3d?labelColor=16120f" alt="MCP Streamable HTTP">
   <img src="https://img.shields.io/badge/tools-8%20typed-ffc83d?labelColor=16120f" alt="8 typed tools">
   <img src="https://img.shields.io/badge/guardrails-in%20code-e8412c?labelColor=16120f" alt="Guardrails in code">
+  <img src="https://img.shields.io/badge/OAuth%202.1-PKCE%20%2B%20DCR-8ed1fc?labelColor=16120f" alt="OAuth 2.1 with PKCE and dynamic client registration">
   <img src="https://img.shields.io/badge/node-%E2%89%A522-339933" alt="Node 22+">
 </p>
 
@@ -50,6 +51,10 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **Test token:** `POST <app>/api/eval/token`
 
 ## Connect an AI assistant
+
+**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://<app>/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
+
+**With a bearer token** (Claude Code, Cursor, MCP Inspector, scripts):
 
 **1. Get a token.** Sign in and open **Connect AI**, or create a throwaway test user:
 
@@ -130,7 +135,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 |---|---|---|
 | M1 | Sign up / log in; profile with address, diet (veg, Jain, eggetarian, non-veg), allergens, default budget; every cart and order belongs to one user | ✅ |
 | M2 | Search with cuisine / veg / price / rating / ETA filters; ETA = prep time + distance-based travel; menus; carts; PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED simulator; closed restaurants can't order | ✅ |
-| M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth, the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
+| M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth (plus OAuth 2.1 with PKCE and dynamic client registration for one-click connectors), the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
 | M4 | Genie: natural-language ordering on the same tools, multi-turn edits, one clarifying question when ambiguous, cart preview and wait for yes | ✅ |
 | M5 | Guardrails in code: allergens, diet, second ask above ₹2,000, injected restaurant text ignored | ✅ |
 | M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost | 🛠 running; results below |

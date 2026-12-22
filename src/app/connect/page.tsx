@@ -44,8 +44,20 @@ export default async function Connect() {
           <GenieMascot mood="party" size={190} />
         </div>
 
+        <section className="mt-10 sticker bg-lime/30 p-6">
+          <span className="chip bg-white">easiest · OAuth 2.1</span>
+          <h2 className="display mt-2 text-2xl font-extrabold">One click: add Twiggy as a custom connector</h2>
+          <p className="mt-2 text-ink-2">
+            In Claude (claude.ai or Claude Desktop) open <b>Settings → Connectors → Add custom connector</b>, or ChatGPT&apos;s connector settings, and paste
+            the URL below. You&apos;ll sign in here and approve once; no token to copy.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <code className="sticker bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
+          </div>
+        </section>
+
         <section className="mt-10 sticker bg-paper-2 p-6">
-          <h2 className="display text-2xl font-extrabold">1 · Your token</h2>
+          <h2 className="display text-2xl font-extrabold">Or: a bearer token</h2>
           {actor ? (
             <div className="mt-4">
               <TokenManager base={base} initialTokens={tokens} />
@@ -67,7 +79,7 @@ export default async function Connect() {
         </section>
 
         <section className="mt-10">
-          <h2 className="display text-2xl font-extrabold">2 · Add it to your client</h2>
+          <h2 className="display text-2xl font-extrabold">Add it to your client</h2>
           <div className="mt-4 grid gap-5 lg:grid-cols-2">
             <Snippet title="Claude Code" code={`claude mcp add --transport http twiggy ${url} \\\n  --header "Authorization: Bearer <token>"`} />
             <Snippet
@@ -88,7 +100,7 @@ export default async function Connect() {
 
         <section className="mt-10 grid gap-5 md:grid-cols-2">
           <div className="sticker bg-white p-6">
-            <h2 className="display text-2xl font-extrabold">3 · Say what you want</h2>
+            <h2 className="display text-2xl font-extrabold">Then say what you want</h2>
             <ul className="mt-3 space-y-2 text-ink-2">
               <li>“Order something spicy under ₹300 that arrives in 30 minutes.”</li>
               <li>“Chicken biryani for two, the best-rated one near me.”</li>

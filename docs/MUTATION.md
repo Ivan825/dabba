@@ -1,6 +1,6 @@
 # Mutation check
 
-**39 of 39** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**40 of 40** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -42,5 +42,6 @@
 | Genie: a reply can't state a total that isn't the preview's | ✅ yes | — |
 | Genie: a reply can't name a dish no menu has | ✅ yes | — |
 | Hindi: amounts said in words become limits (teen sau → 300) | ✅ yes | — |
+| Genie: a spoken yes never confirms an order | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

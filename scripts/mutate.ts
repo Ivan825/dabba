@@ -66,6 +66,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a reply can't state a total that isn't the preview's", file: "src/agent/gates.ts", find: "if (said && said !== facts.previewTotal &&", replace: "if (false && said &&" },
   { guard: "Genie: a reply can't name a dish no menu has", file: "src/agent/gates.ts", find: "if (known.some((k) => k === c || k.includes(c) || c.includes(k))) continue;", replace: "continue;" },
   { guard: "Hindi: amounts said in words become limits (teen sau → 300)", file: "src/lib/hindi.ts", find: "return readNumberWords(fromDevanagari(fromBengali(s)).toLowerCase());", replace: "return fromDevanagari(fromBengali(s)).toLowerCase();" },
+  { guard: "Genie: a spoken yes never confirms an order", file: "src/agent/gates.ts", find: "  if (opts.voice) return false;", replace: "" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

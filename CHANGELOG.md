@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A spoken yes never confirms an order**: speech recognition can mishear, so mic messages are marked as voice and can't count as a yes to a preview; Genie asks for a tap or a typed yes.
+- **Content-Security-Policy** on production pages (self-only sources, no framing, no plugins), checked by the daily live smoke test; verified against a local production build with Genie streaming, the MCP Apps card's two-tap flow, the video and /verify.
+- **Unknown localities are refused** at sign-up and profile update with `INVALID_LOCALITY` and the list of valid ones, instead of silently using the city's first locality (a wrong delivery address).
 - **Genie can't name a dish no menu has**: dish names in a reply are checked against every Twiggy menu; an invented one ("Chicken Fried Rice") gets a note. `pnpm audit:grounding` runs the check over all saved eval replies: 0 of 328.
 - **Conversations survive a reload**: the chat keeps its id in the URL and rebuilds itself from the server (messages, tool traces, the preview with a live Yes if it is still the open one, orders with their current status); recent chats are now links.
 - **Amounts in words and basic Bengali**: "teen sau", "ढाई सौ", "sadhe teen sau" and "দুশো টাকার মধ্যে" become price limits in code; Bengali yes/no, digits and a few allergen and diet words are read too.
@@ -38,7 +41,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
 - **Household orders**: people you order for, each with their own diet and allergies (Profile page). `for_member` on `search_restaurants`, `get_menu` and `add_to_cart`; each dish is checked against everyone it is for at add, preview and place; members can only be set by the person. Held-out case H16 and a mutation for it.
-- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (39/39 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (40/40 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
 - "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).

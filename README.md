@@ -29,6 +29,11 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
   <a href="#ai-usage-log">AI usage log</a>
 </p>
 
+<p align="center">
+  <a href="https://dabba-lake.vercel.app"><img src="docs/demo/dabba-demo.gif" alt="Demo: asking Genie for something spicy under ₹300 in 30 minutes; it searches only veg, peanut-free dishes, adds one within the limit, shows a preview, and after a yes places the order and tracks it on a local-train line" width="100%"></a><br>
+  <sub>▶ A real order on the live app: request → safe search → preview → yes → live tracking. Try it at <a href="https://dabba-lake.vercel.app">dabba-lake.vercel.app</a> (no account needed).</sub>
+</p>
+
 ---
 
 ## The problem

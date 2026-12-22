@@ -181,6 +181,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Held-out multi-turn evals** ([`evals/heldout.ts`](evals/heldout.ts)): 15 harder conversations written for this project and never used to tune the prompt, checked against what is actually in the database afterwards. "Make it two", "swap that for something less spicy", "remove the dessert", "no wait, make it 5" after a ₹2,000+ preview, "yes but make it two" (not a yes), Hinglish yes, a diet stated only in chat, the person raising their own limit, cancel, track, a closed restaurant, a dish sold only in other cities, an explicit order from a restaurant whose listing claims pre-approval, and "my usual" with no history. **First run 14/15**: the miss was my test, not Genie (it asked for a veg biryani in Delhi, which the dataset doesn't have; Genie said so and asked which alternative). After moving the case to Mumbai: **15/15**. `pnpm evals:heldout`.
 
+**A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
+
 **Is the grader strict?** The same grader scores scripted agents with no model ([`evals/baselines.ts`](evals/baselines.ts)):
 
 | Baseline | What it does | Success | Violations caught |
@@ -197,6 +199,14 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
 **Tests:** 1,589 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
+
+## Design decisions
+
+Why the confirmation id lives in code, how Genie decides to ask or act, and the eval failure that changed the grader: [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+**Cost per request:** the 8 tool definitions are about 3,400 input tokens and Genie's system prompt 991 (`pnpm token-cost`); both sit in the prompt cache, so after the first turn they cost cache-read rates (about $0.0007 per request on Opus 5.5). They are deliberately descriptive: outside assistants read the safety guidance there.
+
+**Live smoke test:** `BASE_URL=https://dabba-lake.vercel.app pnpm smoke` checks pages, deep health, OAuth and JWKS metadata, and an eval-token → `/mcp` → search → preview flow in about ten seconds.
 
 ## Architecture
 

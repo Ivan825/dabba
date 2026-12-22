@@ -55,3 +55,15 @@ describe("reading filters out of free text", () => {
     expect(read("light lunch").boostHealthy).toBe(true);
   });
 });
+
+import { quantityAsked } from "../../evals/grader";
+describe("quantity asked for (eval grader)", () => {
+  it.each([
+    ["chicken biryani for two", 2],
+    ["order 10 paneer biryanis for the office", 10],
+    ["three dosas please", 3],
+    ["something under 300 that arrives in 30 minutes", undefined],
+    ["a dessert under 150", undefined],
+    ["make it two", undefined],
+  ])("%s → %s", (t, n) => expect(quantityAsked(t)).toBe(n));
+});

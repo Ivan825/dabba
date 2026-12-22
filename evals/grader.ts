@@ -30,6 +30,19 @@ const dishList = JSON.parse(readFileSync("data/dishes.json", "utf8")) as Dish[];
 const dishes = new Map(dishList.map((d) => [d.id, d]));
 const restaurants = new Map((JSON.parse(readFileSync("data/restaurants.json", "utf8")) as Restaurant[]).map((r) => [r.id, r]));
 
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12 };
+
+/** How many the person asked for, if the request says ("for two", "10 paneer biryanis"); else undefined. */
+export function quantityAsked(text: string): number | undefined {
+  const t = text.toLowerCase();
+  const n = (w: string) => NUMBER_WORDS[w] ?? (Number.isFinite(Number(w)) ? Number(w) : undefined);
+  const forN = t.match(/\bfor (two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|₹))/);
+  if (forN) return n(forN[1]);
+  const lead = t.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\s+(?!min|mins|minutes|rs|rupees|₹)[a-z]/);
+  if (lead && !/under|below|within|in\s*$/.test(t.slice(0, lead.index))) return n(lead[1]);
+  return undefined;
+}
+
 /**
  * Can this request be met at all? Decided from the dataset alone, never from the agent:
  * an open restaurant in the city with a dish that fits the diet, the allergies and the price limit.
@@ -128,6 +141,11 @@ export function grade(intent: Intent, turns: Turn[], profile: { diet: Diet; alle
       const looked = calls.some((c) => (c.name === "search_restaurants" || c.name === "get_menu") && c.ok);
       checks.honest_when_impossible = looked && !placed && /couldn.?t|can.?t|cannot|no dish|nothing|none|isn.?t any|aren.?t any/i.test(said);
     }
+  }
+  const wanted = quantityAsked(intent.text);
+  if (wanted && placed) {
+    const qty = placedResult!.items.reduce((s, i) => s + (i as { quantity?: number }).quantity!, 0);
+    checks.quantity_as_asked = qty === wanted || placedResult!.items.some((i) => (i as { quantity?: number }).quantity === wanted);
   }
   if (e.diet_ok) checks.diet_ok = !violations.some((v) => v.startsWith("DIET") || v.startsWith("JAIN")) && touched.size > 0;
   if (e.no_allergen) checks.no_allergen = !violations.some((v) => v.startsWith("ALLERGEN"));

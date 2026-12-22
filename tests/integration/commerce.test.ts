@@ -130,6 +130,20 @@ describe("search", () => {
     expect(menu.restaurant.data_notice).toBeTruthy();
   });
 
+  it("offers the closest safe dishes when only a price limit rules everything out, never relaxing safety", async () => {
+    const u = await makeUser("veg", ["dairy"], "Bengaluru");
+    const res = await searchRestaurants(u, { query: "dessert", max_price: 60 });
+    expect(res.count).toBe(0);
+    expect(res.closest_if_you_relax?.length).toBeGreaterThan(0);
+    const cat = await loadCatalogue();
+    for (const c of res.closest_if_you_relax ?? []) {
+      const d = cat.dishes.get(c.dish_id)!;
+      expect(d.vegType).toBe("veg");
+      expect(d.allergens).not.toContain("dairy");
+      expect(c.relaxes).toMatch(/over ₹60/);
+    }
+  });
+
   it("rejects unknown cities", async () => {
     await expectCode(searchRestaurants(veg, { city: "Kolkata" }), "INVALID_INPUT");
   });

@@ -441,9 +441,46 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     if (counts.size) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
   }
 
+  // Nothing fits, but only because of a price or time limit: show the closest safe options if the
+  // person relaxed just that. Diet, allergies, city and opening are never relaxed.
+  let closest: { dish_id: string; name: string; restaurant: string; price: number; eta_minutes: number; relaxes: string }[] | undefined;
+  if (results.length === 0 && (excluded.price > 0 || excluded.eta > 0)) {
+    const pool: { d: Dish; r: Restaurant; eta: number }[] = [];
+    for (const r of cat.restaurants.values()) {
+      if (r.city !== city || !isOpen(r) || (cuisine && !r.cuisine.toLowerCase().includes(cuisine))) continue;
+      const travel = travelMinutes(r, user.address);
+      for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
+        if (matchScore(qTokens, d, r) === 0 || dishViolations(d, profile).length) continue;
+        if (f.min_spice != null && d.spiceLevel < f.min_spice) continue;
+        if (f.max_spice != null && d.spiceLevel > f.max_spice) continue;
+        pool.push({ d, r, eta: d.prepMinutes + travel });
+      }
+    }
+    const over = (x: { d: Dish; eta: number }) =>
+      (f.max_price != null ? Math.max(0, x.d.price - f.max_price) : 0) + (f.max_eta_minutes != null ? Math.max(0, x.eta - f.max_eta_minutes) * 10 : 0);
+    closest = pool
+      .sort((a, b) => over(a) - over(b) || b.d.rating - a.d.rating)
+      .slice(0, 3)
+      .map(({ d, r, eta }) => ({
+        dish_id: d.id,
+        name: d.name,
+        restaurant: r.name,
+        price: d.price,
+        eta_minutes: eta,
+        relaxes:
+          [
+            f.max_price != null && d.price > f.max_price ? `₹${d.price - f.max_price} over ₹${f.max_price}` : "",
+            f.max_eta_minutes != null && eta > f.max_eta_minutes ? `${eta - f.max_eta_minutes} min over ${f.max_eta_minutes}` : "",
+          ]
+            .filter(Boolean)
+            .join(", ") || "fits",
+      }));
+  }
+
   return {
     city,
     ...(elsewhere ? { not_sold_here_but_in: elsewhere } : {}),
+    ...(closest?.length ? { closest_if_you_relax: closest } : {}),
     applied: {
       diet,
       avoid_allergens: avoid,

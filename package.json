@@ -20,7 +20,9 @@
     "build:widget": "tsx scripts/build-widget.ts",
     "typos": "tsx --env-file-if-exists=.env.local evals/typos.ts",
     "evals:render": "tsx evals/render.ts",
-    "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts"
+    "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

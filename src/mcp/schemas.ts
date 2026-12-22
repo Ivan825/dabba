@@ -39,6 +39,10 @@ const restaurantCore = {
 export const searchOutput = z.looseObject({
   city: z.string().nullable(),
   not_sold_here_but_in: z.array(z.object({ city: z.string(), restaurants: z.number() })).optional(),
+  closest_if_you_relax: z
+    .array(z.object({ dish_id: z.string(), name: z.string(), restaurant: z.string(), price: z.number(), eta_minutes: z.number(), relaxes: z.string() }))
+    .optional()
+    .describe("When only a price or time limit ruled everything out: the closest safe dishes and how far over they are. Offer them; never add one without the person agreeing to the higher limit."),
   applied: z.looseObject({ diet: z.string(), avoid_allergens: z.array(z.string()) }),
   count: z.number(),
   restaurants: z.array(

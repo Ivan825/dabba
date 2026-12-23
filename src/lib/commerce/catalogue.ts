@@ -459,9 +459,45 @@ function vocabulary(cat: Catalogue): Set<string> {
   return words;
 }
 
+/**
+ * A restaurant named in the request: its exact name ("Dosa Point 32", any city), or the shape every
+ * name on Twiggy has, two words of a restaurant name and a number ("Spice House 7"). "Under 300",
+ * "biryani for 2" and "2 dosas" never match. The name is taken out of the query, so its words
+ * ("dosa", "point") aren't searched for as dishes.
+ */
+export function namedRestaurant(query: string | undefined, cat: Catalogue): { asked: string; r?: Restaurant; rest: string } | undefined {
+  if (!query) return undefined;
+  const q = query.toLowerCase();
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const strip = (name: string) => query.replace(new RegExp(`\\b(?:from|at|frm)?\\s*${esc(name)}\\b`, "i"), " ").replace(/\s+/g, " ").trim();
+  const exact = [...cat.restaurants.values()].filter((r) => new RegExp(`\\b${esc(r.name.toLowerCase())}\\b`).test(q));
+  if (exact.length) return { asked: exact[0].name, r: exact[0], rest: strip(exact[0].name) };
+  const nameWords = restaurantNameWords(cat);
+  for (const m of q.matchAll(/\b([a-z]+) ([a-z]+) (\d{1,3})\b/g)) {
+    if (nameWords.has(m[1]) && nameWords.has(m[2])) {
+      const asked = `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2][0].toUpperCase()}${m[2].slice(1)} ${m[3]}`;
+      return { asked, rest: strip(m[0]) };
+    }
+  }
+  return undefined;
+}
+
+function restaurantNameWords(cat: Catalogue): Set<string> {
+  const g2 = globalThis as unknown as { rnWords?: { at: number; words: Set<string> } };
+  if (g2.rnWords && g2.rnWords.at === cat.loadedAt) return g2.rnWords.words;
+  const words = new Set<string>();
+  for (const r of cat.restaurants.values()) for (const w of r.name.toLowerCase().split(/\s+/)) if (!/^\d+$/.test(w)) words.add(w);
+  g2.rnWords = { at: cat.loadedAt, words };
+  return words;
+}
+
 export async function searchRestaurants(user: SearchUser, input: SearchFilters) {
   const cat = await loadCatalogue();
-  const described = input.query ? readDescriptions(input.query, foodWords(cat)) : { text: input.query, readAs: {} };
+  // "Kadai Paneer from Dosa Point 32": look only there if it can take the order; otherwise say what
+  // happened to it, and mark everything else as a different restaurant.
+  const named = namedRestaurant(input.query, cat);
+  const query = named ? named.rest : input.query;
+  const described = query ? readDescriptions(query, foodWords(cat)) : { text: query, readAs: {} };
   const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
   // What the person's diet or allergies hid, to find safe dishes of the same kind if nothing fits.
@@ -505,8 +541,18 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     travel: number;
   }[] = [];
 
+  const namedStatus: "ok" | "not_found" | "closed" | "other_city" | undefined = !named
+    ? undefined
+    : !named.r
+      ? "not_found"
+      : named.r.city !== city
+        ? "other_city"
+        : !isOpen(named.r)
+          ? "closed"
+          : "ok";
   for (const r of cat.restaurants.values()) {
     if (city && r.city !== city) continue;
+    if (namedStatus === "ok" && r.id !== named!.r!.id) continue;
     if (cuisine && !r.cuisine.toLowerCase().includes(cuisine)) continue;
     const travel = travelMinutes(r, user.address);
     const matches: (DishView & { _score: number })[] = [];
@@ -700,6 +746,11 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ? ` No dish here is "${askedFor.join(" ")}"${notOnAnyMenu.length ? ` (${notOnAnyMenu.map((w) => `"${w}"`).join(", ")} is on no menu in ${city})` : ""}; these only share some words with it. If the person named a dish, say plainly that it isn't available before offering one of these, and never add one as if it were what they asked for.`
       : "";
 
+  const namedNote =
+    named && namedStatus !== "ok"
+      ? ` The person asked for ${named.asked}, which ${namedStatus === "not_found" ? "is not a restaurant on Twiggy" : namedStatus === "closed" ? "is closed right now" : `is in ${named.r!.city}, not ${city}`}. Every restaurant listed here is a DIFFERENT restaurant: say so, and add from one only after the person picks it.`
+      : "";
+
   const unchecked = uncheckedAllergens(avoid);
   return {
     city,
@@ -721,6 +772,15 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...(f.max_spice != null ? { max_spice: f.max_spice } : {}),
     },
     count: results.length,
+    ...(named
+      ? {
+          named_restaurant: {
+            asked: named.asked,
+            status: namedStatus,
+            ...(named.r ? { restaurant_id: named.r.id, city: named.r.city } : {}),
+          },
+        }
+      : {}),
     // What dish was asked for, and how many results are that dish (every dish word in the name).
     ...(askedFor.length ? { asked_for: askedFor.join(" "), exact_matches: exactMatches } : {}),
     ...(notOnAnyMenu.length ? { not_on_any_menu: notOnAnyMenu } : {}),
@@ -752,7 +812,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
           : explainEmpty(excluded, diet, avoid) + (safeInstead?.length ? " safe_instead lists dishes of the same kind that do fit; offer those by name." : "")
         : onlyNameMatches
           ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
-          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote,
+          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote + namedNote,
   };
 }
 

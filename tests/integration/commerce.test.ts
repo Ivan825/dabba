@@ -164,6 +164,34 @@ describe("ranking by the person's usual budget", () => {
   });
 });
 
+describe("a restaurant named in the request", () => {
+  it("looks only there when it can take the order, and doesn't search its name's words as dishes", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const s = await searchRestaurants(u, { query: "kadai paneer from Tadka Cafe 73", limit: 5 });
+    expect(s.named_restaurant).toMatchObject({ asked: "Tadka Cafe 73", status: "ok", restaurant_id: "R073" });
+    expect(s.restaurants.map((r) => r.restaurant_id)).toEqual(["R073"]);
+  });
+
+  it("says when it isn't on Twiggy, is closed, or is in another city, and marks the rest as different restaurants", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const missing = await searchRestaurants(u, { query: "kadai paneer from spice house 7", limit: 5 });
+    expect(missing.named_restaurant).toMatchObject({ asked: "Spice House 7", status: "not_found" });
+    expect(missing.note).toMatch(/DIFFERENT restaurant/);
+    const far = await searchRestaurants(u, { query: "dosa from Dosa Point 32", limit: 5 });
+    expect(far.named_restaurant).toMatchObject({ status: "other_city", city: "Mumbai" });
+    const cat = await loadCatalogue();
+    const closed = [...cat.restaurants.values()].find((r) => r.city === "Bengaluru" && !r.isOpen);
+    if (closed) expect((await searchRestaurants(u, { query: `anything from ${closed.name}`, limit: 5 })).named_restaurant?.status).toBe("closed");
+  });
+
+  it("never reads 'under 300', 'biryani for 2' or '2 dosas' as a restaurant", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    for (const q of ["paneer under 300", "biryani for 2", "2 dosas", "something spicy in 30 minutes"]) {
+      expect((await searchRestaurants(u, { query: q, limit: 3 })).named_restaurant, q).toBeUndefined();
+    }
+  });
+});
+
 describe("a dish no menu has is said, not swapped silently", () => {
   it("'veg momos' and 'pizza' report the missing word, 0 exact matches, and tell the assistant to say so", async () => {
     const u = await makeUser("veg", [], "Bengaluru");

@@ -56,3 +56,19 @@ describe("'double it' doubles the line in the cart", () => {
     expect(doubledQuantity("double it", 0)).toBeUndefined();
   });
 });
+
+import { restaurantSwap } from "@/agent/gates";
+
+describe("a named restaurant that can't take the order is never silently swapped", () => {
+  const search = (named: unknown) => ({ name: "search_restaurants", ok: true, result: { named_restaurant: named } });
+  it("holds a dish from another kitchen in the turn search said the named one is unavailable", () => {
+    expect(restaurantSwap([search({ asked: "Spice House 7", status: "not_found" })], "R073")).toEqual({ asked: "Spice House 7", status: "not_found" });
+    expect(restaurantSwap([search({ asked: "Spice Junction 13", status: "closed", restaurant_id: "R013" })], "R073")?.status).toBe("closed");
+  });
+  it("lets through the named restaurant itself, an available one, or a turn with no name", () => {
+    expect(restaurantSwap([search({ asked: "Dosa Point 32", status: "other_city", restaurant_id: "R032" })], "R032")).toBeUndefined();
+    expect(restaurantSwap([search({ asked: "Tadka Cafe 73", status: "ok", restaurant_id: "R073" })], "R073")).toBeUndefined();
+    expect(restaurantSwap([{ name: "search_restaurants", ok: true, result: {} }], "R073")).toBeUndefined();
+    expect(restaurantSwap([], "R073")).toBeUndefined();
+  });
+});

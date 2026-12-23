@@ -23,7 +23,7 @@ import { replyFromTools } from "./after-failure";
 import { numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity, restaurantSwap } from "./gates";
 import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
@@ -423,6 +423,17 @@ export async function runGenieTurn(opts: {
               continue;
             }
           }
+          // The person named a restaurant that can't take the order: another kitchen waits for their pick.
+          const swap = restaurantSwap(toolCalls, await restaurantOf(String(args.dish_id ?? "")));
+          if (swap) {
+            await logGuardrail(actor.id, "GENIE_RESTAURANT_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: swap.asked, status: swap.status });
+            const why = swap.status === "not_found" ? "isn't a restaurant on Twiggy" : swap.status === "closed" ? "is closed right now" : "is in another city";
+            const result = { error: "NEEDS_PERSON_CHOICE", message: `The person asked for ${swap.asked}, which ${why}. Tell them, offer these other restaurants by name, and add from one only after they pick it.` };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+            continue;
+          }
           // "Double it": the line becomes twice what is in the cart now, whatever the model sent.
           const doubled = await doubledLine(actor, String(args.dish_id ?? ""), userText);
           if (doubled) {
@@ -717,6 +728,15 @@ async function releaseConversation(conversationId: string) {
 }
 
 /** The stated time/spice check for one dish; an unknown dish passes here (the server refuses it). */
+/** The restaurant a dish belongs to ("" if unknown: the server refuses unknown dishes anyway). */
+async function restaurantOf(dishId: string) {
+  try {
+    return (await getDish(dishId)).restaurantId;
+  } catch {
+    return "";
+  }
+}
+
 /** For "double it": the dish's quantity in the cart now and twice that, if the message asks to double and the dish is there. */
 async function doubledLine(actor: Actor, dishId: string, userText: string) {
   if (!dishId) return undefined;

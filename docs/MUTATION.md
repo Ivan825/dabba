@@ -70,4 +70,4 @@
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |
 
-Two guards added after the last full run (only the person rates Genie's replies; "double it" never matches a bare "double") were each removed by hand and caught by their tests (feedback.test.ts, stated-quantity.test.ts); the next full `pnpm mutate` run includes them.
+Four guards added after the last full run (only the person rates Genie's replies; "double it" never matches a bare "double"; a dish from another kitchen waits when the named restaurant can't take the order; search says so) were each removed by hand and caught by their tests (feedback.test.ts, stated-quantity.test.ts, commerce.test.ts); the next full `pnpm mutate` run includes them.

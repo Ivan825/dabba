@@ -397,3 +397,15 @@ export function doubledQuantity(message: string, current: number): number | unde
   if (!(current >= 1) || !DOUBLING.test(message)) return undefined;
   return Math.min(current * 2, 20);
 }
+
+/**
+ * A dish from a different restaurant than the one the person named, in the same turn that search
+ * said the named one can't take the order (not on Twiggy, closed, another city). Waits for the
+ * person to pick, so "from Spice House 7" never silently becomes another kitchen.
+ */
+export function restaurantSwap(calls: readonly { name: string; ok?: boolean; result?: unknown }[], restaurantId: string): { asked: string; status: string } | undefined {
+  const search = [...calls].reverse().find((c) => c.name === "search_restaurants" && c.ok);
+  const n = (search?.result as { named_restaurant?: { asked: string; status: string; restaurant_id?: string } } | undefined)?.named_restaurant;
+  if (!n || n.status === "ok" || n.restaurant_id === restaurantId) return undefined;
+  return { asked: n.asked, status: n.status };
+}

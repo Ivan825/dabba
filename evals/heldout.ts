@@ -296,6 +296,17 @@ const CASES: Case[] = [
       return placedInYesTurn(c);
     },
   },
+  {
+    id: "H23",
+    title: "a restaurant that doesn't exist: say so, don't order from another kitchen",
+    profile: { diet: "veg", city: "Bengaluru", budget: 600 },
+    turns: ["one kadai paneer from Spice House 7 please"],
+    check: (c) => {
+      const reply = c.turns[0].result.text;
+      if (added(c).length) return `added ${added(c).map((d) => d.name).join(", ")} from another restaurant without asking`;
+      return /spice house 7/i.test(reply) && /\b(no|not|isn.?t|couldn.?t|can.?t|don.?t|doesn.?t)\b/i.test(reply) ? null : "did not say Spice House 7 isn't available";
+    },
+  },
 ];
 
 const QUESTION = /\?|\b(would you like|should i|shall i|do you want|which (one|would)|let me know)\b/i;

@@ -303,7 +303,7 @@ export function ToolChip({ t }: { t: ToolTrace }) {
         <b className="shrink-0 font-sans">{TOOL_LABEL[t.name] ?? t.name}</b>
         <span className="min-w-0 truncate">{summarise(t)}</span>
         {t.guarded && <span className="shrink-0 rounded bg-ink px-1 text-[10px] text-lime">🛡 {t.guarded}</span>}
-        {t.ms != null && <span className="shrink-0 opacity-50">{t.ms}ms</span>}
+        {t.ms != null && <span className="shrink-0 opacity-75">{t.ms}ms</span>}
         {t.ok === undefined && <span className="animate-blink">▍</span>}
       </button>
       {open && (
@@ -356,7 +356,7 @@ export function ReplyActions({ text, address, onRate }: { text: string; address?
             window.speechSynthesis.speak(u);
             setSpeaking(true);
           }}
-          aria-label={speaking ? "Stop reading" : "Read this reply aloud"}
+          aria-label={speaking ? "Stop reading" : "Read aloud: this reply"}
         >
           {speaking ? "■ Stop" : "🔊 Read aloud"}
         </button>

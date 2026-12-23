@@ -51,3 +51,4 @@ evals/results/heldout-partial.json
 evals/results/partial-*.json
 .mutate-backup.json
 evals/candidates/
+public/_dev/

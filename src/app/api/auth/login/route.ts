@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { clientIp, createSession, rateLimit, verifyPassword } from "@/lib/auth";
 import { json } from "@/lib/http";
+import { resetDemoAccounts } from "@/lib/cleanup";
 import { clearFailures, lockedFor, recordFailure } from "@/lib/login-guard";
 
 const Login = z.object({ email: z.string().trim().toLowerCase().max(120), password: z.string().max(200) });
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
     return json({ error: "BAD_CREDENTIALS", message: "That email and password don't match." }, { status: 401 });
   }
   await clearFailures(parsed.data.email);
+  // A shared demo account starts clean for the next person (an idle cart, someone's meal plans).
+  if (u.email.endsWith("@twiggy.test")) await resetDemoAccounts(u.id).catch(() => {});
   await createSession(u.id);
   return json({ ok: true });
 }

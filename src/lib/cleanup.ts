@@ -18,5 +18,32 @@ export async function cleanupThrowaways(days = 3) {
   await db.delete(schema.toolCalls).where(lt(schema.toolCalls.at, new Date(Date.now() - 7 * 86_400_000))); // activity feed keeps 7 days
   await db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, new Date()));
   await db.delete(schema.confirmations).where(lt(schema.confirmations.expiresAt, cutoff)).catch(() => {}); // used ones are kept by orders' foreign key
-  return { users_removed: users.length };
+  const demo = await resetDemoAccounts();
+  return { users_removed: users.length, ...demo };
+}
+
+/** The public demo accounts (password printed in the README) are shared by everyone trying the site. */
+const isDemo = (email: string) => email.endsWith("@twiggy.test");
+
+/**
+ * Shared demo accounts start clean for the next person: a cart idle for an hour is emptied, and
+ * meal plans someone made on them are removed (an automatic plan would otherwise order for a
+ * stranger). Past orders stay: they are part of the demo. Runs nightly, and on each demo sign-in.
+ */
+export async function resetDemoAccounts(onlyUserId?: string, idleMs = 60 * 60_000) {
+  const demos = (await db.select({ id: schema.users.id, email: schema.users.email }).from(schema.users)).filter(
+    (u) => isDemo(u.email) && (!onlyUserId || u.id === onlyUserId),
+  );
+  let carts = 0;
+  let plans = 0;
+  for (const u of demos) {
+    const [cart] = await db.select().from(schema.carts).where(eq(schema.carts.userId, u.id));
+    if (cart && cart.updatedAt.getTime() < Date.now() - idleMs) {
+      await db.delete(schema.cartItems).where(eq(schema.cartItems.userId, u.id));
+      await db.update(schema.carts).set({ restaurantId: null, constraints: {}, version: cart.version + 1, updatedAt: new Date() }).where(eq(schema.carts.userId, u.id));
+      carts++;
+    }
+    plans += (await db.delete(schema.mealPlans).where(eq(schema.mealPlans.userId, u.id)).returning({ id: schema.mealPlans.id })).length;
+  }
+  return { demo_carts_reset: carts, demo_meal_plans_removed: plans };
 }

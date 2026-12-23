@@ -11,12 +11,16 @@ describe("Genie's history in the OpenAI-compatible shape", () => {
       { role: "system", content: "new context" },
     ]);
     expect(chat).toEqual([
-      { role: "system", content: "SYSTEM" },
+      { role: "system", content: "SYSTEM\n\n## This turn\nnew context" },
       { role: "user", content: "paneer under 300" },
       { role: "assistant", content: "Looking.", tool_calls: [{ id: "t1", type: "function", function: { name: "search_restaurants", arguments: '{"query":"paneer"}' } }] },
       { role: "tool", tool_call_id: "t1", content: '{"count":3}' },
-      { role: "system", content: "new context" },
     ]);
+  });
+
+  it("turns exclusive bounds into inclusive ones", () => {
+    expect(plainSchema({ type: "integer", exclusiveMinimum: 0 })).toEqual({ type: "integer", minimum: 1 });
+    expect(plainSchema({ type: "number", exclusiveMinimum: 0, exclusiveMaximum: 5 })).toEqual({ type: "number", minimum: 0, maximum: 5 });
   });
 
   it("removes schema keywords some APIs reject, keeps the rest", () => {

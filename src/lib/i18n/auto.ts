@@ -66,7 +66,7 @@ export const compatTranslator: Translator = async (lang, strings) => {
 
 /** Claude first; the OpenAI-compatible model when Claude fails or isn't set up. */
 export const defaultTranslator: Translator = async (lang, strings) => {
-  const fromClaude = process.env.ANTHROPIC_API_KEY ? await claudeTranslator(lang, strings).catch(() => null) : null;
+  const fromClaude = process.env.ANTHROPIC_API_KEY && process.env.GENIE_PROVIDER !== "compat" ? await claudeTranslator(lang, strings).catch(() => null) : null;
   return fromClaude ?? (await compatTranslator(lang, strings).catch(() => null));
 };
 

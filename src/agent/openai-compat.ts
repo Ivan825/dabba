@@ -28,15 +28,17 @@ export const compatConfigured = () => !!(COMPAT().key && COMPAT().model);
 const asText = (c: unknown): string =>
   typeof c === "string" ? c : Array.isArray(c) ? c.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text: unknown }).text) : JSON.stringify(b))).join("\n") : JSON.stringify(c ?? "");
 
-/** Anthropic-shaped history → chat-completions messages. Only the latest per-turn context message is kept (it is "cleared at the next user message" on Anthropic). */
+/**
+ * Anthropic-shaped history → chat-completions messages. Only the latest per-turn context message is
+ * kept (on Anthropic it is "cleared at the next user message"), and it joins the system prompt as
+ * one leading system message: some APIs (Gemini's among them) take instructions only there.
+ */
 export function toChat(system: string, messages: readonly Msg[]): ChatMsg[] {
   const lastSystem = messages.map((m) => m.role).lastIndexOf("system");
-  const out: ChatMsg[] = [{ role: "system", content: system }];
-  messages.forEach((m, i) => {
-    if (m.role === "system") {
-      if (i === lastSystem) out.push({ role: "system", content: asText(m.content) });
-      return;
-    }
+  const context = lastSystem >= 0 ? asText(messages[lastSystem].content) : "";
+  const out: ChatMsg[] = [{ role: "system", content: context ? `${system}\n\n## This turn\n${context}` : system }];
+  messages.forEach((m) => {
+    if (m.role === "system") return;
     const blocks: Block[] = typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content;
     if (m.role === "assistant") {
       const text = blocks.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
@@ -62,6 +64,13 @@ export function plainSchema(s: unknown): unknown {
     if (k === "$schema" || k === "additionalProperties" || k === "$id" || k === "examples") continue;
     if (k === "const") {
       out.enum = [v];
+      continue;
+    }
+    // OpenAPI-style schemas (Gemini) have no exclusive bounds: "> 0" for an integer is "≥ 1".
+    if ((k === "exclusiveMinimum" || k === "exclusiveMaximum") && typeof v === "number") {
+      const int = (s as { type?: unknown }).type === "integer";
+      if (k === "exclusiveMinimum") out.minimum = int ? v + 1 : v;
+      else out.maximum = int ? v - 1 : v;
       continue;
     }
     out[k] = plainSchema(v);

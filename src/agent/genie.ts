@@ -209,6 +209,8 @@ export async function runGenieTurn(opts: {
   const usage = emptyUsage();
   const toolCalls: TurnResult["toolCalls"] = [];
   let finalText = "";
+  // A reply written by code from the database (the model failed): nothing in it to check against the model.
+  let codeWrote = false;
   let placedOrderId: string | undefined;
   let blockedPlace = 0;
   // What this turn did, to decide whether the preview is still the open question afterwards.
@@ -559,12 +561,14 @@ export async function runGenieTurn(opts: {
       const fromTools = !finalText.trim() && toolCalls.length > 0 ? replyFromTools(toolCalls) : "";
       if (fromTools) {
         // Tools ran (maybe an order was placed) and then the model failed: say what happened.
+        codeWrote = true;
         finalText = fromTools;
         emit({ type: "text", delta: fromTools });
       } else if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
         // The model failed before doing anything: answer in code rather than with an error alone.
         const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now").catch(() => "");
         if (text) {
+          codeWrote = true;
           finalText = text;
           emit({ type: "text", delta: text });
         } else emit({ type: "error", message });
@@ -590,7 +594,7 @@ export async function runGenieTurn(opts: {
   const unchecked = uncheckedAllergens([...actor.allergens, ...(limits.avoidAllergens ?? []), ...actor.household.flatMap((m) => m.allergens)])?.allergens ?? [];
   // "Added to your cart" is backed by an add this turn, or by anything already in the cart.
   const added = toolCalls.some((c) => c.name === "add_to_cart" && c.ok) || (await viewCart(actor)).items.length > 0;
-  const contradictions = replyContradictions(finalText, {
+  const contradictions = codeWrote ? [] : replyContradictions(finalText, {
     placed: !!placedOrderId,
     cancelled: cancelledThisTurn,
     added,
@@ -603,14 +607,14 @@ export async function runGenieTurn(opts: {
     emit({ type: "notice", level: "warn", message: correction(c) });
   }
   // "No one sells Masala Dosa here", when an open kitchen in the city does and it fits the person.
-  if (finalText.trim()) {
+  if (finalText.trim() && !codeWrote) {
     for (const name of falseUnavailable(finalText, await soldHereFor(actor, limits))) {
       await logGuardrail(actor.id, "REPLY_FALSE_UNAVAILABLE", "genie", { dish: name, text: finalText.slice(0, 300) });
       emit({ type: "notice", level: "warn", message: `Note: ${name} is on menus in your city and fits your rules. Ask Genie to search for it again.` });
     }
   }
   // A dish added in place of one no menu has must be offered as that, not passed off as it.
-  if (finalText.trim()) {
+  if (finalText.trim() && !codeWrote) {
     for (const s of silentSubstitutes(finalText, toolCalls, normaliseIndic(userText))) {
       await logGuardrail(actor.id, "REPLY_SILENT_SUBSTITUTE", "genie", { asked: s.asked, added: s.added, text: finalText.slice(0, 300) });
       emit({
@@ -621,7 +625,7 @@ export async function runGenieTurn(opts: {
     }
   }
   // Prices, times and dishes in the reply must come from what the tools returned in this chat.
-  if (finalText.trim() && !contradictions.length) {
+  if (finalText.trim() && !contradictions.length && !codeWrote) {
     const seenParts: string[] = [];
     const saidNumbers: number[] = [actor.defaultBudget, 2000, ...[limits.maxTotal, limits.maxEtaMinutes].filter((n): n is number => typeof n === "number")];
     for (const m of messages) {

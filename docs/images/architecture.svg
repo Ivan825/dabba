@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">dabba architecture</title>
+  <desc id="d">AI assistants, the dabba web app and a scheduler call one Next.js app on Vercel. Its three entry points, /mcp, the Genie agent and the REST API, share one commerce core where every safety rule lives. The core stores everything in Postgres; Genie calls the Anthropic API; receipts are verifiable through JWKS.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#16120f"/></marker>
+    <filter id="s" x="-5%" y="-5%" width="115%" height="120%"><feDropShadow dx="5" dy="5" stdDeviation="0" flood-color="#16120f"/></filter>
+    <style>
+      .box { fill: #ffffff; stroke: #16120f; stroke-width: 3; filter: url(#s); }
+      .h { font-size: 21px; font-weight: 800; fill: #16120f; }
+      .b { font-size: 15px; fill: #3d342c; }
+      .m { font-size: 13px; fill: #3d342c; font-family: Menlo, Consolas, monospace; }
+      .k { font-size: 13px; font-weight: 700; letter-spacing: 2px; fill: #6f6153; }
+      .w { fill: none; stroke: #16120f; stroke-width: 2.5; marker-end: url(#a); }
+      .dash { stroke-dasharray: 7 6; }
+      .lbl { font-size: 13px; fill: #16120f; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="900" fill="#fff7e8"/>
+
+  <!-- title -->
+  <text x="40" y="58" font-size="40" font-weight="800" fill="#16120f">How dabba works<tspan fill="#e8452c">.</tspan></text>
+  <text x="40" y="90" class="b" font-size="18">One Next.js app on Vercel (Mumbai), one Postgres database. Every rule that keeps an order safe runs in code, whoever is asking.</text>
+
+  <!-- column labels -->
+  <text x="40" y="140" class="k">WHO ASKS</text>
+  <text x="410" y="140" class="k">WAYS IN</text>
+  <text x="820" y="140" class="k">ONE COMMERCE CORE</text>
+  <text x="1170" y="140" class="k">STORES &amp; SERVICES</text>
+
+  <!-- callers -->
+  <rect class="box" x="40" y="160" width="320" height="160" rx="18"/>
+  <rect x="40" y="160" width="320" height="10" rx="5" fill="#ffc93c"/>
+  <text x="62" y="200" class="h">dabba web app</text>
+  <text x="62" y="228" class="b">Genie chat · Browse · Orders</text>
+  <text x="62" y="250" class="b">Meals ahead · Connect AI · Play</text>
+  <text x="62" y="272" class="b">Every major Indian language</text>
+  <text x="62" y="302" class="m">session cookie</text>
+
+  <rect class="box" x="40" y="350" width="320" height="140" rx="18"/>
+  <rect x="40" y="350" width="320" height="10" rx="5" fill="#c6ff3d"/>
+  <text x="62" y="390" class="h">Any AI assistant</text>
+  <text x="62" y="418" class="b">Claude, ChatGPT, Cursor, VS Code…</text>
+  <text x="62" y="440" class="b">26 with one-click setup</text>
+  <text x="62" y="470" class="m">MCP · OAuth 2.1 or token</text>
+
+  <rect class="box" x="40" y="520" width="320" height="120" rx="18"/>
+  <rect x="40" y="520" width="320" height="10" rx="5" fill="#9fd8ff"/>
+  <text x="62" y="560" class="h">Scheduler</text>
+  <text x="62" y="588" class="b">GitHub Actions, every 10 minutes</text>
+  <text x="62" y="618" class="m">POST /api/meals/run</text>
+
+  <!-- vercel frame -->
+  <rect x="390" y="150" width="760" height="520" rx="26" fill="none" stroke="#16120f" stroke-width="2.5" stroke-dasharray="10 8"/>
+  <text x="410" y="660" class="k">VERCEL · NEXT.JS 16 · REGION BOM1</text>
+
+  <!-- ways in -->
+  <rect class="box" x="410" y="160" width="360" height="160" rx="18"/>
+  <text x="432" y="198" class="h">Genie agent</text>
+  <text x="432" y="226" class="b">Claude Opus 5.5, with code before and</text>
+  <text x="432" y="248" class="b">after it: stated limits, "was that a yes?",</text>
+  <text x="432" y="270" class="b">reply checks, the Indian-script reader</text>
+  <text x="432" y="302" class="m">an MCP client of /mcp, in-process</text>
+
+  <rect class="box" x="410" y="350" width="360" height="140" rx="18"/>
+  <text x="432" y="388" class="h">/mcp</text>
+  <text x="432" y="416" class="b">8 tools with strict input schemas</text>
+  <text x="432" y="438" class="b">Origin check · ask-the-person prompts</text>
+  <text x="432" y="460" class="b">order card inside Claude and ChatGPT</text>
+
+  <rect class="box" x="410" y="520" width="360" height="120" rx="18"/>
+  <text x="432" y="558" class="h">REST /api/*</text>
+  <text x="432" y="586" class="b">the web app's own calls; person-only</text>
+  <text x="432" y="608" class="b">routes refuse assistant tokens</text>
+
+  <!-- core -->
+  <rect class="box" x="810" y="160" width="320" height="480" rx="18"/>
+  <rect x="810" y="160" width="320" height="58" rx="18" fill="#e8452c"/>
+  <rect x="810" y="200" width="320" height="18" fill="#e8452c"/>
+  <text x="832" y="198" class="h" style="fill:#ffffff">Commerce core</text>
+  <g class="b">
+    <text x="832" y="252"><tspan font-weight="700" fill="#16120f">search</tspan> · diet, allergens, “no X”,</text>
+    <text x="832" y="274">  safe dishes when none match</text>
+    <text x="832" y="306"><tspan font-weight="700" fill="#16120f">cart</tspan> · one restaurant; limits only</text>
+    <text x="832" y="328">  tighten; idempotent adds</text>
+    <text x="832" y="360"><tspan font-weight="700" fill="#16120f">preview</tspan> · signed checkout, 10 min</text>
+    <text x="832" y="392"><tspan font-weight="700" fill="#16120f">place</tspan> · row lock; ₹2,000+ asks twice;</text>
+    <text x="832" y="414">  per-assistant spend caps</text>
+    <text x="832" y="446"><tspan font-weight="700" fill="#16120f">track · cancel</tspan> · signed receipt</text>
+    <text x="832" y="478"><tspan font-weight="700" fill="#16120f">meals ahead</tspan> · re-checked when due,</text>
+    <text x="832" y="500">  ordered at most once</text>
+  </g>
+  <rect x="826" y="528" width="288" height="96" rx="12" fill="#c6ff3d" stroke="#16120f" stroke-width="2"/>
+  <text x="842" y="556" font-size="15" font-weight="800" fill="#16120f">Safety rules live here</text>
+  <text x="842" y="580" class="b">diet · allergens by label and name</text>
+  <text x="842" y="602" class="b">injected text removed · spend caps</text>
+
+  <!-- stores and services -->
+  <rect class="box" x="1180" y="160" width="190" height="110" rx="18"/>
+  <text x="1200" y="200" class="h">Anthropic API</text>
+  <text x="1200" y="228" class="b">Genie's model only;</text>
+  <text x="1200" y="250" class="b">never decides safety</text>
+
+  <rect class="box" x="1180" y="300" width="190" height="220" rx="18"/>
+  <ellipse cx="1275" cy="338" rx="62" ry="15" fill="#e9edf1" stroke="#16120f" stroke-width="2.5"/>
+  <path d="M1213 338 v46 a62 15 0 0 0 124 0 v-46" fill="#e9edf1" stroke="#16120f" stroke-width="2.5"/>
+  <text x="1200" y="432" class="h">Postgres</text>
+  <text x="1200" y="456" class="m">Neon</text>
+  <text x="1200" y="482" class="b">users · carts · orders</text>
+  <text x="1200" y="504" class="b">previews · meal plans</text>
+
+  <rect class="box" x="1180" y="550" width="190" height="90" rx="18"/>
+  <text x="1200" y="588" class="h">/verify</text>
+  <text x="1200" y="614" class="b">receipts, public key</text>
+
+  <!-- arrows -->
+  <path class="w" d="M360 240 H405"/>
+  <path class="w" d="M360 420 H405"/>
+  <path class="w" d="M360 580 H405"/>
+  <path class="w dash" d="M590 320 V345"/>
+  <text x="600" y="338" class="lbl">same tools</text>
+  <path class="w" d="M770 420 H805"/>
+  <path class="w" d="M770 580 H805"/>
+  <path class="w" d="M1130 420 H1175"/>
+  <path class="w" d="M1130 595 H1175"/>
+  <path class="w dash" d="M700 160 V116 H1352 V155"/>
+  <text x="905" y="108" class="lbl">model calls (Genie only)</text>
+
+  <!-- checks band -->
+  <rect x="40" y="730" width="1330" height="130" rx="22" fill="#16120f"/>
+  <text x="70" y="770" font-size="15" font-weight="700" letter-spacing="2" fill="#c6ff3d">HOW IT'S CHECKED</text>
+  <g font-size="17" font-weight="700" fill="#fff7e8">
+    <text x="70" y="812">2,000+ tests</text>
+    <text x="220" y="812">evals 120/120, 0 violations</text>
+    <text x="480" y="812">held-out 21/21</text>
+    <text x="640" y="812">red team 59/59</text>
+    <text x="800" y="812">mutation check</text>
+    <text x="960" y="812">2,000-run fuzz</text>
+    <text x="1120" y="812">independent auditor</text>
+  </g>
+  <text x="70" y="842" font-size="14" fill="#d8cfc4">Plus a search-quality eval, a daily live order on the deployed site, and every failure written down in evals/FAILURES.md.</text>
+</svg>

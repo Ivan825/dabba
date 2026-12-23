@@ -92,6 +92,7 @@ export default async function Connect() {
                   <thead className="text-xs uppercase tracking-wide text-muted">
                     <tr>
                       <th className="py-1 pr-3">When (IST)</th>
+                      <th className="py-1 pr-3" title="Calls made for the same message share a request id">Request</th>
                       <th className="py-1 pr-3">Who</th>
                       <th className="py-1 pr-3">Tool</th>
                       <th className="py-1 pr-3">Details</th>
@@ -102,6 +103,7 @@ export default async function Connect() {
                     {activity.map((a, i) => (
                       <tr key={i} className="border-t border-ink/10">
                         <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-xs">{a.at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}</td>
+                        <td className="py-1.5 pr-3 font-mono text-[11px] text-muted">{a.requestId ? a.requestId.slice(-6) : "–"}</td>
                         <td className="py-1.5 pr-3 font-semibold">{a.via}</td>
                         <td className="py-1.5 pr-3 font-mono text-xs">{a.tool}</td>
                         <td className="py-1.5 pr-3 text-ink-2">{a.summary}</td>

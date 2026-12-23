@@ -95,7 +95,7 @@ export type AskPerson = (form: { message: string; label: string }, relatedReques
 /** Optional: send the person to dabba's approval page (MCP URL elicitation). */
 export type AskOnPage = (confirmationId: string, total: number, relatedRequestId: string | number) => Promise<Confirmation>;
 
-export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; askOnPage?: AskOnPage } = {}) {
+export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; askOnPage?: AskOnPage; requestId?: string } = {}) {
   const server = new McpServer(
     {
       name: "twiggy",
@@ -125,6 +125,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       // Awaited: on serverless the function may stop as soon as the response is sent.
       logged++;
       await logToolCall(actor, name, args ?? {}, {
+        requestId: opts.requestId,
         ok: !res.isError,
         result: res.structuredContent as Record<string, unknown> | undefined,
         errorCode,
@@ -395,7 +396,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       if (res.isError && logged === before) {
         const known = new Set(Object.keys(((server as unknown as { _registeredTools: Record<string, { inputSchema?: { shape?: object } }> })._registeredTools[req.params.name]?.inputSchema?.shape) ?? {}));
         const extraKeys = Object.keys(req.params.arguments ?? {}).filter((k) => !known.has(k));
-        await logToolCall(actor, req.params.name, {}, { ok: false, errorCode: "INVALID_ARGUMENTS", ms: 0, ...(extraKeys.length ? { note: `refused: ${extraKeys.slice(0, 3).join(", ")}` } : {}) });
+        await logToolCall(actor, req.params.name, {}, { requestId: opts.requestId, ok: false, errorCode: "INVALID_ARGUMENTS", ms: 0, ...(extraKeys.length ? { note: `refused: ${extraKeys.slice(0, 3).join(", ")}` } : {}) });
       }
       return res;
     });

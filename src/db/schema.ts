@@ -487,6 +487,8 @@ export const toolCalls = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** The assistant's label (its token or OAuth app), or "Genie" for the in-app chat. */
     via: text("via").notNull(),
+    /** One id per MCP request or Genie turn, so a message's calls can be followed together. */
+    requestId: text("request_id"),
     tool: text("tool").notNull(),
     /** A short, non-sensitive summary: the search query, the dish id, the total. */
     summary: text("summary").notNull().default(""),

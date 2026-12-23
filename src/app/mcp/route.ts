@@ -74,7 +74,10 @@ async function handle(incoming: Request): Promise<Response> {
     enableJsonResponse: !canElicit,
   });
   const base = baseUrl(req);
+  // One id for this request: on every tool call it logs, and back to the client as X-Request-Id.
+  const requestId = (req.headers.get("x-request-id") ?? "").replace(/[^\w.-]/g, "").slice(0, 64) || `req_${crypto.randomUUID().slice(0, 12)}`;
   const server = createTwiggyServer(actor, {
+    requestId,
     ...(canElicitUrl
       ? {
           askOnPage: (confirmationId, total, relatedRequestId) =>
@@ -98,6 +101,7 @@ async function handle(incoming: Request): Promise<Response> {
   try {
     const res = await transport.handleRequest(req, parsedBody !== undefined ? { parsedBody } : undefined);
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    res.headers.set("x-request-id", requestId);
     return res;
   } finally {
     // A JSON response is complete when returned, so the per-request server can go. An SSE

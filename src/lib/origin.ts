@@ -56,7 +56,7 @@ export function corsHeaders(origin: string | null): Record<string, string> {
     vary: "Origin",
     "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
     "access-control-allow-headers": "authorization, content-type, accept, mcp-protocol-version, mcp-session-id, last-event-id",
-    "access-control-expose-headers": "www-authenticate, mcp-session-id, mcp-protocol-version",
+    "access-control-expose-headers": "www-authenticate, mcp-session-id, mcp-protocol-version, x-request-id",
     "access-control-max-age": "600",
   };
 }

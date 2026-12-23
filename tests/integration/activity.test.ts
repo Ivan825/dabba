@@ -56,6 +56,20 @@ describe("the activity feed", () => {
     expect(entry).toMatchObject({ via: "Claude Desktop", tool: "place_order", ok: false, errorCode: "INVALID_ARGUMENTS", summary: "refused: confirmed" });
   });
 
+  it("tags every call from one request with the same request id", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `act-${crypto.randomUUID()}@test.local`, name: "Act", diet: "veg", address: defaultAddress("Pune"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const server = createTwiggyServer(actor, { requestId: "req_same" });
+    const client = new Client({ name: "t", version: "1" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    await client.callTool({ name: "view_cart", arguments: {} });
+    await client.callTool({ name: "search_restaurants", arguments: { query: "dosa", limit: 1 } });
+    await client.callTool({ name: "add_to_cart", arguments: { dish_id: "D0001", made_up: 1 } }); // refused by the schema, still tagged
+    const feed = await recentActivity(actor);
+    expect(feed.map((f) => f.requestId)).toEqual(["req_same", "req_same", "req_same"]);
+  });
+
   it("summarises only small, non-sensitive fields", () => {
     expect(summarise("add_to_cart", { dish_id: "D0042", quantity: 2, for_member: "Mom" }, {})).toBe("D0042 ×2 for Mom");
     expect(summarise("place_order", { confirmation_id: "cnf_x" }, { order_id: "ord_1", total: 272, deliver_to: "12 Secret Lane" })).toBe("ord_1 ₹272");

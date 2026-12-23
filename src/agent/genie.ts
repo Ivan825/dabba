@@ -307,7 +307,7 @@ export async function runGenieTurn(opts: {
   }
 
   // 2. Connect to the Twiggy MCP server as this person (in-process transport).
-  const server = createTwiggyServer(actor);
+  const server = createTwiggyServer(actor, { requestId: `turn_${crypto.randomUUID().slice(0, 12)}` });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: "genie", version: "1.0.0" });
   await Promise.all([server.connect(a), mcp.connect(b)]);

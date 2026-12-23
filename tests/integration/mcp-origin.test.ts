@@ -56,6 +56,7 @@ describe("/mcp enforces it", () => {
 
     const plain = await list(token);
     expect(plain.status).toBe(200);
+    expect(plain.headers.get("x-request-id")).toMatch(/^req_[\w-]{12}$/); // every response names its request
     expect((await plain.json()).result.tools).toHaveLength(8);
 
     const local = await list(token, "http://localhost:6274");

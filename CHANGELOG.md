@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Request ids**: every MCP request and Genie turn gets one id, stored on each tool call it makes and returned as `X-Request-Id` (a client may send its own); the activity feed shows it, so one message's calls can be followed together.
+- Sign-out clears what the tab held for that person (a pending craving, speech in progress).
 - **Every preview says what was checked**: `preview_order` returns `checks_passed` in words (the diet, each allergen by label and name, household rules, the restaurant open and in your city, your limit, the binding and expiry), shown under the Genie preview card as "✓ N checks passed, in code".
 - **Signed tokens never reach Genie's reply**: checkout/receipt JWTs and API tokens repeated by the model are replaced while streaming, even when split across chunks.
 - **An allergy the data can't check is said on the first turn by code**, not only when a tool result carries the notice (FAILURES #17).

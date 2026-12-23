@@ -35,11 +35,12 @@ export function summarise(tool: string, args: Args, result: Args | undefined): s
   }
 }
 
-export async function logToolCall(actor: Actor, tool: string, args: Args, outcome: { ok: boolean; result?: Args; errorCode?: string; ms: number; note?: string }) {
+export async function logToolCall(actor: Actor, tool: string, args: Args, outcome: { ok: boolean; result?: Args; errorCode?: string; ms: number; note?: string; requestId?: string }) {
   try {
     await db.insert(schema.toolCalls).values({
       userId: actor.id,
       via: actor.delegation?.label ?? "Genie",
+      requestId: outcome.requestId?.slice(0, 64) ?? null,
       tool,
       summary: (outcome.note ?? summarise(tool, args, outcome.result)).slice(0, 120),
       ok: outcome.ok,
@@ -54,7 +55,7 @@ export async function logToolCall(actor: Actor, tool: string, args: Args, outcom
 /** The person's recent activity, newest first. */
 export async function recentActivity(actor: Actor, limit = 30) {
   return db
-    .select({ via: schema.toolCalls.via, tool: schema.toolCalls.tool, summary: schema.toolCalls.summary, ok: schema.toolCalls.ok, errorCode: schema.toolCalls.errorCode, ms: schema.toolCalls.ms, at: schema.toolCalls.at })
+    .select({ requestId: schema.toolCalls.requestId, via: schema.toolCalls.via, tool: schema.toolCalls.tool, summary: schema.toolCalls.summary, ok: schema.toolCalls.ok, errorCode: schema.toolCalls.errorCode, ms: schema.toolCalls.ms, at: schema.toolCalls.at })
     .from(schema.toolCalls)
     .where(and(eq(schema.toolCalls.userId, actor.id), gte(schema.toolCalls.at, new Date(Date.now() - 7 * 86_400_000))))
     .orderBy(desc(schema.toolCalls.at))

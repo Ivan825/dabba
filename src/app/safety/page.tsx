@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { GenieMascot } from "@/components/genie-mascot";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
+import { TryAttacks } from "@/components/try-attacks";
 import redteam from "../../../evals/results/redteam.json";
 
 export const metadata = { title: "Safety" };
@@ -114,6 +115,14 @@ export default async function Safety() {
                 </p>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="mt-14">
+          <h2 className="display text-3xl font-extrabold">Try to break it</h2>
+          <p className="mt-2 text-ink-2">Don&apos;t take the table below on trust: run eight of the attacks yourself.</p>
+          <div className="mt-4">
+            <TryAttacks />
           </div>
         </section>
 

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Try to break it** on /safety: a button that runs eight red-team attacks against the real tools right now (non-veg in a veg cart, a peanut dish with the allergy "cleared", a forged id, a swapped cart, ₹2,000+ in one call, injected consent, an extra argument, SQL in a dish id), as a throwaway user deleted afterwards, and shows what the server answered. Rate-limited.
 - **Genie answers in code when the model can't be used**: if the daily budget is spent, the model API fails before doing anything, or no key is configured, Genie runs a real search on the message with every rule applied and lists safe dishes, labelled "basic search". It never changes the cart; a yes to a waiting preview points to the code-only checkout.
 - **Numbers, booleans and lists sent as text** ("2", "true", "peanut, dairy") are read as meant; ranges and allowed values still apply, and unknown keys are still refused.
 - **"What your assistants did"**: an activity feed on Connect AI with every tool call made for you in the last 7 days, by Genie or each connected assistant: who, which tool, a short summary (search words, dish id, total; never the address) and the outcome or error code.

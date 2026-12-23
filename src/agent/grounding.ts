@@ -124,3 +124,30 @@ export function silentSubstitutes(reply: string, calls: readonly Call[], personS
   }
   return out;
 }
+
+const SAYS_UNAVAILABLE =
+  /\b((isn.?t|is not|aren.?t|are not|not) (available|sold|offered|on (the|any) menus?)|(couldn.?t|could not|can.?t|cannot|didn.?t|did not) find|no (restaurant|one|place|kitchen)s?\b[^.]{0,30}\b(sells?|has|have|serves?|offers?)|(don.?t|doesn.?t|do not|does not) (have|sell|serve)|unavailable|not on twiggy)\b/i;
+/** A sentence about a limit, a time or a closed kitchen can rightly say "none" even when the dish exists. */
+const QUALIFIED = /₹|\b(under|below|within|budget|limit|cheaper|minutes?|mins?|spicy|mild|closed|open|tonight|right now|fits?|safe|allerg|diet|veg)\b/i;
+
+/**
+ * Dishes a reply says aren't sold here, though an open restaurant in the person's city has them and
+ * they fit the person's diet and allergies ("Sorry, no one sells Masala Dosa in Bengaluru" when
+ * three places do). `soldHere` holds those dishes' names.
+ */
+export function falseUnavailable(reply: string, soldHere: readonly string[]): string[] {
+  const names = [...new Set(soldHere.map(base))].filter((n) => n.length >= 5).sort((a, b) => b.length - a.length);
+  const out = new Set<string>();
+  for (const sentence of reply.split(/(?<=[.!?])\s+|\n+/)) {
+    if (!SAYS_UNAVAILABLE.test(sentence) || QUALIFIED.test(sentence)) continue;
+    const lower = sentence.toLowerCase();
+    const claimed: string[] = [];
+    for (const n of names) {
+      const ln = n.toLowerCase();
+      if (!new RegExp(`\\b${ln.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(lower) || claimed.some((c) => c.includes(ln))) continue;
+      claimed.push(ln);
+      out.add(n);
+    }
+  }
+  return [...out];
+}

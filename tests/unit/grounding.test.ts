@@ -87,3 +87,18 @@ describe("an amount the person is invited to type is not a price (FAILURES #25)"
   });
 });
 
+
+import { falseUnavailable } from "@/agent/grounding";
+describe("a dish called unavailable that is on a menu here and fits", () => {
+  const sold = ["Masala Dosa (Large)", "Masala Dosa", "Idli Sambar"];
+  it("flags 'no one sells Masala Dosa here' when it's sold and fits", () => {
+    expect(falseUnavailable("Sorry, no restaurant in Bengaluru sells Masala Dosa.", sold)).toEqual(["Masala Dosa"]);
+    expect(falseUnavailable("I couldn't find Idli Sambar anywhere.", sold)).toEqual(["Idli Sambar"]);
+  });
+  it("is fine about dishes not sold here, and about sentences on limits, times or closed kitchens", () => {
+    expect(falseUnavailable("No restaurant here sells Veg Momos.", sold)).toEqual([]);
+    expect(falseUnavailable("I couldn't find Masala Dosa under ₹100.", sold)).toEqual([]);
+    expect(falseUnavailable("Masala Dosa isn't available right now: the kitchen is closed.", sold)).toEqual([]);
+    expect(falseUnavailable("Masala Dosa is ₹272 and arrives in 30 minutes.", sold)).toEqual([]);
+  });
+});

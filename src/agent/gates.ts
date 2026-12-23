@@ -59,8 +59,17 @@ export function isAffirmative(text: string): boolean {
   if (/[^\x00-\x7F]/.test(t)) return false;
   const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!words) return /\bji\b/.test(t);
-  return YES.some((y) => words === y || words.startsWith(`${y} `) || words.endsWith(` ${y}`)) && words.split(" ").length <= 8;
+  if (!(YES.some((y) => words === y || words.startsWith(`${y} `) || words.endsWith(` ${y}`)) && words.split(" ").length <= 8)) return false;
+  // Every other word must be part of saying yes. "Ok go with the cheaper one", "sure, the spicy
+  // one", "theek hai, jo sabse sasta hai wahi" choose something else: not a yes to this preview.
+  return words.split(" ").every((w) => YES_WORDS.has(w.replace(/[.,!;:]+$/g, "")));
 }
+
+/** Words that can only be part of saying yes: the YES phrases themselves, and filler around them. */
+const YES_WORDS = new Set([
+  ...YES.flatMap((y) => y.split(" ")),
+  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji".split(" "),
+]);
 
 /**
  * Is this message an attempt to change the order? Then any preview shown before it is stale:

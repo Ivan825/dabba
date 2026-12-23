@@ -20,13 +20,13 @@ import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
-import { numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
+import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity, restaurantSwap } from "./gates";
 import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
-import { uncheckedAllergens } from "@/lib/safety";
+import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
 
@@ -602,6 +602,13 @@ export async function runGenieTurn(opts: {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
     emit({ type: "notice", level: "warn", message: correction(c) });
   }
+  // "No one sells Masala Dosa here", when an open kitchen in the city does and it fits the person.
+  if (finalText.trim()) {
+    for (const name of falseUnavailable(finalText, await soldHereFor(actor, limits))) {
+      await logGuardrail(actor.id, "REPLY_FALSE_UNAVAILABLE", "genie", { dish: name, text: finalText.slice(0, 300) });
+      emit({ type: "notice", level: "warn", message: `Note: ${name} is on menus in your city and fits your rules. Ask Genie to search for it again.` });
+    }
+  }
   // A dish added in place of one no menu has must be offered as that, not passed off as it.
   if (finalText.trim()) {
     for (const s of silentSubstitutes(finalText, toolCalls, normaliseIndic(userText))) {
@@ -733,6 +740,18 @@ async function releaseConversation(conversationId: string) {
 }
 
 /** The stated time/spice check for one dish; an unknown dish passes here (the server refuses it). */
+/** Names of dishes an open restaurant in the person's city has that fit their diet and allergies (as in this chat). */
+async function soldHereFor(actor: Actor, limits: SessionLimits) {
+  const cat = await loadCatalogue();
+  const profile = { diet: stricterDiet(actor.diet, (limits.diet as Diet | undefined) ?? actor.diet), allergens: normaliseAllergens([...actor.allergens, ...(limits.avoidAllergens ?? [])]) };
+  const out: string[] = [];
+  for (const d of cat.dishes.values()) {
+    const r = cat.restaurants.get(d.restaurantId);
+    if (r && r.city === actor.address.city && r.isOpen && dishViolations(d, profile).length === 0) out.push(d.name);
+  }
+  return out;
+}
+
 /** The restaurant a dish belongs to ("" if unknown: the server refuses unknown dishes anyway). */
 async function restaurantOf(dishId: string) {
   try {

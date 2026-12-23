@@ -132,9 +132,16 @@ export const BENGALI_EXTRA: Record<string, string> = {
 
 /** Indian languages typed in Latin letters: Telugu, Kannada, Malayalam, Marathi words the rules should read. */
 const ROMANISED: [RegExp, string][] = [
-  [/\b(vaddu|vaddhu|beda|bedaa|venda|vendaa|nako|nakko|nalage)\b/g, "nahi"],
+  // Spice said mildly, before the words below are rewritten: "karam kammi" (Tamil, Telugu, Kannada
+  // in English letters) is "kam teekha".
+  [/\b(?:karam|kaaram|khara|kharam|tikha)\s+(?:kammi|kammiya|takkuva|thakkuva|kam|kadime)\b|\b(?:kammi|takkuva)\s+(?:karam|kaaram|khara)\b/g, "kam teekha"],
+  [/\b(vaddu|vaddhu|beda|bedaa|venda|vendaa|vendam|vendaam|venaam|venam|nako|nakko|nalage)\b/g, "nahi"],
   [/\b(avunu|avnu|houdu|haudu|athe|aathe)\b/g, "haan"],
-  [/\b(verusenaga|verushenaga|kadlekai|kadalekai|shenga|shengdana|shengdane|nilakadala|kappalandi|magfali|singdana|chinabadam)\b/g, "moongphali"],
+  [/\b(verusenaga|verushenaga|verkadalai|verkadala|kadlekai|kadalekai|shenga|shengdana|shengdane|nilakadala|kappalandi|magfali|singdana|chinabadam)\b/g, "moongphali"],
+  [/\b(paal|paalu|haalu)\b/g, "doodh"],
+  [/\b(muttai|guddu|motte)\b/g, "anda"],
+  [/\b(eral|royyalu|seegadi|chemmeen)\b/g, "jhinga"],
+  [/\b(aamam|aama|seri|sari)\b/g, "haan"],
   [/\b(lopu|lopala|olage|ullil|bhitore|bhitare)\b/g, "ke andar"],
 ];
 

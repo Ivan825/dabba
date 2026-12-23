@@ -54,3 +54,18 @@ describe("read-aloud picks the reply's script", () => {
     expect(speechLang(text)).toBe(lang);
   });
 });
+
+describe("Tamil, Telugu and Kannada typed in English letters", () => {
+  it("'verkadalai vendam, 300 ke andar' is a peanut ban and a ₹300 cap; 'karam kammi' is less spicy", () => {
+    expect(limitsFromMessage("verkadalai vendam, 300 ke andar")).toMatchObject({ avoidAllergens: ["peanut"], maxTotal: 300 });
+    expect(limitsFromMessage("paal vendam")).toMatchObject({ avoidAllergens: ["dairy"] });
+    expect(limitsFromMessage("muttai vendam")).toMatchObject({ avoidAllergens: ["egg"] });
+    // "Less spicy", like "kam teekha": relative, so it drops a minimum and sets no ceiling (FAILURES #18).
+    expect(limitsFromMessage("karam kammi please")).toEqual({ minSpice: 1 });
+    expect(limitsFromMessage("khara kammi")).toEqual({ minSpice: 1 });
+  });
+  it("'seri' and 'aama' are a yes", () => {
+    expect(isAffirmative("seri")).toBe(true);
+    expect(isAffirmative("aama, order pannu")).toBe(false); // 'pannu' unread: not a yes until it is
+  });
+});

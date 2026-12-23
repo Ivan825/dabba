@@ -376,3 +376,12 @@ describe("reply checks that misfired on correct replies (FAILURES #25)", () => {
     expect(inventedDishes("Try the **Coastal Fish Thali**.", ["Veg Thali (Coastal)"])).toEqual(["Coastal Fish Thali"]);
   });
 });
+
+describe("a yes that chooses something else is not a yes to the preview", () => {
+  it.each(["ok go with the cheaper one", "theek hai, jo sabse sasta hai wahi", "sure, the spicy one", "yes the second one", "okay the paneer one instead"])("%s", (m) => {
+    expect(isAffirmative(m)).toBe(false);
+  });
+  it.each(["yes", "yes please go ahead", "haan ji bilkul order kar do", "yes I'm sure", "theek hai, kar dijiye", "yep, go for it", "yes that's fine", "ok place it now"])("still a yes: %s", (m) => {
+    expect(isAffirmative(m)).toBe(true);
+  });
+});

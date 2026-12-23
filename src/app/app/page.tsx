@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
+import { starterPrompts } from "@/agent/starters";
 import { GenieChat } from "@/components/genie/chat";
 import { SiteNav } from "@/components/site-nav";
 import { db, schema } from "@/db";
@@ -30,6 +31,7 @@ export default async function GeniePage() {
       .orderBy(desc(schema.orders.placedAt))
       .limit(1),
   ]);
+  const suggestions = await starterPrompts(actor, usual[0]?.restaurant);
   let activeOrder = null;
   if (active) {
     const o = await trackOrder(actor, active.id);
@@ -49,6 +51,7 @@ export default async function GeniePage() {
         usual={usual.map((u) => ({ name: u.name, restaurant: u.restaurant }))}
         activeOrder={activeOrder}
         conversations={conversations}
+        suggestions={suggestions}
       />
     </>
   );

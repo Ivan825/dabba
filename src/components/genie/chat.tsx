@@ -29,6 +29,7 @@ export type ChatProps = {
   address: string;
   initialCart: Cart | null;
   usual: { name: string; restaurant: string }[];
+  suggestions?: string[];
   activeOrder: OrderView | null;
   conversations: { id: string; title: string }[];
 };
@@ -268,13 +269,8 @@ export function GenieChat(props: ChatProps) {
   }
 
   const empty = items.length === 0;
-  const suggestions = [
-    "Something spicy under ₹300 that arrives in 30 minutes",
-    props.usual[0] ? `My usual from ${props.usual[0].restaurant}` : "Chicken biryani for two",
-    "Kuch halka sa lunch, under ₹250",
-    "Jain thali for 2, no gluten",
-    "Best dessert near me",
-  ];
+  // Chosen on the server: only prompts that find something for this person in their city.
+  const suggestions = props.suggestions?.length ? props.suggestions : ["Something spicy under ₹300", "Best dessert near me"];
 
   return (
     <div className="mx-auto grid h-[calc(100dvh-64px)] w-full max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_340px]">

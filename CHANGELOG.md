@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Starter prompts that work for you**: the suggestions on an empty Genie chat are each tried as a real search with your diet, allergies and city, and only ones that find something are shown (a "Jain thali" prompt that finds nothing where you live isn't offered).
 - **A time or spice said in chat holds for the whole order**: "arrives in 30 minutes", "mild" (spice ≤ 2), "spicy" (≥ 4) and "very spicy" (5) are read in code, kept with the conversation's limits, applied to every search and checked before Genie adds any dish (a dish that doesn't fit is not added without asking). They show as chips in the chat header, and only the person's own later words can change them ("okay, 45 minutes is fine"). Relative words like "less spicy" set no ceiling (FAILURES #18).
 - **Tap to answer Genie's questions**: when Genie's latest reply asks something, the chat offers chips worked out in code from the reply (each listed choice, the alternatives in an "A or B?" question, or Yes / No). Never beside a live order preview, whose own Yes is tied to it; a chip's "Yes" passes the same code gates as a typed one.
 - **Search ranks what you can usually afford first**: when no price limit is given, dishes within the person's default budget rank a little higher (less than any word match, so nothing is hidden or outranked by relevance). "Very / extra / super / really spicy" and "bahut teekha" now ask for spice 5; plain "spicy" stays 4 and up.

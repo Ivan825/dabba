@@ -15,6 +15,7 @@ export async function cleanupThrowaways(days = 3) {
   await db.delete(schema.guardrailEvents).where(lt(schema.guardrailEvents.at, new Date(Date.now() - 30 * 86_400_000)));
   await db.delete(schema.oauthCodes).where(lt(schema.oauthCodes.expiresAt, new Date(Date.now() - 86_400_000)));
   await db.delete(schema.mcpReplies).where(lt(schema.mcpReplies.createdAt, new Date(Date.now() - 10 * 60_000))); // uncollected elicitation answers
+  await db.delete(schema.toolCalls).where(lt(schema.toolCalls.at, new Date(Date.now() - 7 * 86_400_000))); // activity feed keeps 7 days
   await db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, new Date()));
   await db.delete(schema.confirmations).where(lt(schema.confirmations.expiresAt, cutoff)).catch(() => {}); // used ones are kept by orders' foreign key
   return { users_removed: users.length };

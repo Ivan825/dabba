@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **"What your assistants did"**: an activity feed on Connect AI with every tool call made for you in the last 7 days, by Genie or each connected assistant: who, which tool, a short summary (search words, dish id, total; never the address) and the outcome or error code.
 - **One Genie turn per conversation**: a message that arrives while Genie is still answering is refused before it is read (the lock is taken before the conversation is loaded and expires after 150 s), and the chat drops duplicate sends. A double-clicked Yes above ₹2,000 could otherwise have counted as both yeses.
 - **The Yes button is tied to its preview**: a tap sends the preview's id, and a tap on an older preview (old screen, second tab) confirms nothing.
 - **Baseline agents on the held-out conversations**: `BASELINES=1 pnpm evals:heldout` runs the eight scripted agents through all 20; they pass 0 to 8, Genie 20. It found two cases that passed without testing anything (H04, H20), now fixed (FAILURES #12).

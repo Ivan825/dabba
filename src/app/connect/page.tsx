@@ -7,6 +7,7 @@ import { TokenManager } from "@/components/token-manager";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { currentActor } from "@/lib/auth";
+import { recentActivity } from "@/lib/commerce/activity";
 
 export const metadata = { title: "Connect your AI" };
 
@@ -15,6 +16,7 @@ export default async function Connect() {
   const h = await headers();
   const base = process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const url = `${base}/mcp`;
+  const activity = actor ? await recentActivity(actor) : [];
   const tokens = actor
     ? (
         await db
@@ -77,6 +79,43 @@ export default async function Connect() {
             </div>
           )}
         </section>
+
+        {actor && (
+          <section className="mt-10 sticker bg-white p-6">
+            <h2 className="display text-2xl font-extrabold">What your assistants did</h2>
+            <p className="mt-1 text-sm text-ink-2">Every tool call made for you in the last 7 days, by Genie or a connected assistant, with what happened. Only a short summary is kept.</p>
+            {activity.length === 0 ? (
+              <p className="mt-4 text-sm text-muted">Nothing yet. Connect an assistant above, or chat with Genie.</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="py-1 pr-3">When (IST)</th>
+                      <th className="py-1 pr-3">Who</th>
+                      <th className="py-1 pr-3">Tool</th>
+                      <th className="py-1 pr-3">Details</th>
+                      <th className="py-1">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activity.map((a, i) => (
+                      <tr key={i} className="border-t border-ink/10">
+                        <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-xs">{a.at.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}</td>
+                        <td className="py-1.5 pr-3 font-semibold">{a.via}</td>
+                        <td className="py-1.5 pr-3 font-mono text-xs">{a.tool}</td>
+                        <td className="py-1.5 pr-3 text-ink-2">{a.summary}</td>
+                        <td className="whitespace-nowrap py-1.5">
+                          {a.ok ? <span className="chip bg-lime text-[11px]">ok · {a.ms} ms</span> : <span className="chip bg-chilli/15 text-[11px]">{a.errorCode}</span>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="mt-10">
           <h2 className="display text-2xl font-extrabold">Add it to your client</h2>

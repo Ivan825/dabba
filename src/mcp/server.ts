@@ -5,6 +5,7 @@ import type { Confirmation } from "@/lib/mcp-elicit";
 import { addToCart, findMember, viewCart } from "@/lib/commerce/cart";
 import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
+import { logToolCall } from "@/lib/commerce/activity";
 import { requestPageApproval } from "@/lib/commerce/approvals";
 import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { profileSummary, type Actor } from "@/lib/commerce/users";
@@ -88,6 +89,30 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
     },
     { instructions: SERVER_INSTRUCTIONS, capabilities: { logging: {} } },
   );
+
+  // Every tool call is logged for the person's activity feed (who called what, and the outcome).
+  const register = server.registerTool.bind(server);
+  server.registerTool = ((name: string, config: unknown, cb: (args: Record<string, unknown>, extra: unknown) => Promise<CallToolResult>) =>
+    register(name, config as never, (async (args: Record<string, unknown>, extra: unknown) => {
+      const t0 = Date.now();
+      const res = await cb(args, extra);
+      let errorCode: string | undefined;
+      if (res.isError) {
+        try {
+          errorCode = String(JSON.parse((res.content[0] as { text: string }).text).error ?? "ERROR");
+        } catch {
+          errorCode = "ERROR";
+        }
+      }
+      // Awaited: on serverless the function may stop as soon as the response is sent.
+      await logToolCall(actor, name, args ?? {}, {
+        ok: !res.isError,
+        result: res.structuredContent as Record<string, unknown> | undefined,
+        errorCode,
+        ms: Date.now() - t0,
+      });
+      return res;
+    }) as never)) as typeof server.registerTool;
 
   server.registerTool(
     "search_restaurants",

@@ -477,6 +477,27 @@ export const signingKeys = pgTable("signing_keys", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** What each assistant (or Genie) did through the tools, for the person's activity feed. Kept 7 days. */
+export const toolCalls = pgTable(
+  "tool_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The assistant's label (its token or OAuth app), or "Genie" for the in-app chat. */
+    via: text("via").notNull(),
+    tool: text("tool").notNull(),
+    /** A short, non-sensitive summary: the search query, the dish id, the total. */
+    summary: text("summary").notNull().default(""),
+    ok: boolean("ok").notNull(),
+    errorCode: text("error_code"),
+    ms: integer("ms").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("tool_calls_user_idx").on(t.userId, t.at)],
+);
+
 /** Clients' answers to our elicitation requests, which may reach another instance than the one waiting. */
 export const mcpReplies = pgTable(
   "mcp_replies",

@@ -20,7 +20,7 @@
 
   <!-- title -->
   <text x="40" y="58" font-size="40" font-weight="800" fill="#16120f">How dabba works<tspan fill="#e8452c">.</tspan></text>
-  <text x="40" y="90" class="b" font-size="18">One Next.js app on Vercel (Mumbai), one Postgres database. Every rule that keeps an order safe runs in code, whoever is asking.</text>
+  <text x="40" y="90" class="b" font-size="18">One Next.js app on Vercel, one Postgres database, in the same region. Every rule that keeps an order safe runs in code, whoever is asking.</text>
 
   <!-- column labels -->
   <text x="40" y="140" class="k">WHO ASKS</text>
@@ -52,7 +52,7 @@
 
   <!-- vercel frame -->
   <rect x="390" y="150" width="760" height="520" rx="26" fill="none" stroke="#16120f" stroke-width="2.5" stroke-dasharray="10 8"/>
-  <text x="410" y="660" class="k">VERCEL · NEXT.JS 16 · REGION BOM1</text>
+  <text x="410" y="660" class="k">VERCEL · NEXT.JS 16 · SINGAPORE, NEXT TO THE DATABASE</text>
 
   <!-- ways in -->
   <rect class="box" x="410" y="160" width="360" height="160" rx="18"/>

@@ -13,7 +13,7 @@ flowchart LR
     WEB[Browser: Genie chat, Browse, Checkout]
   end
 
-  subgraph App["Next.js app (Vercel, bom1)"]
+  subgraph App["Next.js app (Vercel, sin1, next to the database)"]
     MCP["/mcp<br/>Streamable HTTP, stateless<br/>Bearer token → user"]
     TOK["/api/eval/token"]
     REST["/api/* REST<br/>session cookie or bearer"]

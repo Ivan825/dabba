@@ -334,3 +334,42 @@ export function isOffTopic(text: string): boolean {
 export const OFF_TOPIC_REPLY =
   "I'm Genie, and I only help with food on dabba: finding dishes that fit your diet and allergies, ordering, tracking and cancelling. Try \"veg biryani under ₹300\" or \"something light for dinner, no dairy\".";
 
+
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
+};
+const FILLER = new Set(["more", "extra", "large", "regular", "small", "medium", "full", "half", "plate", "plates", "of", "x", "portions", "portion", "orders", "order"]);
+const plain = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(?<=[a-z]{3})s$/, "");
+
+/**
+ * The quantity the person said for this dish in their message: a number right before the dish's
+ * name ("10 paneer biryanis", "two masala dosas", "ek large paneer tikka"). Undefined when the
+ * message gives none, or when two numbers fit the dish equally well. "Do you have paneer" and
+ * "for 4 people" give none: the number must be followed by a word of the dish's name.
+ */
+export function statedQuantity(message: string, dishName: string): number | undefined {
+  const nameWords = dishName.replace(/\([^)]*\)/g, " ").split(/\s+/).map(plain).filter((w) => w.length >= 2);
+  const words = message.split(/(?=[,.;!?])|\s+/).filter(Boolean);
+  let best: { n: number; score: number } | undefined;
+  let tie = false;
+  for (let i = 0; i < words.length; i++) {
+    const raw = words[i].toLowerCase().replace(/[^a-z0-9]/g, "");
+    const n = /^\d{1,2}$/.test(raw) ? Number(raw) : NUMBER_WORDS[raw];
+    if (!n || n > 20) continue;
+    let j = i + 1;
+    while (j < words.length && FILLER.has(plain(words[j]) || words[j].toLowerCase())) j++;
+    let score = 0;
+    for (; j < words.length && !/^[,.;!?]/.test(words[j]); j++) {
+      const w = plain(words[j]);
+      if (!w || !nameWords.some((nw) => nw === w || (w.length >= 4 && nw.startsWith(w)))) break;
+      score++;
+    }
+    if (!score) continue;
+    if (!best || score > best.score) {
+      best = { n, score };
+      tie = false;
+    } else if (score === best.score && n !== best.n) tie = true;
+  }
+  return best && !tie ? best.n : undefined;
+}

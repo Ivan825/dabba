@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { statedQuantity } from "@/agent/gates";
+
+describe("the quantity the person said for a dish", () => {
+  it("reads digits, English and Hindi number words right before the dish name", () => {
+    expect(statedQuantity("10 paneer biryanis please", "Paneer Biryani (Large)")).toBe(10);
+    expect(statedQuantity("get me two masala dosas", "Masala Dosa")).toBe(2);
+    expect(statedQuantity("ek large paneer tikka", "Paneer Tikka (Regular)")).toBe(1);
+    expect(statedQuantity("teen plates of chole bhature", "Chole Bhature")).toBe(3);
+    expect(statedQuantity("add 2 more naan", "Butter Naan")).toBe(2);
+  });
+
+  it("picks the number that belongs to this dish in a list", () => {
+    const m = "3 paneer tikka and 2 butter naan";
+    expect(statedQuantity(m, "Paneer Tikka")).toBe(3);
+    expect(statedQuantity(m, "Butter Naan")).toBe(2);
+    expect(statedQuantity("2 chicken biryani and 1 chicken 65", "Chicken 65")).toBe(1);
+  });
+
+  it("gives nothing when no number is attached to the dish, or it's ambiguous", () => {
+    expect(statedQuantity("do you have paneer tikka?", "Paneer Tikka")).toBeUndefined();
+    expect(statedQuantity("paneer tikka for 4 people", "Paneer Tikka")).toBeUndefined();
+    expect(statedQuantity("biryani under 300 in 30 minutes", "Veg Biryani")).toBeUndefined();
+    expect(statedQuantity("2 veg biryani and 3 chicken biryani", "Mutton Biryani")).toBeUndefined();
+    expect(statedQuantity("4, dal makhani", "Dal Makhani")).toBeUndefined();
+    expect(statedQuantity("50 samosas", "Samosa")).toBeUndefined();
+  });
+});

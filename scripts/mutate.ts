@@ -84,6 +84,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "Off-topic requests are answered in code, with no model call", file: "src/agent/genie.ts", find: "  if (isOffTopic(userText) && !(await mentionsFood(userText))) {", replace: "  if (false) {" },
   { guard: "Signed tokens are hidden from Genie's replies", file: "src/agent/redact.ts", find: "export const redactTokens = (text: string) => text.replace(TOKEN, HIDDEN);", replace: "export const redactTokens = (text: string) => text;" },
   { guard: "A stated delivery time holds for every dish Genie adds", file: "src/agent/gates.ts", find: "  if (limits.maxEtaMinutes != null && dish.etaMinutes > limits.maxEtaMinutes) why.push", replace: "  if (false) why.push" },
+  { guard: "The number the person said for a dish is the number Genie adds", file: "src/agent/gates.ts", find: "    if (!score) continue;", replace: "    if (true) continue;" },
+  { guard: "Safe dishes are named when diet or allergies hide every match", file: "src/lib/commerce/catalogue.ts", find: "  if (results.length === 0 && blocked.length > 0) {", replace: "  if (false) {" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

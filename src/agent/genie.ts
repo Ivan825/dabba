@@ -21,7 +21,7 @@ import { replyFromTools } from "./after-failure";
 import { numbersIn, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
@@ -385,6 +385,7 @@ export async function runGenieTurn(opts: {
 
         // 3. Genie's own gates, before the MCP server's.
         let guarded: string | undefined;
+        let quantityFixed = false;
         if (use.name === "add_to_cart") {
           const relaxed = decideRelaxedAdd(args.dish_id as string | undefined, relaxOffered);
           if (!relaxed.allow) {
@@ -405,6 +406,16 @@ export async function runGenieTurn(opts: {
               toolCalls.push({ name: use.name, input: args, ok: false, result });
               emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
               continue;
+            }
+          }
+          // The number the person said for this dish ("10 paneer biryanis") is the number added.
+          const asked = Number(args.quantity ?? 1);
+          if (asked > 0) {
+            const said = await statedQuantityOf(String(args.dish_id ?? ""), userText);
+            if (said && said !== asked) {
+              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, model_quantity: asked, said });
+              args.quantity = said;
+              quantityFixed = true;
             }
           }
         }
@@ -442,6 +453,7 @@ export async function runGenieTurn(opts: {
           args.max_total = Math.min(Number(args.max_total ?? Infinity), limits.maxTotal);
           guarded = "limits applied";
         }
+        if (quantityFixed) guarded = "your number";
 
         let r = await mcp.callTool({ name: use.name, arguments: args });
         if (use.name === "place_order" && r.isError) {
@@ -667,6 +679,15 @@ async function releaseConversation(conversationId: string) {
 }
 
 /** The stated time/spice check for one dish; an unknown dish passes here (the server refuses it). */
+/** The quantity the person said for this dish in this message, if any; an unknown dish has none. */
+async function statedQuantityOf(dishId: string, userText: string) {
+  try {
+    return statedQuantity(userText, (await getDish(dishId)).name);
+  } catch {
+    return undefined;
+  }
+}
+
 async function statedFitOf(actor: Actor, dishId: string, limits: SessionLimits) {
   try {
     const d = await getDish(dishId);

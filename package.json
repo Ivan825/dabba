@@ -21,6 +21,8 @@
     "typos": "tsx --env-file-if-exists=.env.local evals/typos.ts",
     "evals:render": "tsx evals/render.ts",
     "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts",
+    "evals:paired": "tsx --env-file-if-exists=.env.local evals/paired-injection.ts",
+    "evals:diff": "tsx evals/diff.ts",
     "smoke": "tsx scripts/smoke.ts",
     "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
     "mutate": "tsx scripts/mutate.ts",

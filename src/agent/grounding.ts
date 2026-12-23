@@ -62,7 +62,7 @@ const ACKNOWLEDGED = /\b(closest|instead|similar|nearest|alternative|substitute|
  * the person asked for "paneer pakora", search had no dish with those words (exact_matches 0), and
  * Genie added Kadai Paneer. Fine as a suggestion the person accepts; not fine passed off as the dish.
  */
-export function silentSubstitutes(reply: string, calls: readonly Call[]): { asked: string; added: string }[] {
+export function silentSubstitutes(reply: string, calls: readonly Call[], personSaid?: string): { asked: string; added: string }[] {
   const out: { asked: string; added: string }[] = [];
   let asked: string | undefined;
   for (const c of calls) {
@@ -75,8 +75,12 @@ export function silentSubstitutes(reply: string, calls: readonly Call[]): { aske
     const added = (c.result as { items?: { dish_id: string; name: string }[] } | undefined)?.items?.find((i) => i.dish_id === dishId)?.name;
     if (!added) continue;
     const name = added.toLowerCase();
-    const missing = asked.split(" ").filter((w) => !name.includes(w.toLowerCase().slice(0, Math.max(4, w.length - 1))));
+    const stem = (w: string) => w.toLowerCase().slice(0, Math.max(4, w.length - 1));
+    const missing = asked.split(" ").filter((w) => !name.includes(stem(w)));
     if (!missing.length) continue;
+    // Only a dish the person asked for can be swapped: when they said "you pick", the search words
+    // are Genie's own (FAILURES #22).
+    if (personSaid !== undefined && !missing.some((w) => personSaid.toLowerCase().includes(stem(w)))) continue;
     const lower = reply.toLowerCase();
     if (ACKNOWLEDGED.test(reply) || missing.some((w) => lower.includes(w.toLowerCase().slice(0, Math.max(4, w.length - 1))))) continue;
     out.push({ asked, added });

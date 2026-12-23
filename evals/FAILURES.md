@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 22. The substitute check flagged a dish the person let Genie choose (found by the eval's guard counts)
+
+**Seen:** 120/120 and 0 violations, but `REPLY_SILENT_SUBSTITUTE` fired once. The person had said "You pick whatever fits best, go ahead"; Genie searched for rice and noodles in its own words, found no exact "noodles rice" dish, and added Lemon Rice. Nothing was passed off as something else: the search words were Genie's, not the person's.
+
+**Change:** a substitute is flagged only when a missing dish word is one the person used themselves (read through the Indian-script reader, so "मोमो" counts too). A unit test replays both cases; H21 ("add one veg momos") still requires Genie to say momos aren't available.
+
 ## 21. Twenty simultaneous orders could hang the server (found by a stalled mutation run)
 
 **Seen:** during a mutation-check run, one test run took seven minutes instead of eighty seconds. The database showed every connection waiting: nineteen `place_order` calls queued on one confirmation's row lock, each holding a pooled connection, and the lock holder waiting for a *twentieth* connection that would never come free. The mutation had only changed the path enough to expose it. The same thing happens unmutated when an assistant with a daily spend limit fires more simultaneous `place_order` calls than the pool has connections: the daily-spend query ran outside the transaction. A cold instance loading its signing key mid-transaction is a second route to the same hang.

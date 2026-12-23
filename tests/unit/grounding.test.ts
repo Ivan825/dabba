@@ -57,6 +57,12 @@ describe("a substitute added without saying so", () => {
     expect(silentSubstitutes("Added.", [add("D4", "Kadai Paneer")])).toEqual([]);
   });
 
+  it("only for a dish the person asked for: 'you pick' means the search words were Genie's (FAILURES #22)", () => {
+    const calls = [search("noodles rice", 0), add("D9", "Lemon Rice (Regular)")];
+    expect(silentSubstitutes("I picked Lemon Rice, ₹272.", calls, "you pick whatever fits best, go ahead")).toEqual([]);
+    expect(silentSubstitutes("Added Lemon Rice, ₹272.", calls, "veg noodles please")).toEqual([{ asked: "noodles rice", added: "Lemon Rice (Regular)" }]);
+  });
+
   it("uses the latest search: a later exact search clears an earlier miss", () => {
     expect(silentSubstitutes("Added.", [search("veg momos", 0), search("veg manchurian", 4), add("D5", "Veg Manchurian")])).toEqual([]);
   });

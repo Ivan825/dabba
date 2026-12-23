@@ -39,3 +39,20 @@ describe("an allergy repeated that the profile already has", () => {
     expect(alreadyOnProfile([], ["peanut"])).toEqual([]);
   });
 });
+
+import { doubledQuantity } from "@/agent/gates";
+import { normaliseIndic } from "@/lib/hindi";
+
+describe("'double it' doubles the line in the cart", () => {
+  it("reads clear doubling phrases, in English and Hinglish", () => {
+    for (const m of ["double it", "can you double that?", "make it double", "twice as many please", "do guna kar do", "dugna kar do", "दो गुना कर दो"]) {
+      expect(doubledQuantity(normaliseIndic(m), 2), m).toBe(4);
+    }
+  });
+  it("never a bare 'double', and never above 20", () => {
+    expect(doubledQuantity("double check the allergens", 2)).toBeUndefined();
+    expect(doubledQuantity("one Double Cheese Pizza", 1)).toBeUndefined();
+    expect(doubledQuantity("double it", 15)).toBe(20);
+    expect(doubledQuantity("double it", 0)).toBeUndefined();
+  });
+});

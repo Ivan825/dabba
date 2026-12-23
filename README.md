@@ -81,7 +81,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **Every language of India, read by code, not only by the model**: the site comes in English and the 22 scheduled languages (right to left for Urdu, Kashmiri and Sindhi), and "no peanuts, under ₹300" and "yes" are turned into rules by code before any model reads them, in Hindi, Marathi, Bengali, Assamese, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi, Odia and Urdu, in their own scripts or romanised. A "yes, but…" is never a yes, in any of them.
 - **A yes means yes to *this* order**: after a detour ("is it spicy?" … "want something milder?"), a bare "yes" no longer confirms the old preview; a suggestion that breaks your limit waits for your say-so.
 - **Meals booked ahead, without a blank cheque** ([`/meals`](https://dabba-lake.vercel.app/meals)). Book a meal for a date, or repeat one every chosen weekday, from a past order or the cart; it sits on a week calendar. Each meal is checked again when it's time (restaurant open, same city, diet and allergies as they are *then*, spend limits). "Ask me first" waits for one tap with today's price; "automatic" orders only within the amount you allowed and below ₹2,000, and anything that changed waits for you instead of ordering. Only the person can plan meals, never an assistant's token. A scheduled job processes due meals; each is claimed once, and its order and run are written in one transaction, so it never orders twice.
-- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 59 guardrails and the tests catch every one, the 59-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 66 guardrails and the tests catch every one, the 59-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
 
@@ -196,6 +196,8 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
 | Extra | Safe instead: when diet or allergies hide every match, search names up to five dishes of the same kind that pass every check (a dessert for a dessert, veg stays veg) | ✅ |
 | Extra | Your number holds: "10 paneer biryanis" sets the quantity Genie adds, whatever number the model sends | ✅ |
+| Extra | 👍/👎 on every Genie reply; a 👎 keeps the turn and the person's rules, and `pnpm feedback:evals` turns it into a draft eval case | ✅ |
+| Extra | "Double it" / "do guna" doubles the cart line in code, never a bare "double" | ✅ |
 | Extra | Meals ahead: book for a date or repeat weekly; re-checked when it's time; "ask me" or automatic within your cap; never twice | ✅ |
 | Extra | Swap for a safe one: a cart dish that breaks a rule stated later is marked, and one tap swaps it for one that fits | ✅ |
 | Extra | Dish cards: the top dishes from Genie's search sit under its reply with price, time and why each fits; Add puts one in the cart through the same server checks | ✅ |
@@ -253,7 +255,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 59 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 66 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 

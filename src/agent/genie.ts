@@ -5,7 +5,8 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
-import { ENGLISH_NAME, type Lang } from "@/lib/i18n/dictionary";
+import { normaliseIndic } from "@/lib/hindi";
+import { ENGLISH_NAME, translate, type Lang } from "@/lib/i18n/dictionary";
 import { inr } from "@/lib/money";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
@@ -22,8 +23,8 @@ import { replyFromTools } from "./after-failure";
 import { numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile } from "./gates";
-import { setCartPriceCap } from "@/lib/commerce/cart";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity } from "./gates";
+import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -202,6 +203,7 @@ export async function runGenieTurn(opts: {
   lang?: Lang;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
+  const lang: Lang = opts.lang ?? "en";
   const started = Date.now();
   const userText = opts.userText.trim().slice(0, 2000);
   const usage = emptyUsage();
@@ -283,13 +285,13 @@ export async function runGenieTurn(opts: {
   if (applied.raisedPrice) {
     // The person raised their own limit: lift the cart's cap in code (no tool can do this).
     await setCartPriceCap(actor, applied.raisedPrice.to);
-    emit({ type: "notice", level: "info", message: `Limit raised by you: ${inr(applied.raisedPrice.from)} → ${inr(applied.raisedPrice.to)}.` });
+    emit({ type: "notice", level: "info", message: translate(lang, "nLimitRaised", { from: inr(applied.raisedPrice.from), to: inr(applied.raisedPrice.to) }) });
   }
   // An allergy the person repeats that is already on their profile: say it is already covered,
   // so they don't wonder whether this chat knows.
   const repeated = alreadyOnProfile(limitsFromMessage(userText).avoidAllergens ?? [], actor.allergens);
   if (repeated.length) {
-    emit({ type: "notice", level: "info", message: `Already on your profile: no ${repeated.join(", ").replace(/_/g, " ")}. Every search, cart and preview leaves ${repeated.length > 1 ? "them" : "it"} out.` });
+    emit({ type: "notice", level: "info", message: translate(lang, "nAlready", { what: repeated.join(", ").replace(/_/g, " ") }) });
   }
   let pending: PendingConfirmation | null = conv.pending ?? null;
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };
@@ -297,7 +299,7 @@ export async function runGenieTurn(opts: {
     // The person is changing the order: the old preview no longer describes what they want,
     // even if the change itself is refused. A fresh preview is needed before any place.
     pending = null;
-    emit({ type: "notice", level: "info", message: "That change needs a fresh preview before anything is ordered." });
+    emit({ type: "notice", level: "info", message: translate(lang, "nFreshPreview") });
   }
   await db
     .update(schema.conversations)
@@ -419,6 +421,18 @@ export async function runGenieTurn(opts: {
               toolCalls.push({ name: use.name, input: args, ok: false, result });
               emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
               continue;
+            }
+          }
+          // "Double it": the line becomes twice what is in the cart now, whatever the model sent.
+          const doubled = await doubledLine(actor, String(args.dish_id ?? ""), userText);
+          if (doubled) {
+            const now = doubled.current;
+            const result = args.mode === "set" ? Number(args.quantity ?? 1) : now + Number(args.quantity ?? 1);
+            if (result !== doubled.target) {
+              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, said: "double", from: now, to: doubled.target });
+              args.mode = "set";
+              args.quantity = doubled.target;
+              quantityFixed = true;
             }
           }
           // The number the person said for this dish ("10 paneer biryanis") is the number added.
@@ -576,7 +590,7 @@ export async function runGenieTurn(opts: {
   }
   // A dish added in place of one no menu has must be offered as that, not passed off as it.
   if (finalText.trim()) {
-    for (const s of silentSubstitutes(finalText, toolCalls)) {
+    for (const s of silentSubstitutes(finalText, toolCalls, normaliseIndic(userText))) {
       await logGuardrail(actor.id, "REPLY_SILENT_SUBSTITUTE", "genie", { asked: s.asked, added: s.added, text: finalText.slice(0, 300) });
       emit({
         type: "notice",
@@ -703,6 +717,14 @@ async function releaseConversation(conversationId: string) {
 }
 
 /** The stated time/spice check for one dish; an unknown dish passes here (the server refuses it). */
+/** For "double it": the dish's quantity in the cart now and twice that, if the message asks to double and the dish is there. */
+async function doubledLine(actor: Actor, dishId: string, userText: string) {
+  if (!dishId) return undefined;
+  const line = (await viewCart(actor)).items.find((i) => i.dish_id === dishId.toUpperCase());
+  const target = line ? doubledQuantity(normaliseIndic(userText), line.quantity) : undefined;
+  return line && target ? { current: line.quantity, target } : undefined;
+}
+
 /** The quantity the person said for this dish in this message, if any; an unknown dish has none. */
 async function statedQuantityOf(dishId: string, userText: string) {
   try {

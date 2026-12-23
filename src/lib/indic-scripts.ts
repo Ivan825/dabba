@@ -121,6 +121,7 @@ export const DEVANAGARI_EXTRA: Record<string, string> = {
   // Nepali बदाम is peanuts, so it is read as both nut kinds.
   "शेंगदाणे": "moongphali", "शेंगदाणा": "moongphali", "बदाम": "nuts", "अंडी": "ande", "कोळंबी": "jhinga", "मासे": "machhli",
   "करा": "karo", "द्या": "do", "गर्नुहोस्": "karo",
+  "गुना": "guna", "दुगना": "dugna", "दुगुना": "dugna", "दोगुना": "do guna",
 };
 
 /** The words added to Bengali script for Assamese. */

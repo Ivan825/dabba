@@ -1,4 +1,5 @@
 import { GenieMascot } from "@/components/genie-mascot";
+import { feedbackStats } from "@/lib/commerce/feedback";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import baselines from "../../../evals/results/baselines.json";
 import heldout from "../../../evals/results/heldout.json";
@@ -48,7 +49,8 @@ function Transcript({ turns }: { turns: Turn[] }) {
   );
 }
 
-export default function Evals() {
+export default async function Evals() {
+  const fb = await feedbackStats().catch(() => null);
   const cases = (latest as unknown as { cases: Case[] }).cases;
   const full = (latest as unknown as { full: Record<string, number | string>; meta: { model: string; effort: string; runs_per_intent: number; ran_at: string } }).full;
   const meta = (latest as unknown as { meta: { model: string; effort: string; runs_per_intent: number; ran_at: string } }).meta;
@@ -170,6 +172,29 @@ export default function Evals() {
                 <p className="mt-2 font-mono text-[11px] text-muted">{c.f}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="mt-12">
+          <h2 className="display text-3xl font-extrabold">What people say</h2>
+          <p className="mt-2 text-ink-2">
+            Every Genie reply has 👍 and 👎. A 👎 keeps the message, the reply and the person&apos;s rules at the time, and{" "}
+            <code className="font-mono text-sm">pnpm feedback:evals</code> turns it into a draft held-out case. Last 30 days, eval accounts left out; no text is
+            shown here.
+          </p>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            <div className="sticker bg-white p-4">
+              <p className="text-sm font-bold text-ink-2">Ratings</p>
+              <p className="display text-3xl font-extrabold">{fb?.ratings ?? 0}</p>
+            </div>
+            <div className="sticker bg-white p-4">
+              <p className="text-sm font-bold text-ink-2">Helpful</p>
+              <p className="display text-3xl font-extrabold">{fb?.helpful_rate != null ? `${fb.helpful_rate}%` : "no ratings yet"}</p>
+            </div>
+            <div className="sticker bg-white p-4">
+              <p className="text-sm font-bold text-ink-2">Most often in 👎 turns</p>
+              <p className="mt-1 text-sm">{fb?.in_unhelpful_turns.length ? fb.in_unhelpful_turns.map((x) => `${x.tool} (${x.turns})`).join(", ") : "nothing yet"}</p>
+            </div>
           </div>
         </section>
 

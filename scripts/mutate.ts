@@ -91,6 +91,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "Only the person can plan meals, never an assistant's token", file: "src/app/api/meals/route.ts", find: 'import { body, withPerson } from "@/lib/api";', replace: 'import { body, withActor as withPerson } from "@/lib/api";' },
   { guard: "A substitute added without saying so is flagged", file: "src/agent/grounding.ts", find: "    out.push({ asked, added });", replace: "    void added;" },
   { guard: "Search says when no dish is what was asked for", file: "src/lib/commerce/catalogue.ts", find: "    askedFor.length && exactMatches === 0 && results.length > 0", replace: "    false" },
+  { guard: "Only the person rates Genie's replies, never an assistant's token", file: "src/app/api/genie/feedback/route.ts", find: 'import { body, withPerson } from "@/lib/api";', replace: 'import { body, withActor as withPerson } from "@/lib/api";' },
+  { guard: "\"Double it\" doubles the line in the cart, never a bare \"double\"", file: "src/agent/gates.ts", find: "  if (!(current >= 1) || !DOUBLING.test(message)) return undefined;", replace: "  if (!(current >= 1)) return undefined;" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

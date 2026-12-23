@@ -324,8 +324,10 @@ export function ReplyText({ text }: { text: string }) {
 const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/[*_`#]/g, "");
 
 /** Copy and read-aloud for one finished reply. */
-export function ReplyActions({ text, address }: { text: string; address?: string }) {
+export function ReplyActions({ text, address, onRate }: { text: string; address?: string; onRate?: (helpful: boolean, note?: string) => Promise<boolean> }) {
   const [copied, setCopied] = useState(false);
+  const [rated, setRated] = useState<null | "up" | "down" | "asking">(null);
+  const [note, setNote] = useState("");
   const [speaking, setSpeaking] = useState(false);
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   return (
@@ -359,6 +361,37 @@ export function ReplyActions({ text, address }: { text: string; address?: string
           {speaking ? "■ Stop" : "🔊 Read aloud"}
         </button>
       )}
+      {onRate && rated === null && (
+        <>
+          <button type="button" className="rounded-full px-2 py-0.5 hover:bg-ink/5" aria-label="This reply helped" onClick={async () => (await onRate(true)) && setRated("up")}>
+            👍
+          </button>
+          <button type="button" className="rounded-full px-2 py-0.5 hover:bg-ink/5" aria-label="This reply didn't help" onClick={() => setRated("asking")}>
+            👎
+          </button>
+        </>
+      )}
+      {rated === "asking" && (
+        <form
+          className="flex items-center gap-1"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await onRate!(false, note)) setRated("down");
+          }}
+        >
+          <input
+            className="w-48 rounded-full border border-ink/30 bg-white px-2 py-0.5 font-normal text-ink"
+            placeholder="What went wrong? (optional)"
+            aria-label="What went wrong? (optional)"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            autoFocus
+          />
+          <button className="rounded-full bg-ink px-2 py-0.5 text-paper">Send</button>
+        </form>
+      )}
+      {(rated === "up" || rated === "down") && <span className="px-2 py-0.5">Thanks{rated === "down" ? ": this becomes a test case" : ""} ✓</span>}
     </div>
   );
 }

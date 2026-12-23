@@ -386,3 +386,14 @@ export function alreadyOnProfile(stated: readonly string[], profile: readonly st
   const said = [...new Set(normaliseAllergens([...stated]))];
   return said.every((a) => have.has(a)) ? said : [];
 }
+
+const DOUBLING = /\b(double (?:it|that|this|the order|my order|them|everything)|make it double|make (?:it|that) twice|twice as (?:many|much)|do ?guna|dugna|dugni)\b/i;
+
+/**
+ * "Double it", "make it double", "twice as many", "do guna": the line becomes twice what is in the
+ * cart now. Never a bare "double" ("double check the allergens", "Double Cheese Pizza").
+ */
+export function doubledQuantity(message: string, current: number): number | undefined {
+  if (!(current >= 1) || !DOUBLING.test(message)) return undefined;
+  return Math.min(current * 2, 20);
+}

@@ -593,3 +593,24 @@ export const mealRuns = pgTable(
   },
   (t) => [uniqueIndex("meal_runs_plan_time_idx").on(t.planId, t.deliverAt), index("meal_runs_due_idx").on(t.status, t.dueAt), index("meal_runs_user_idx").on(t.userId)],
 );
+
+/** A person's 👍/👎 on one Genie reply: what they said, what Genie said, which tools and checks ran. */
+export const replyFeedback = pgTable(
+  "reply_feedback",
+  {
+    id: text("id").primaryKey(), // fb_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id"),
+    helpful: boolean("helpful").notNull(),
+    note: text("note"),
+    asked: text("asked").notNull(),
+    reply: text("reply").notNull(),
+    tools: text("tools").array().notNull().default(sql`'{}'::text[]`),
+    /** The person's rules when they rated it, so a 👎 can be replayed as an eval case. */
+    profile: jsonb("profile").$type<{ diet: string; allergens: string[]; city: string; budget: number }>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("reply_feedback_user_idx").on(t.userId), index("reply_feedback_created_idx").on(t.createdAt)],
+);

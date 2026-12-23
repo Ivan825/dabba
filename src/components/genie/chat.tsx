@@ -370,7 +370,29 @@ export function GenieChat(props: ChatProps) {
                       {!it.streaming && !livePreview && dishCardsFrom(it.tools, 3, it.text).length > 0 && (
                         <DishCards cards={dishCardsFrom(it.tools, 3, it.text)} onCart={(c) => setCart(c as never)} />
                       )}
-                      {it.text && !it.streaming && <ReplyActions text={it.text} address={props.address} />}
+                      {it.text && !it.streaming && (
+                        <ReplyActions
+                          text={it.text}
+                          address={props.address}
+                          onRate={async (helpful, note) => {
+                            const at = items.findIndex((x) => x.id === it.id);
+                            const asked = [...items.slice(0, at)].reverse().find((x) => x.kind === "user");
+                            const r = await fetch("/api/genie/feedback", {
+                              method: "POST",
+                              headers: { "content-type": "application/json" },
+                              body: JSON.stringify({
+                                helpful,
+                                note,
+                                asked: asked && asked.kind === "user" ? asked.text : "(no message)",
+                                reply: it.text,
+                                tools: it.tools.map((t) => (t.guarded ? `${t.name} (${t.guarded})` : t.ok === false ? `${t.name} (refused)` : t.name)),
+                                conversation_id: conversationId,
+                              }),
+                            }).catch(() => null);
+                            return !!r?.ok;
+                          }}
+                        />
+                      )}
                       {/* Tap-to-answer, only on the latest reply, and never beside a live order preview (its own Yes is tied to it). */}
                       {it.id === lastAssistantId && !it.streaming && !busy && !livePreview && quickReplies(it.text).length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5 pl-1" aria-label="Quick answers">

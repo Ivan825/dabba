@@ -6,7 +6,7 @@
  *   pnpm mutate          (needs the local test database, like pnpm test)
  */
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 type Mutation = { guard: string; file: string; find: string; replace: string; also?: { find: string; replace: string }; note?: string };
 
@@ -80,6 +80,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "A word the code can't read blocks a yes", file: "src/agent/gates.ts", find: "  if (/[^\\x00-\\x7F]/.test(t)) return false;\n", replace: "" },
   { guard: 'A question ("ok, how long will it take?") is not a yes', file: "src/agent/gates.ts", find: "  if (ASKS.test(t) || GOODBYE.test(t)) return false;\n", replace: "" },
   { guard: "A reused idempotency key with a different request is refused", file: "src/lib/commerce/cart.ts", find: "      if (seen?.fingerprint && seen.fingerprint !== fingerprint) {", replace: "      if (false) {" },
+  { guard: "The person's own pages refuse an assistant's token", file: "src/lib/api.ts", find: '    if (actor.delegation) return json({ error: "FORBIDDEN", message: "This is for the person on dabba, not for an assistant\'s token." }, { status: 403 });\n', replace: "" },
+  { guard: "Off-topic requests are answered in code, with no model call", file: "src/agent/genie.ts", find: "  if (isOffTopic(userText) && !(await mentionsFood(userText))) {", replace: "  if (false) {" },
+  { guard: "Signed tokens are hidden from Genie's replies", file: "src/agent/redact.ts", find: "export const redactTokens = (text: string) => text.replace(TOKEN, HIDDEN);", replace: "export const redactTokens = (text: string) => text;" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];
@@ -93,6 +96,26 @@ function run(): { killed: boolean; failing: string[] } {
     const failing = [...new Set([...out.matchAll(/FAIL\s+(tests\/\S+\.test\.ts)/g)].map((m) => m[1]))];
     return { killed: true, failing };
   }
+}
+
+// A run that was killed mid-mutation must not leave a guard removed in the code. The original of
+// the file being mutated is kept in BACKUP while it is mutated: restored on any exit or signal, and,
+// if a previous run died too hard for that (power loss, SIGKILL), restored at the start of the next.
+const BACKUP = ".mutate-backup.json";
+const restoreBackup = () => {
+  if (!existsSync(BACKUP)) return;
+  const { file, original } = JSON.parse(readFileSync(BACKUP, "utf8")) as { file: string; original: string };
+  writeFileSync(file, original);
+  rmSync(BACKUP);
+  console.error(`Restored ${file} from an interrupted mutation run.`);
+};
+restoreBackup();
+process.on("exit", restoreBackup);
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
+  process.on(sig, () => {
+    restoreBackup();
+    process.exit(130);
+  });
 }
 
 // Check every target first: a guard whose code moved should fail in a second, not after twenty
@@ -118,12 +141,14 @@ for (const m of MUTATIONS) {
   try {
     let mutated = original.replace(m.find, m.replace);
     if (m.also) mutated = mutated.replace(m.also.find, m.also.replace);
+    writeFileSync(BACKUP, JSON.stringify({ file: m.file, original }));
     writeFileSync(m.file, mutated);
     const r = run();
     results.push({ guard: m.guard, note: m.note, ...r });
     console.log(`${r.killed ? "✅ killed " : m.note ? "🛡 survived" : "❌ SURVIVED"}  ${m.guard}${r.failing.length ? `  (caught by ${r.failing.join(", ")})` : m.note ? `  — ${m.note}` : ""}`);
   } finally {
     writeFileSync(m.file, original);
+    rmSync(BACKUP, { force: true });
   }
 }
 const killed = results.filter((r) => r.killed).length;

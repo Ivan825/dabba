@@ -57,7 +57,7 @@
   <!-- ways in -->
   <rect class="box" x="410" y="160" width="360" height="160" rx="18"/>
   <text x="432" y="198" class="h">Genie agent</text>
-  <text x="432" y="226" class="b">Claude Opus 5.5, with code before and</text>
+  <text x="432" y="226" class="b">Claude Sonnet 5.5, with code before and</text>
   <text x="432" y="248" class="b">after it: stated limits, "was that a yes?",</text>
   <text x="432" y="270" class="b">reply checks, the Indian-script reader</text>
   <text x="432" y="302" class="m">an MCP client of /mcp, in-process</text>

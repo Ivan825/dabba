@@ -13,7 +13,7 @@ import { addUsage, costUsd, emptyUsage } from "../src/agent/pricing";
 import type { Actor } from "../src/lib/commerce/users";
 import { createTwiggyServer } from "../src/mcp/server";
 
-const MODEL = process.env.GENIE_MODEL || "claude-opus-5-5";
+const MODEL = process.env.GENIE_MODEL || "claude-sonnet-5-5";
 const SYSTEM = "You help the user order food using the tools provided.";
 const conversations = new Map<string, BetaMessageParam[]>();
 let anthropic: Anthropic | null = null;

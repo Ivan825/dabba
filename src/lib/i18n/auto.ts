@@ -18,7 +18,8 @@ export const DAILY_NEW = Number(process.env.UI_TRANSLATE_DAILY ?? 15000);
 
 export type Translator = (lang: Lang, strings: string[]) => Promise<string[] | null>;
 
-const MODEL = process.env.UI_TRANSLATE_MODEL || "claude-opus-5-5";
+/** Haiku 5.5: translating short interface strings is simple work, at a fraction of the cost. */
+const MODEL = process.env.UI_TRANSLATE_MODEL || "claude-haiku-5-5";
 let anthropic: Anthropic | undefined;
 
 /** One call: the strings in, the same number out, in order (structured output). */
@@ -29,8 +30,8 @@ export const claudeTranslator: Translator = async (lang, strings) => {
   const msg = await anthropic.beta.messages.create({
     model: MODEL,
     max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // Server-side fallbacks exist for Opus and Sonnet, not Haiku; a refusal here just keeps the English.
+    ...(/^claude-(opus|sonnet)-5/.test(MODEL) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     output_config: {
       effort: "low",
       format: { type: "json_schema", schema: { type: "object", properties: { t: { type: "array", items: { type: "string" } } }, required: ["t"], additionalProperties: false } },

@@ -30,7 +30,12 @@ import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedA
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
 
-export const GENIE_MODEL = process.env.GENIE_MODEL || "claude-opus-5-5";
+/**
+ * Sonnet 5.5: the rules live in code and tools, so the model changes cost and speed, not what can be
+ * ordered (Sonnet scored 40/40, 0 violations on the same intents as Opus). Half Opus's price.
+ */
+export const DEFAULT_GENIE_MODEL = "claude-sonnet-5-5";
+export const GENIE_MODEL = process.env.GENIE_MODEL || DEFAULT_GENIE_MODEL;
 const EFFORT = (process.env.GENIE_EFFORT as "low" | "medium" | "high" | undefined) || "low";
 const MAX_STEPS = 12;
 const MAX_TOOLS_PER_REPLY = 8;

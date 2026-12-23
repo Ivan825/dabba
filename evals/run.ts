@@ -17,7 +17,7 @@ import { auditUser } from "./auditor";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "../src/db";
-import { runGenieTurn, GENIE_MODEL, type TurnResult } from "../src/agent/genie";
+import { runGenieTurn, DEFAULT_GENIE_MODEL, GENIE_MODEL, type TurnResult } from "../src/agent/genie";
 import { isAffirmative } from "../src/agent/gates";
 import { MAX_TURNS, grade, intents, nextUserMessage, type CaseResult, type Intent } from "./grader";
 import { guardsForUser, sumGuards } from "./guards";
@@ -156,7 +156,7 @@ async function main() {
   };
   const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
   const stamp = meta.ran_at.slice(0, 16).replace(/[:T]/g, "-");
-  if (GENIE_MODEL !== "claude-opus-5-5" || BARE || only) {
+  if (GENIE_MODEL !== DEFAULT_GENIE_MODEL || BARE || only) {
     // A comparison run on another model never replaces the published results (latest.json, RESULTS.md).
     // A run of only some intents is a spot check, never the published result.
     const file = `evals/results/${BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;

@@ -9,6 +9,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Dish cards follow the reply**: they show the dish Genie names for each restaurant (nearest to the restaurant's name, exact size first), in the order it names them. Before, they showed each restaurant's first search match even when Genie recommended something else.
 - **Chips for "X, or would you like Y?"**: "Should I add the noodles, or would you like to try a different dish?" gave chips "noodles" and "or would you". It now offers "Yes" and "Try a different dish".
 
+### Changed
+- **Genie runs on Claude Sonnet 5.5; website translation on Claude Haiku 5.5.** Opus 5.5 cost twice as much per token as Sonnet, and the rules don't depend on the model (Sonnet scored 40/40, 0 violations on the same intents). The production default now publishes evals (`DEFAULT_GENIE_MODEL`); `/api/health?model=1` names the model in use. Haiku runs without server-side fallbacks (a refusal keeps the English).
+
 ### Fixed
 - **Accessibility re-checked after the new features**: axe (WCAG 2.1 A/AA) over 12 pages including the chat with dish cards, 👍/👎 and the language menu found two issues, now fixed: the Read aloud button's accessible name didn't contain its visible words (voice-control users say what they see), and the tool-call timing text was below contrast at half opacity. All 12 pages: 0 violations. axe-core is now a dev dependency.
 - **Genie still orders when the model is down.** The code-only answer now shows its search like any search, so the dish cards appear under it with one-tap Add (through the cart's usual checks), and the reply points to Checkout. Before, it could only list dishes and send people to Browse.

@@ -42,7 +42,7 @@ const PROBE_TTL_MS = 30 * 60_000;
 const g = globalThis as unknown as { modelProbe?: { at: number; result: { model_ok: boolean; model_ms?: number; model_error?: string } } };
 async function modelProbe() {
   if (!process.env.ANTHROPIC_API_KEY) return { model_ok: false, model_error: "no API key" };
-  if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };
+  if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, model: GENIE_MODEL, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };
   const started = Date.now();
   let result: { model_ok: boolean; model_ms?: number; model_error?: string };
   try {
@@ -57,6 +57,6 @@ async function modelProbe() {
     result = { model_ok: false, model_error: (e as Error).name };
   }
   g.modelProbe = { at: Date.now(), result };
-  return { ...result, cached: false, checked_at: new Date(g.modelProbe.at).toISOString() };
+  return { ...result, model: GENIE_MODEL, cached: false, checked_at: new Date(g.modelProbe.at).toISOString() };
 }
 

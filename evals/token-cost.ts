@@ -15,7 +15,7 @@ async function main() {
   const { tools } = await client.listTools();
   const defs = tools.map((t) => ({ name: t.name, description: t.description ?? "", input_schema: t.inputSchema as Anthropic.Tool.InputSchema }));
   const api = new Anthropic();
-  const model = process.env.GENIE_MODEL || "claude-opus-5-5";
+  const model = process.env.GENIE_MODEL || "claude-sonnet-5-5";
   const base = await api.messages.countTokens({ model, messages: [{ role: "user", content: "hi" }] });
   const withTools = await api.messages.countTokens({ model, tools: defs, messages: [{ role: "user", content: "hi" }] });
   const withAll = await api.messages.countTokens({ model, system: GENIE_SYSTEM, tools: defs, messages: [{ role: "user", content: "hi" }] });

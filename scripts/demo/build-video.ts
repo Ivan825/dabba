@@ -3,7 +3,7 @@
  *
  *   pnpm demo:video <frames-dir> [voice]
  *
- * <frames-dir> holds one <id>.jpg per scene below (s01 … s20) (1440-wide browser screenshots of the scenes below).
+ * <frames-dir> holds one <id>.jpg per scene below (s01 … s24) (1440-wide browser screenshots of the scenes below).
  * Each scene gets: the screenshot on a 1440×810 canvas, a caption bar, and one narration line.
  * Scene length follows the narration.
  * Output: public/demo/dabba-demo.mp4 (served at /demo/dabba-demo.mp4) and a poster frame.
@@ -45,6 +45,8 @@ export const SCENES: Scene[] = [
     line: "Genie knows Asha. Vegetarian, allergic to peanuts, budget five hundred rupees. It even remembers her usual." },
   { id: "s03", caption: "Hinglish request → search → cart → preview, then it waits for a yes",
     line: "She asks in Hindi mixed with English for something spicy under three hundred, in thirty minutes. Every tool call is visible, and the preview waits for her yes." },
+  { id: "s21", caption: "Genie's picks as cards: price, time, why it fits, one tap to add",
+    line: "Genie's picks also come as cards: the price, the time, why each one fits her, and one tap to add it, through the same checks as everything else." },
   { id: "s18", caption: "Every preview lists the checks it passed, in code",
     line: "Every preview says what was checked, in code: her diet, her peanut allergy by label and by dish name, the restaurant, her limit, and that this exact cart is what she is agreeing to." },
   { id: "s04", caption: "Peanut dish refused by code · the old preview is voided",
@@ -55,6 +57,12 @@ export const SCENES: Scene[] = [
     line: "She confirms the fresh preview. The order is placed, and tracked live." },
   { id: "s19", caption: "While the dabba travels: three dabbawala minigames",
     line: "And while the dabba travels, there is a game. Jump the scooties and the kaali-peeli cabs, and duck under the wires." },
+  { id: "s22", caption: "Meals ahead: book or repeat weekly · re-checked when it's time",
+    line: "She can book meals ahead too, or repeat one every weekday. Each one is checked again when it's time, and an automatic one only orders within the amount she allowed. Anything that changed waits for her." },
+  { id: "s23", caption: "A dish no menu has is said plainly, never swapped in silently",
+    line: "Ask for something no restaurant has, like veg momos, and Genie says so plainly. It never slips in a different dish as if it were what you asked for." },
+  { id: "s24", caption: "The whole site in the languages of India · rules read in every script",
+    line: "And the whole site works in the languages of India. No peanuts and under three hundred rupees are read by code in Telugu, Tamil, Bengali, Urdu and more, before any model sees them." },
   { id: "s07", caption: "Every rule runs on the server, whichever AI is calling",
     line: "Every rule is enforced on the server, so it holds for Claude, Cursor, ChatGPT, or an assistant that tries to break it." },
   { id: "s08", caption: "Injected restaurant text is stripped before any model sees it",
@@ -71,8 +79,8 @@ export const SCENES: Scene[] = [
     line: "Hindi works too. Written in Devanagari, no peanuts and under three hundred become rules in code, before any model reads them." },
   { id: "s16", caption: "Optional: an assistant's orders wait for your approval on dabba",
     line: "You can also make an assistant ask first. Its order waits here, and only you can approve it. The assistant cannot ever approve its own order." },
-  { id: "s20", caption: "120/120 evals · 0 violations · 20/20 held-out · 58/58 red team · checked six other ways",
-    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, fifty eight red-team attacks stopped, and every score checked another way: an independent auditor, the bare model, a second model, and two thousand random conversations." },
+  { id: "s20", caption: "120/120 evals · 0 violations · 22/22 held-out · 59/59 red team · checked six other ways",
+    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, fifty nine red-team attacks stopped, and every score checked another way: an independent auditor, the bare model, a second model, and two thousand random conversations." },
   { id: "s17", caption: "26 assistants · one click or one line · dabba-lake.vercel.app",
     line: "Connect your own AI: twenty six assistants, one click or one line each, signing in with OAuth or using a token. The link to try it is on screen." },
 ];

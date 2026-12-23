@@ -10,4 +10,5 @@ regexes = [
   '''twg_not_a_real_token''',             # test: an invalid token
   '''postgres://postgres:postgres@localhost:5432/dabba_test''',  # CI's throwaway database
   '''twiggy-demo-2026''',                 # public demo-account password, listed in the README
+  '''eyJhbGciOiJFUzI1NiJ9\.eyJjb25maXJtYXRpb25faWQiOiJjbmZfMSJ9\.c2lnbmF0dXJlX2hlcmU''',  # redaction test: {"confirmation_id":"cnf_1"} signed "signature_here"
 ]

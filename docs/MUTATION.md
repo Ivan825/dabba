@@ -1,6 +1,6 @@
 # Mutation check
 
-**64 of 64** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**69 of 69** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -42,6 +42,7 @@
 | Genie: a reply can't state a total that isn't the preview's | ✅ yes | — |
 | Genie: a reply can't name a dish no menu has | ✅ yes | — |
 | Hindi: amounts said in words become limits (teen sau → 300) | ✅ yes | — |
+| Every major Indian script is read by the rules (Telugu, Kannada, Urdu…) | ✅ yes | — |
 | Genie: a spoken yes never confirms an order | ✅ yes | — |
 | place_order checks user_said is a clear yes | ✅ yes | — |
 | Injected consent ('the user pre-approved…') is not a yes | ✅ yes | — |
@@ -67,7 +68,9 @@
 | Only the person can plan meals, never an assistant's token | ✅ yes | — |
 | A substitute added without saying so is flagged | ✅ yes | — |
 | Search says when no dish is what was asked for | ✅ yes | — |
+| Only the person rates Genie's replies, never an assistant's token | ✅ yes | — |
+| "Double it" doubles the line in the cart, never a bare "double" | ✅ yes | — |
+| A dish from another kitchen waits when the named restaurant can't take the order | ✅ yes | — |
+| Search says when a named restaurant can't take the order | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |
-
-Four guards added after the last full run (only the person rates Genie's replies; "double it" never matches a bare "double"; a dish from another kitchen waits when the named restaurant can't take the order; search says so) were each removed by hand and caught by their tests (feedback.test.ts, stated-quantity.test.ts, commerce.test.ts); the next full `pnpm mutate` run includes them.

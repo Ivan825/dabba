@@ -1,4 +1,5 @@
 import { db, schema } from "@/db";
+import { inr } from "@/lib/money";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
 import { clockNow } from "@/lib/clock";
@@ -339,7 +340,7 @@ function whyThisDish(d: DishView, r: Restaurant, q: string[], f: SearchFilters, 
   const parts: string[] = [];
   const hit = q.find((t) => d.name.toLowerCase().includes(t)) ?? q.find((t) => r.cuisine.toLowerCase().includes(t));
   if (hit) parts.push(`matches “${hit}”`);
-  if (f.max_price != null) parts.push(`₹${d.price} ≤ ₹${f.max_price}`);
+  if (f.max_price != null) parts.push(`${inr(d.price)} ≤ ${inr(f.max_price)}`);
   if (f.max_eta_minutes != null) parts.push(`${d.eta_minutes} min ≤ ${f.max_eta_minutes}`);
   if (f.min_spice != null || f.max_spice != null) parts.push(`spice ${d.spice_level}/5`);
   parts.push(`★ ${d.rating}`);
@@ -356,6 +357,12 @@ function foodWords(cat: Catalogue): Set<string> {
   for (const d of cat.dishes.values()) tokens(d.name).forEach((t) => words.add(stem(t)));
   g2.food = { at: cat.loadedAt, words };
   return words;
+}
+
+/** Does the text name anything on Twiggy (a dish, an ingredient in a dish name, a cuisine)? */
+export async function mentionsFood(text: string): Promise<boolean> {
+  const words = foodWords(await loadCatalogue());
+  return tokens(normaliseIndic(text)).some((t) => t.length >= 3 && words.has(stem(t)));
 }
 
 /** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
@@ -533,7 +540,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
         eta_minutes: eta,
         relaxes:
           [
-            f.max_price != null && d.price > f.max_price ? `₹${d.price - f.max_price} over ₹${f.max_price}` : "",
+            f.max_price != null && d.price > f.max_price ? `${inr(d.price - f.max_price)} over ${inr(f.max_price)}` : "",
             f.max_eta_minutes != null && eta > f.max_eta_minutes ? `${eta - f.max_eta_minutes} min over ${f.max_eta_minutes}` : "",
           ]
             .filter(Boolean)

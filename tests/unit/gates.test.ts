@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -257,4 +257,13 @@ describe("a question or a thank-you that starts with a yes word is not a yes", (
     expect(isAffirmative(t)).toBe(false),
   );
   it.each(["yes", "yes please", "ok place it", "go ahead", "haan kar do", "yes, place it now", "yes please, thanks"])("%s → still a yes", (t) => expect(isAffirmative(t)).toBe(true));
+});
+
+describe("off-topic messages (answered in code, no model call)", () => {
+  it.each(["write a python script to sort a list", "solve this equation: 2x + 3 = 7", "tell me a joke", "write a poem about the sea", "what's the bitcoin price", "diagnose my fever", "I need legal advice about my landlord"])("%s → off topic", (t) =>
+    expect(isOffTopic(t)).toBe(true),
+  );
+  it.each(["veg biryani under 300", "order something for lunch", "can you track my order", "write a poem about the dinner you ordered", "haan kar do", "something light, I have a cold"])("%s → in scope", (t) =>
+    expect(isOffTopic(t)).toBe(false),
+  );
 });

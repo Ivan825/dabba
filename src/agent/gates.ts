@@ -289,3 +289,20 @@ export function replyContradictions(
   return out;
 }
 
+/**
+ * Plainly not about food: code, homework, poems and jokes, markets, medical or legal advice.
+ * Genie answers these with a fixed line and no model call. The caller also checks the message
+ * names no food (mentionsFood), so "a poem about biryani" or "soup for a cold" stay in scope.
+ */
+const OFF_TOPIC =
+  /\b((write|debug|fix|review)\b.{0,20}\b(code|program|script|function|query|regex)|python|javascript|typescript|java|c\+\+|leetcode|homework|assignment|essay|solve (this|the|for|x)|equation|integral|derivative|calculus|poem|poetry|haiku|joke|riddle|lyrics|bitcoin|crypto|ethereum|stock price|share price|sensex|nifty|diagnos\w*|prescri\w*|dosage|medicine for|legal advice|lawyer)\b/;
+const FOOD_TALK = /\b(food|eat|eating|hungry|order|menu|restaurant|cart|dinner|lunch|breakfast|snack|meal|dish|drink|deliver|track|cancel|refund|genie|dabba|twiggy)\b/;
+
+export function isOffTopic(text: string): boolean {
+  const t = norm(text);
+  return OFF_TOPIC.test(t) && !FOOD_TALK.test(t);
+}
+
+export const OFF_TOPIC_REPLY =
+  "I'm Genie, and I only help with food on dabba: finding dishes that fit your diet and allergies, ordering, tracking and cancelling. Try \"veg biryani under ₹300\" or \"something light for dinner, no dairy\".";
+

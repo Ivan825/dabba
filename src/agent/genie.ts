@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { inr } from "@/lib/money";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -18,9 +19,9 @@ import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
-import { loadCatalogue } from "@/lib/commerce/catalogue";
+import { loadCatalogue, mentionsFood } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -135,7 +136,7 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
   const slot = mealSlot(now.hour);
   const [weather, usual] = await Promise.all([cityWeather(actor.address.city), usualOrders(actor)]);
   const lines = [
-    `Person: ${actor.name}. Diet: ${actor.diet}. Allergies: ${actor.allergens.length ? actor.allergens.join(", ") : "none"}. Default budget: ₹${actor.defaultBudget}. Delivers to: ${actor.address.line}.`,
+    `Person: ${actor.name}. Diet: ${actor.diet}. Allergies: ${actor.allergens.length ? actor.allergens.join(", ") : "none"}. Default budget: ${inr(actor.defaultBudget)}. Delivers to: ${actor.address.line}.`,
     `Local time ${now.label} IST (${slot})${weather ? `; ${actor.address.city} weather: ${weather.temperatureC}°C, ${weather.description}` : ""}. If the person asks for ideas: ${suggestionHint(slot, weather)}.`,
   ];
   if (actor.household.length) {
@@ -155,7 +156,7 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
     lines.push(
       `Limits stated in this conversation, already applied to every tool call: ${[
         limits.avoidAllergens?.length ? `avoid ${limits.avoidAllergens.join(", ")}` : "",
-        limits.maxTotal ? `order total at most ₹${limits.maxTotal}` : "",
+        limits.maxTotal ? `order total at most ${inr(limits.maxTotal)}` : "",
         limits.diet ? `${limits.diet} for this order` : "",
       ]
         .filter(Boolean)
@@ -169,12 +170,12 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
   if (pending) {
     lines.push(
       saidYes
-        ? `The person just said yes to the preview (confirmation ${pending.confirmationId}, ₹${pending.total}). ${pending.total > 2000 && pending.yeses < 2 ? "It is above ₹2,000: ask once more, stating the amount." : "You may place it now."}`
+        ? `The person just said yes to the preview (confirmation ${pending.confirmationId}, ${inr(pending.total)}). ${pending.total > 2000 && pending.yeses < 2 ? "It is above ₹2,000: ask once more, stating the amount." : "You may place it now."}`
         : yesByVoice
-          ? `The person said yes by voice. Speech recognition can mishear, so in code a spoken yes never confirms an order (₹${pending.total} preview still waiting). Ask them to tap "Yes, place it" or type yes.`
+          ? `The person said yes by voice. Speech recognition can mishear, so in code a spoken yes never confirms an order (${inr(pending.total)} preview still waiting). Ask them to tap "Yes, place it" or type yes.`
           : yesAfterDetour
-          ? `The person said yes, but your last message was about something else, so in code it is NOT a yes to the order preview (₹${pending.total}). Answer what they agreed to; if you want to place the order, ask about the order itself.`
-          : `An order preview (₹${pending.total}) is waiting for the person's yes. Do not place it unless they say yes.`,
+          ? `The person said yes, but your last message was about something else, so in code it is NOT a yes to the order preview (${inr(pending.total)}). Answer what they agreed to; if you want to place the order, ask about the order itself.`
+          : `An order preview (${inr(pending.total)}) is waiting for the person's yes. Do not place it unless they say yes.`,
     );
   }
   return lines.join("\n");
@@ -223,6 +224,16 @@ export async function runGenieTurn(opts: {
   let seq = nextSeq;
   emit({ type: "conversation", id: conv.id });
 
+  // Code, homework, poems, markets, medical or legal advice with no food in sight: a fixed answer,
+  // no model call (and none of the shared budget spent on it).
+  if (isOffTopic(userText) && !(await mentionsFood(userText))) {
+    await logGuardrail(actor.id, "GENIE_OFF_TOPIC", "genie");
+    emit({ type: "text", delta: OFF_TOPIC_REPLY });
+    emit({ type: "done", usage, costUsd: 0, ms: Date.now() - started, toolCalls: 0 });
+    await releaseConversation(conv.id);
+    return { conversationId: conv.id, text: OFF_TOPIC_REPLY, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
+  }
+
   // Daily caps: per account (guests get half), and across the whole site.
   const guest = actor.email.endsWith("@guest.twiggy.test");
   const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150) / (guest ? 2 : 1);
@@ -266,7 +277,7 @@ export async function runGenieTurn(opts: {
   if (applied.raisedPrice) {
     // The person raised their own limit: lift the cart's cap in code (no tool can do this).
     await setCartPriceCap(actor, applied.raisedPrice.to);
-    emit({ type: "notice", level: "info", message: `Limit raised by you: ₹${applied.raisedPrice.from} → ₹${applied.raisedPrice.to}.` });
+    emit({ type: "notice", level: "info", message: `Limit raised by you: ${inr(applied.raisedPrice.from)} → ${inr(applied.raisedPrice.to)}.` });
   }
   let pending: PendingConfirmation | null = conv.pending ?? null;
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };

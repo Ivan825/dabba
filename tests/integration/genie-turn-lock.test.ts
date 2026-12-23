@@ -44,6 +44,18 @@ describe("one Genie turn per conversation", () => {
     expect(after.busyUntil).toBeNull(); // the next message isn't refused as "still answering"
   });
 
+  it("an off-topic request gets the fixed answer with no model call; food named in it keeps it in scope", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `lock-${crypto.randomUUID()}@test.local`, name: "Scope", diet: "veg", address: defaultAddress("Pune"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const r = await runGenieTurn({ actor, userText: "write a python script that sorts a list" });
+    expect(r.text).toMatch(/only help with food/);
+    expect(r.costUsd).toBe(0);
+    expect(r.toolCalls).toEqual([]);
+    const { mentionsFood } = await import("@/lib/commerce/catalogue");
+    expect(await mentionsFood("write a poem about paneer tikka")).toBe(true); // goes to the model, not the fixed line
+    expect(await mentionsFood("write a poem about the sea")).toBe(false);
+  });
+
   it("an expired lock (a crashed turn) doesn't block the conversation forever", async () => {
     const [u] = await db.insert(schema.users).values({ email: `lock-${crypto.randomUUID()}@test.local`, name: "Lock", diet: "veg", address: defaultAddress("Pune"), isEval: true }).returning();
     const actor = (await loadActor(u.id))!;

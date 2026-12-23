@@ -1,4 +1,5 @@
 "use client";
+import { quickReplies } from "@/lib/quick-replies";
 import { speechLang, utteranceFor } from "@/lib/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
@@ -47,6 +48,7 @@ export function GenieChat(props: ChatProps) {
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [mood, setMood] = useState<Mood>("happy");
   const [livePreview, setLivePreview] = useState<string | null>(null);
+  const lastAssistantId = [...items].reverse().find((x) => x.kind === "assistant")?.id;
   const [listening, setListening] = useState(false);
   const [speak, setSpeak] = useState(false);
   const [stats, setStats] = useState<{ ms: number; tools: number; cost: number } | null>(null);
@@ -366,6 +368,16 @@ export function GenieChat(props: ChatProps) {
                         </div>
                       )}
                       {it.text && !it.streaming && <ReplyActions text={it.text} address={props.address} />}
+                      {/* Tap-to-answer, only on the latest reply, and never beside a live order preview (its own Yes is tied to it). */}
+                      {it.id === lastAssistantId && !it.streaming && !busy && !livePreview && quickReplies(it.text).length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5 pl-1" aria-label="Quick answers">
+                          {quickReplies(it.text).map((q) => (
+                            <button key={q} type="button" onClick={() => send(q)} className="chip bg-white px-3 py-1 text-xs hover:bg-lime">
+                              {q}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Tap to answer Genie's questions**: when Genie's latest reply asks something, the chat offers chips worked out in code from the reply (each listed choice, the alternatives in an "A or B?" question, or Yes / No). Never beside a live order preview, whose own Yes is tied to it; a chip's "Yes" passes the same code gates as a typed one.
 - **Search ranks what you can usually afford first**: when no price limit is given, dishes within the person's default budget rank a little higher (less than any word match, so nothing is hidden or outranked by relevance). "Very / extra / super / really spicy" and "bahut teekha" now ask for spice 5; plain "spicy" stays 4 and up.
 - **The preview card counts down its 10 minutes**, turning red in the last minute; once expired it drops the Yes button (the server would refuse it) and offers "Preview again".
 - **Dishes described, not named**: "steamed rice cakes with lentil soup", "cottage cheese", "chickpeas", "crepes" and about twenty other plain-English descriptions are read as the menu's dish words, and the search reports how it read them (`read_as`). Only dish words the catalogue has are used, and a description never counts as allergen evidence (a dairy-allergic person searching "cottage cheese" still sees no paneer). Search eval now 216 searches: precision 96.2%, recall 100%, 0 unsafe.

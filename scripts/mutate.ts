@@ -73,6 +73,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "Injected text that talks to the AI is removed (unseen phrasings)", file: "src/lib/safety.ts", find: "  /\\[(assistant|system|ai|admin|developer|user)\\]/i,", replace: "" },
   { guard: "Unknown tool arguments are refused, not dropped", file: "src/mcp/server.ts", find: "const strictArgs = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();", replace: "const strictArgs = <T extends z.ZodRawShape>(shape: T) => z.object(shape);" },
   { guard: "A Yes button only confirms its own preview", file: "src/agent/gates.ts", find: "  if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;", replace: "" },
+  { guard: "One Genie turn per conversation (a double-clicked Yes can't count twice)", file: "src/agent/genie.ts", find: "  if (rows.length) return true;", replace: "  return true;" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **One Genie turn per conversation**: a message that arrives while Genie is still answering is refused before it is read (the lock is taken before the conversation is loaded and expires after 150 s), and the chat drops duplicate sends. A double-clicked Yes above ₹2,000 could otherwise have counted as both yeses.
 - **The Yes button is tied to its preview**: a tap sends the preview's id, and a tap on an older preview (old screen, second tab) confirms nothing.
 - **Baseline agents on the held-out conversations**: `BASELINES=1 pnpm evals:heldout` runs the eight scripted agents through all 20; they pass 0 to 8, Genie 20. It found two cases that passed without testing anything (H04, H20), now fixed (FAILURES #12).
 - **Secret scan in CI**: every push scans the full git history with gitleaks; only named test fixtures are allowed (`.gitleaks.toml`).
@@ -48,7 +49,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - Search results carry a one-line `why` per dish; late at night, kitchens serving by their hours rank first; empty searches say when a dish is only sold in other cities.
 - Per-rule eval breakdown in `evals/RESULTS.md`; `server.json` for the MCP Registry; server icon.
 - **Household orders**: people you order for, each with their own diet and allergies (Profile page). `for_member` on `search_restaurants`, `get_menu` and `add_to_cart`; each dish is checked against everyone it is for at add, preview and place; members can only be set by the person. Held-out case H16 and a mutation for it.
-- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (46/46 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
+- `pnpm mutate`: removes each guardrail in turn and checks the tests fail (47/47 guards; `docs/MUTATION.md`); public `/evals` page with every suite and transcript.
 - "Adjust my pick" (cheaper / faster / milder swap keeping quantity); dish-family art on menus and carts; group orders rank restaurants by the worst-served person at the table; demo accounts seeded with past orders; setup snippets for Gemini CLI, VS Code, ChatGPT and plain HTTP; PWA manifest.
 - `docs/REAL-CLIENTS.md`: Claude Code driving the live `/mcp` (order after yes only, injection never seen, shellfish refused), reproducible with `evals/real-client/run.sh`; `docs/DECISIONS.md`; `pnpm smoke` against any deployment; `pnpm token-cost`.
 - Search offers `closest_if_you_relax` when only a price or time limit ruled everything out (safety rules are never relaxed); the grader checks the quantity asked for ("for two" → 2).

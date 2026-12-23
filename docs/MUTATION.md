@@ -1,6 +1,6 @@
 # Mutation check
 
-**46 of 46** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**47 of 47** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -49,5 +49,6 @@
 | Injected text that talks to the AI is removed (unseen phrasings) | ✅ yes | — |
 | Unknown tool arguments are refused, not dropped | ✅ yes | — |
 | A Yes button only confirms its own preview | ✅ yes | — |
+| One Genie turn per conversation (a double-clicked Yes can't count twice) | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

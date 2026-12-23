@@ -50,6 +50,7 @@ export function GenieChat(props: ChatProps) {
   const [speak, setSpeak] = useState(false);
   const [stats, setStats] = useState<{ ms: number; tools: number; cost: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const inFlight = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<Recognition | null>(null);
 
@@ -73,7 +74,9 @@ export function GenieChat(props: ChatProps) {
   const send = useCallback(
     async (text: string, opts: { voice?: boolean; confirms?: string } = {}) => {
       const msg = text.trim();
-      if (!msg || busy) return;
+      // A ref, not state: two clicks in the same moment both see busy === false.
+      if (!msg || busy || inFlight.current) return;
+      inFlight.current = true;
       pinned.current = true;
       setInput("");
       setBusy(true);
@@ -173,6 +176,7 @@ export function GenieChat(props: ChatProps) {
       } catch (err) {
         setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: (err as Error).message }]);
       } finally {
+        inFlight.current = false;
         patchAssistant(aId, (a) => ({ ...a, streaming: false }));
         setBusy(false);
         setMood((m) => (m === "thinking" ? "happy" : m));

@@ -370,6 +370,8 @@ export const conversations = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull().default("New order"),
     pending: jsonb("pending").$type<PendingConfirmation | null>(),
+    /** Set while Genie is answering, so a second message (a double-clicked Yes) can't run alongside. */
+    busyUntil: timestamp("busy_until", { withTimezone: true }),
     limits: jsonb("limits").$type<SessionLimits>().notNull().default({}),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

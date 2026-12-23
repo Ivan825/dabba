@@ -9,7 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import type { Actor } from "@/lib/commerce/users";
@@ -206,7 +206,16 @@ export async function runGenieTurn(opts: {
   let cancelledThisTurn = false;
   let infraError: string | undefined;
 
+  // One turn per conversation at a time, taken before the conversation is read: a double-clicked
+  // Yes (or a second tab) can't count as the second yes above ₹2,000 or act on a stale preview.
+  if (opts.conversationId && !(await claimConversation(actor, opts.conversationId))) {
+    await logGuardrail(actor.id, "GENIE_TURN_BUSY", "genie", { conversation: opts.conversationId });
+    const message = "Genie is still answering your last message. Nothing from this one was read; send it again once the reply is in.";
+    emit({ type: "error", message });
+    return { conversationId: opts.conversationId, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace: 0 };
+  }
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
+  if (!opts.conversationId) await claimConversation(actor, conv.id);
   let seq = nextSeq;
   emit({ type: "conversation", id: conv.id });
 
@@ -221,6 +230,7 @@ export async function runGenieTurn(opts: {
       ? "Genie is resting for today on the public demo (the shared daily budget is used up). The MCP server, Browse and checkout still work."
       : "Genie has reached today's usage limit for this account on the public demo. The MCP server still works from any MCP client.";
     emit({ type: "error", message });
+    await releaseConversation(conv.id);
     return { conversationId: conv.id, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
   }
 
@@ -444,6 +454,7 @@ export async function runGenieTurn(opts: {
   } finally {
     await mcp.close().catch(() => {});
     await server.close().catch(() => {});
+    await releaseConversation(conv.id).catch(() => {});
   }
 
   // The preview stays the open question only if this turn was about it.
@@ -519,5 +530,29 @@ function correction(c: Contradiction): string {
 async function knownDishNames() {
   const cat = await loadCatalogue();
   return [...new Set([...cat.dishes.values()].map((d) => d.name))];
+}
+
+/** Take the conversation for one turn; false if another turn holds it. Expires after 150 s. */
+async function claimConversation(actor: Actor, conversationId: string): Promise<boolean> {
+  const now = new Date();
+  const rows = await db
+    .update(schema.conversations)
+    .set({ busyUntil: new Date(now.getTime() + 150_000) })
+    .where(
+      and(
+        eq(schema.conversations.id, conversationId),
+        eq(schema.conversations.userId, actor.id),
+        or(isNull(schema.conversations.busyUntil), lt(schema.conversations.busyUntil, now)),
+      ),
+    )
+    .returning({ id: schema.conversations.id });
+  if (rows.length) return true;
+  // A conversation that doesn't exist (or isn't theirs) isn't busy: loadConversation decides.
+  const [c] = await db.select({ id: schema.conversations.id }).from(schema.conversations).where(and(eq(schema.conversations.id, conversationId), eq(schema.conversations.userId, actor.id)));
+  return !c;
+}
+
+async function releaseConversation(conversationId: string) {
+  await db.update(schema.conversations).set({ busyUntil: null }).where(eq(schema.conversations.id, conversationId));
 }
 

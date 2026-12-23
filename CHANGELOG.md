@@ -4,6 +4,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **Ready for the official MCP Registry**: `server.json` (remote-only, Streamable HTTP, validated by a test) and `docs/PUBLISH-REGISTRY.md` with the four commands to publish it.
+
 ### Fixed
 - **An assistant's token could read the person's Genie chats**, their guardrail log and other assistants' activity, rate an order's spice (changing what Genie learns) and use Order again. These are the person's own pages: they now refuse any assistant token (`withPerson`), like profile edits, approvals and token management already did. New red-team attack U-read-chats.
 

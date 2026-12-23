@@ -5,6 +5,12 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Meals ahead** (`/meals`): book a meal for a date or repeat it on chosen weekdays, from a past order ("Repeat weekly" on the orders page) or the cart, at a delivery time in IST. A week calendar shows each meal's state: booked, asks you, ordered (with tracking), needs you, skipped, missed.
+  - When it's time (the order's ETA before delivery, at least 20 minutes), every check runs again: restaurant open, still in your city, diet and allergies as they are now, spend limits, below ₹2,000.
+  - "Ask me first" waits for one tap, showing today's price. "Automatic" orders by itself only if all checks pass and the total is within the amount you allowed; otherwise it is held with the reason (`MEAL_PLAN_HELD`) and waits for you.
+  - Skip one meal, pause or resume a plan, delete it. Planned orders carry a signed checkout (`placed_by` says which plan) and receipt, and never touch the cart.
+  - A GitHub Actions job calls `POST /api/meals/run` every 10 minutes (no secret needed: it only acts on due meals and claims each once), and opening `/meals` processes due meals too. The order and its run are written in one transaction.
+  - Only the person can plan, order or skip meals: assistant tokens get 403 (tested, and red-team attack U-plan-meals). Three new guards in the mutation check.
 - **Swap for a safe one**: a dish already in the cart that breaks a rule stated afterwards ("no dairy" after the paneer went in) is marked in the cart with the reason, and one tap swaps it for the nearest-priced dish at the same restaurant that fits, keeping the quantity. The preview already refused such a cart; now the fix is one tap ("Adjust my pick" gains `safe`).
 - **Cards when nothing matched**: the dish cards under Genie's reply show the search's safe alternatives (or the closest ones if a price or time limit is relaxed, saying by how much) when no restaurant matched.
 - **"Already on your profile"**: an allergy repeated in chat that the profile already has gets a short note that every search, cart and preview leaves it out.

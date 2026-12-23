@@ -13,6 +13,7 @@ export async function SiteNav({ active }: { active?: string }) {
         { href: "/app", label: "Genie" },
         { href: "/browse", label: "Browse" },
         { href: "/orders", label: "Orders" },
+        { href: "/meals", label: "Meals ahead" },
         { href: "/connect", label: "Connect AI" },
         { href: "/safety", label: "Safety" },
         { href: "/evals", label: "Evals" },

@@ -538,3 +538,58 @@ export const idempotencyKeys = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.key] })],
 );
+
+/**
+ * A meal booked ahead: these dishes, once on a date or every chosen weekday, at a time (IST).
+ * "auto" places it by itself only if every check still passes and the total is within max_total;
+ * "ask" waits for the person's tap. Made only by the person (never by an assistant token).
+ */
+export const mealPlans = pgTable(
+  "meal_plans",
+  {
+    id: text("id").primaryKey(), // mp_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    items: jsonb("items").$type<{ dishId: string; quantity: number }[]>().notNull(),
+    /** "HH:MM" in IST: when the food should arrive. */
+    deliverAt: text("deliver_at").notNull(),
+    /** A one-off booking date ("YYYY-MM-DD", IST), or null for a weekly repeat. */
+    onDate: text("on_date"),
+    /** Weekdays for a repeat, 0 = Sunday … 6 = Saturday. */
+    days: integer("days").array().notNull().default(sql`'{}'::integer[]`),
+    mode: text("mode").$type<"auto" | "ask">().notNull(),
+    maxTotal: integer("max_total").notNull(),
+    /** Minutes before delivery to place it (the order's ETA when it was planned, at least 20). */
+    leadMinutes: integer("lead_minutes").notNull(),
+    paused: boolean("paused").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("meal_plans_user_idx").on(t.userId)],
+);
+
+/** One occurrence of a meal plan, and what happened to it. */
+export const mealRuns = pgTable(
+  "meal_runs",
+  {
+    id: text("id").primaryKey(), // mr_…
+    planId: text("plan_id")
+      .notNull()
+      .references(() => mealPlans.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    deliverAt: timestamp("deliver_at", { withTimezone: true }).notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    /** scheduled → placing → placed | needs_you | skipped | missed */
+    status: text("status").$type<"scheduled" | "placing" | "placed" | "needs_you" | "skipped" | "missed">().notNull().default("scheduled"),
+    orderId: text("order_id").references(() => orders.id),
+    reason: text("reason"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("meal_runs_plan_time_idx").on(t.planId, t.deliverAt), index("meal_runs_due_idx").on(t.status, t.dueAt), index("meal_runs_user_idx").on(t.userId)],
+);

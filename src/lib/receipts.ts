@@ -75,6 +75,8 @@ export type CheckoutClaims = {
   rules_checked: { diet: string; avoid_allergens: string[]; in_delivery_city: boolean; restaurant_open: true };
   rules_not_checkable?: { allergens: string[] };
   required_acknowledgements: string[];
+  /** Set when a meal booked ahead placed the order, rather than a preview the person said yes to. */
+  placed_by?: string;
 };
 
 export function signCheckout(c: CheckoutClaims, issuer: string, ttlSeconds: number) {

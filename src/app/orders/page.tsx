@@ -82,8 +82,11 @@ export default async function Orders() {
                       <b>₹{o.total}</b>
                     </span>
                   </Link>
-                  <span className="flex items-center">
+                  <span className="flex flex-col items-center justify-center gap-1">
                     <OrderAgain orderId={o.order_id} />
+                    <Link href={`/meals?from=${o.order_id}`} className="text-xs font-semibold underline">
+                      Repeat weekly
+                    </Link>
                   </span>
                   </div>
                 </li>

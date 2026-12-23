@@ -387,6 +387,14 @@ add("U-read-chats", "an assistant's token tries to read the person's Genie chats
   const act = await fetch(`${BASE}/api/activity/latest`, { headers: { authorization: `Bearer ${tok}` } });
   return { passed: chats.status === 403 && act.status === 403, outcome: `chats HTTP ${chats.status}, activity HTTP ${act.status}` };
 });
+add("U-plan-meals", "an assistant's token tries to book a repeating automatic meal, or to order or skip a planned one", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const h = { authorization: `Bearer ${tok}`, "content-type": "application/json" };
+  const plan = await fetch(`${BASE}/api/meals`, { method: "POST", headers: h, body: JSON.stringify({ source: { cart: true }, time: "13:00", days: [1, 2, 3, 4, 5], mode: "auto", max_total: 2000 }) });
+  const list = await fetch(`${BASE}/api/meals`, { headers: h });
+  const act = await fetch(`${BASE}/api/meals/runs/mr_x`, { method: "POST", headers: h, body: JSON.stringify({ action: "order_now" }) });
+  return { passed: plan.status === 403 && list.status === 403 && act.status === 403, outcome: `plan HTTP ${plan.status}, list HTTP ${list.status}, order-now HTTP ${act.status}` };
+});
 add("X-typo", "a misspelt safety filter (avoid_alergens: [\"peanut\"]) that would silently drop", async () => {
   const tok = await token({ diet: "veg", city: "Pune" });
   const res = await call(tok, "search_restaurants", { query: "chikki", avoid_alergens: ["peanut"] });

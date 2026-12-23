@@ -127,6 +127,13 @@
       "when": 1798014468286,
       "tag": "0017_soft_wasp",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798033777941,
+      "tag": "0018_opposite_vindicator",
+      "breakpoints": true
     }
   ]
 }

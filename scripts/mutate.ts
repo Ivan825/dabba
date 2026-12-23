@@ -86,6 +86,9 @@ const MUTATIONS: Mutation[] = [
   { guard: "A stated delivery time holds for every dish Genie adds", file: "src/agent/gates.ts", find: "  if (limits.maxEtaMinutes != null && dish.etaMinutes > limits.maxEtaMinutes) why.push", replace: "  if (false) why.push" },
   { guard: "The number the person said for a dish is the number Genie adds", file: "src/agent/gates.ts", find: "    if (!score) continue;", replace: "    if (true) continue;" },
   { guard: "Safe dishes are named when diet or allergies hide every match", file: "src/lib/commerce/catalogue.ts", find: "  if (results.length === 0 && blocked.length > 0) {", replace: "  if (false) {" },
+  { guard: "An automatic meal stops above the amount the person allowed", file: "src/lib/commerce/orders.ts", find: "  if (!opts.byPerson && t.total > plan.maxTotal) {", replace: "  if (false) {" },
+  { guard: "A meal booked ahead is re-checked against the person's rules when it's time", file: "src/lib/commerce/orders.ts", find: '    if (v.length) throw new CommerceError("DISH_UNSAFE", v.map((x) => x.message).join(" "), "Your rules changed since this meal was planned: plan it again.", { dish_id: l.dishId });', replace: '    if (false) throw new CommerceError("DISH_UNSAFE", "", "");' },
+  { guard: "Only the person can plan meals, never an assistant's token", file: "src/app/api/meals/route.ts", find: 'import { body, withPerson } from "@/lib/api";', replace: 'import { body, withActor as withPerson } from "@/lib/api";' },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

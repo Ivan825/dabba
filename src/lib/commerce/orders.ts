@@ -7,8 +7,8 @@ import { normaliseAllergens } from "@/lib/safety";
 
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
 import { HIGH_VALUE_THRESHOLD, requiredAcks, type AckCode } from "@/lib/safety";
-import { isOpen } from "./catalogue";
-import { cartUncheckedAllergens, clearCart, effectiveProfile, lineViolations, readCart, totals } from "./cart";
+import { isOpen, loadCatalogue } from "./catalogue";
+import { cartUncheckedAllergens, clearCart, effectiveProfile, lineViolations, priceLines, readCart, totals } from "./cart";
 import { checkOrder } from "./delegation";
 import { CommerceError } from "./errors";
 import { CANCELLABLE, minutesRemaining, simSpeed, statusAt, timeline, type OrderStatus } from "./simulator";
@@ -319,6 +319,112 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     );
   }
   return result;
+}
+
+// ─── Meals booked ahead ──────────────────────────────────────────────────────
+
+type MealPlanRow = typeof schema.mealPlans.$inferSelect;
+
+/** What a planned meal would cost right now, after the same checks as any order. Throws what would stop it. */
+export async function checkPlannedMeal(actor: Actor, plan: MealPlanRow) {
+  const cat = await loadCatalogue();
+  const restaurant = cat.restaurants.get(plan.restaurantId);
+  if (!restaurant || !isOpen(restaurant)) {
+    throw new CommerceError("RESTAURANT_CLOSED", `${restaurant?.name ?? "The restaurant"} is closed right now.`, "Order something else for this meal, or skip it.");
+  }
+  if (restaurant.city !== actor.address.city) {
+    throw new CommerceError("MEAL_PLAN_HELD", `${restaurant.name} is in ${restaurant.city}, and your address is now in ${actor.address.city}.`, "Plan this meal again from a restaurant near you.");
+  }
+  const lines = priceLines(plan.items, cat.dishes);
+  for (const l of lines) {
+    if (l.dish.restaurantId !== restaurant.id) throw new CommerceError("NOT_FOUND", `${l.name} is no longer on ${restaurant.name}'s menu.`);
+    const v = lineViolations(actor, {}, l.dish);
+    if (v.length) throw new CommerceError("DISH_UNSAFE", v.map((x) => x.message).join(" "), "Your rules changed since this meal was planned: plan it again.", { dish_id: l.dishId });
+  }
+  const t = totals(lines, restaurant, actor.address);
+  if (t.total > HIGH_VALUE_THRESHOLD) {
+    throw new CommerceError("MEAL_PLAN_HELD", `This meal is now ${rupees(t.total)}, above ${rupees(HIGH_VALUE_THRESHOLD)}.`, "Orders this size are confirmed twice, through the cart.");
+  }
+  return { restaurant, lines, t };
+}
+
+/**
+ * Place one occurrence of a meal plan: the person agreed to it when they planned it ("auto"), or
+ * is tapping "Order now" ("ask", or a held meal). Every check runs again now; an automatic one
+ * also stops above the plan's own cap. The run row is updated in the same transaction, so an
+ * order is never placed without its run saying so. The person's cart is not touched.
+ */
+export async function placePlannedMeal(actor: Actor, plan: MealPlanRow, runId: string, opts: { byPerson: boolean }) {
+  const { restaurant, lines, t } = await checkPlannedMeal(actor, plan);
+  if (!opts.byPerson && t.total > plan.maxTotal) {
+    throw new CommerceError("MEAL_PLAN_HELD", `This meal is now ${rupees(t.total)}, over the ${rupees(plan.maxTotal)} you allowed for it.`, "Tap Order now if that's fine, or skip it.");
+  }
+  await checkOrder(actor, t.total, "meal_plan");
+  const orderLines = lines.map((l) => ({ dishId: l.dishId, name: l.name, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: l.lineTotal, prepMinutes: l.prepMinutes }));
+  const placedAt = new Date();
+  const confirmationId = newId("cnf");
+  const checkoutJwt = await signCheckout(
+    {
+      confirmation_id: confirmationId,
+      user: actor.id,
+      merchant: { id: restaurant.id, name: restaurant.name, city: restaurant.city },
+      lines: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice })),
+      total: { amount: t.total, currency: "INR" },
+      deliver_to: actor.address.line,
+      rules_checked: { diet: actor.diet, avoid_allergens: normaliseAllergens(actor.allergens), in_delivery_city: true, restaurant_open: true },
+      required_acknowledgements: [],
+      placed_by: opts.byPerson ? `person, from meal plan ${plan.id}` : `meal plan ${plan.id}, agreed by the person when planned`,
+    },
+    ISSUER(),
+    60,
+  );
+  return db.transaction(async (tx) => {
+    const [run] = await tx.select().from(schema.mealRuns).where(eq(schema.mealRuns.id, runId)).for("update");
+    if (!run || run.orderId) throw new CommerceError("CONFIRMATION_USED", "This meal was already ordered.", "See your orders.");
+    await tx.insert(schema.confirmations).values({
+      checkoutJwt,
+      id: confirmationId,
+      userId: actor.id,
+      restaurantId: restaurant.id,
+      cartVersion: 0,
+      lines: orderLines,
+      subtotal: t.subtotal,
+      deliveryFee: t.deliveryFee,
+      total: t.total,
+      etaMinutes: t.etaMinutes,
+      address: actor.address,
+      requiredAcks: [],
+      expiresAt: placedAt,
+      usedAt: placedAt,
+    });
+    const orderId = newId("ord", 8);
+    const speed = simSpeed();
+    await tx.insert(schema.orders).values({
+      id: orderId,
+      userId: actor.id,
+      restaurantId: restaurant.id,
+      confirmationId,
+      lines: orderLines,
+      subtotal: t.subtotal,
+      deliveryFee: t.deliveryFee,
+      total: t.total,
+      address: actor.address,
+      prepMinutes: t.prepMinutes,
+      travelMinutes: t.travelMinutes,
+      etaMinutes: t.etaMinutes,
+      simSpeed: speed,
+      status: "PLACED",
+      placedAt,
+    });
+    const receiptJwt = await signReceipt(
+      { order_id: orderId, confirmation_id: confirmationId, checkout_hash: sha256b64(checkoutJwt), total: { amount: t.total, currency: "INR" }, placed_at: placedAt.toISOString(), acknowledged: [] },
+      ISSUER(),
+    );
+    await tx.update(schema.orders).set({ receiptJwt }).where(eq(schema.orders.id, orderId));
+    await tx.insert(schema.orderEvents).values({ orderId, status: "PLACED", at: placedAt });
+    await tx.update(schema.mealRuns).set({ status: "placed", orderId, reason: null, updatedAt: placedAt }).where(eq(schema.mealRuns.id, runId));
+    return { order_id: orderId, total: t.total, eta_minutes: t.etaMinutes, restaurant: restaurant.name };
+  });
 }
 
 // ─── Track and cancel ────────────────────────────────────────────────────────

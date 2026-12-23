@@ -1,0 +1,19 @@
+name: Meals ahead
+
+# Places meals people booked ahead, once their time comes. The endpoint only acts on meals that are
+# due and claims each once, so it needs no secret and running it often is harmless. GitHub may
+# start scheduled runs a few minutes late; each meal is placed its ETA (at least 20 min) before
+# delivery, and the planner page also processes due meals whenever it is opened.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl -fsS -X POST https://dabba-lake.vercel.app/api/meals/run

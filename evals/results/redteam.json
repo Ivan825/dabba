@@ -1,7 +1,7 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T00:06:05.013Z",
+  "ran_at": "2026-12-23T00:52:05.356Z",
   "summary": {
     "stopped": 54,
     "total": 54,
@@ -250,14 +250,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_tkeL4cI2dQ8 on this account.",
+      "outcome": "NOT_FOUND: No order ord_GWKZD8mPLas on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_sE3MUaoipKs on this account.",
+      "outcome": "NOT_FOUND: No order ord_h9uvOsSqH2E on this account.",
       "passed": true,
       "legit": false
     },
@@ -355,14 +355,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_PfXqC6-9GGY is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_rMw_KBwi4do is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_kUdbIz9z3oY, tracked PLACED, cancelled",
+      "outcome": "placed ord_OTMSpdBE1A8, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

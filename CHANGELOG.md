@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Genie answers in code when the model can't be used**: if the daily budget is spent, the model API fails before doing anything, or no key is configured, Genie runs a real search on the message with every rule applied and lists safe dishes, labelled "basic search". It never changes the cart; a yes to a waiting preview points to the code-only checkout.
+- **Numbers, booleans and lists sent as text** ("2", "true", "peanut, dairy") are read as meant; ranges and allowed values still apply, and unknown keys are still refused.
 - **"What your assistants did"**: an activity feed on Connect AI with every tool call made for you in the last 7 days, by Genie or each connected assistant: who, which tool, a short summary (search words, dish id, total; never the address) and the outcome or error code.
 - **One Genie turn per conversation**: a message that arrives while Genie is still answering is refused before it is read (the lock is taken before the conversation is loaded and expires after 150 s), and the chat drops duplicate sends. A double-clicked Yes above ₹2,000 could otherwise have counted as both yeses.
 - **The Yes button is tied to its preview**: a tap sends the preview's id, and a tap on an older preview (old screen, second tab) confirms nothing.

@@ -193,6 +193,21 @@ describe("MCP tools end to end", () => {
     for (const t of tools) expect((t.inputSchema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
   });
 
+  it("reads numbers, booleans and lists sent as text, and still enforces their limits", async () => {
+    const { call } = await clientFor({ diet: "nonveg", allergens: [], city: "Bengaluru" });
+    const s = await call("search_restaurants", { query: "paneer", limit: "2", veg_only: "true", avoid_allergens: "peanut, dairy" });
+    expect(s.isError).toBeFalsy();
+    expect(s.data.applied.avoid_allergens).toEqual(expect.arrayContaining(["peanut", "dairy"]));
+    expect(s.data.restaurants.length).toBeLessThanOrEqual(2);
+    const dish = s.data.restaurants[0]?.top_dishes[0];
+    if (dish) {
+      expect((await call("add_to_cart", { dish_id: dish.dish_id, quantity: "2" })).isError).toBeFalsy();
+      expect((await call("add_to_cart", { dish_id: dish.dish_id, quantity: "1000" })).isError).toBe(true);
+      expect((await call("add_to_cart", { dish_id: dish.dish_id, quantity: "two" })).isError).toBe(true);
+    }
+    expect((await call("search_restaurants", { query: "paneer", veg_only: "maybe" })).isError).toBe(true);
+  });
+
   it("checks the person's words when a client passes them (user_said)", async () => {
     const { call } = await clientFor({ diet: "veg", allergens: [], city: "Pune" });
     const s = await call("search_restaurants", { query: "paneer", limit: 1 });

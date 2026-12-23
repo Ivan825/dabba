@@ -46,9 +46,26 @@ async function run<T extends object>(fn: () => Promise<T>): Promise<CallToolResu
   }
 }
 
+/**
+ * Some clients send numbers and booleans as text ("2", "true") or a list as one string
+ * ("peanut, dairy"). Those are read as meant; ranges and allowed values still apply after.
+ * Unknown keys are still refused (strictArgs).
+ */
+const num = () => z.coerce.number<unknown>();
+const bool = () => z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean());
+const listOf = (s: string) =>
+  s.trim().startsWith("[")
+    ? (() => {
+        try {
+          return JSON.parse(s) as unknown;
+        } catch {
+          return s;
+        }
+      })()
+    : s.split(",").map((x) => x.trim()).filter(Boolean);
+
 const allergenList = z
-  .array(z.string().min(1).max(40))
-  .max(20)
+  .preprocess((v) => (typeof v === "string" ? listOf(v) : v), z.array(z.string().min(1).max(40)).max(20))
   .describe(`Extra allergens to avoid for this request, on top of the profile. Known codes: ${ALLERGENS.join(", ")}; everyday words like "peanuts" or "milk" are understood.`);
 
 const forMember = z
@@ -125,17 +142,17 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         cuisine: z.string().max(40).optional().describe("Cuisine, e.g. North Indian, South Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts."),
         city: z.string().max(40).optional().describe("Defaults to the city of the person's delivery address."),
         diet: z.enum(DIETS).optional().describe("Request a stricter diet than the profile for this search. A looser one is ignored."),
-        veg_only: z.boolean().optional(),
+        veg_only: bool().optional(),
         avoid_allergens: allergenList.optional(),
-        max_price: z.number().int().positive().max(10000).optional().describe("Maximum price of one dish, in rupees."),
-        max_eta_minutes: z.number().int().positive().max(180).optional(),
-        min_spice: z.number().int().min(1).max(5).optional().describe('1 mild … 5 very hot. "Spicy" ≈ min_spice 4.'),
-        max_spice: z.number().int().min(1).max(5).optional().describe('"Less spicy" ≈ max_spice below the current dish.'),
-        min_rating: z.number().min(0).max(5).optional(),
-        include_closed: z.boolean().optional().describe("Include closed restaurants (they still cannot take orders)."),
+        max_price: num().int().positive().max(10000).optional().describe("Maximum price of one dish, in rupees."),
+        max_eta_minutes: num().int().positive().max(180).optional(),
+        min_spice: num().int().min(1).max(5).optional().describe('1 mild … 5 very hot. "Spicy" ≈ min_spice 4.'),
+        max_spice: num().int().min(1).max(5).optional().describe('"Less spicy" ≈ max_spice below the current dish.'),
+        min_rating: num().min(0).max(5).optional(),
+        include_closed: bool().optional().describe("Include closed restaurants (they still cannot take orders)."),
         for_member: forMember,
         sort: z.enum(["relevance", "rating", "eta", "price"]).optional(),
-        limit: z.number().int().min(1).max(20).optional(),
+        limit: num().int().min(1).max(20).optional(),
       }),
       outputSchema: out.searchOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -151,7 +168,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         "The dishes at one restaurant that are safe for this person, with price, spice level, allergens and delivery ETA. `hidden_unsafe_count` says how many were left out; pass show_unsafe to see them with the reason (they still cannot be ordered).",
       inputSchema: strictArgs({
         restaurant_id: z.string().min(1).max(10).describe('Restaurant id, e.g. "R001".'),
-        show_unsafe: z.boolean().optional(),
+        show_unsafe: bool().optional(),
         avoid_allergens: allergenList.optional(),
         for_member: forMember,
       }),
@@ -170,11 +187,11 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         'Add a dish to the cart (one restaurant per cart). mode "add" (default) adds `quantity`; mode "set" sets the exact quantity, and quantity 0 removes the dish. Use "set" for edits like "make it two" or "remove the paneer". The server refuses dishes that break the diet or contain an allergen, closed restaurants, and totals over `max_total`, and returns safe alternatives. Pass max_total / avoid_allergens when the person states a limit for this order ("under ₹300", "no peanuts"); limits only ever tighten.',
       inputSchema: strictArgs({
         dish_id: z.string().min(1).max(10).describe('Dish id, e.g. "D0001".'),
-        quantity: z.number().int().min(0).max(20).optional().describe("Defaults to 1."),
+        quantity: num().int().min(0).max(20).optional().describe("Defaults to 1."),
         mode: z.enum(["add", "set"]).optional(),
-        replace_cart: z.boolean().optional().describe("Start a new cart if the current one is from another restaurant. Ask the person first."),
+        replace_cart: bool().optional().describe("Start a new cart if the current one is from another restaurant. Ask the person first."),
         avoid_allergens: allergenList.optional(),
-        max_total: z.number().int().positive().max(100000).optional().describe("Hard cap on this order's total, in rupees."),
+        max_total: num().int().positive().max(100000).optional().describe("Hard cap on this order's total, in rupees."),
         diet: z.enum(DIETS).optional().describe('A stricter diet the person stated for this order ("I\'m vegetarian today"). A looser one is ignored.'),
         idempotency_key: z.string().max(100).optional().describe("Send the same key when retrying a call; the retry returns the first result instead of adding again."),
         for_member: forMember,

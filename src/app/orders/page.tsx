@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GenieMascot } from "@/components/genie-mascot";
+import { OrderAgain } from "@/components/order-again";
 import { OrderTracker } from "@/components/order-tracker";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
@@ -66,7 +67,8 @@ export default async function Orders() {
             <ul className="mt-4 space-y-3">
               {past.map((o) => (
                 <li key={o.order_id}>
-                  <Link href={`/orders/${o.order_id}`} className="sticker flex flex-wrap items-center gap-3 bg-white px-4 py-3 transition hover:-translate-y-0.5">
+                  <div className="flex items-stretch gap-2">
+                  <Link href={`/orders/${o.order_id}`} className="sticker flex flex-1 flex-wrap items-center gap-3 bg-white px-4 py-3 transition hover:-translate-y-0.5">
                     <span className="rounded-md border-2 border-ink bg-ink px-2 py-0.5 font-mono text-xs font-bold text-lime">{dabbaCode(o)}</span>
                     <span className="font-bold">{o.restaurant.name}</span>
                     <span className="text-sm text-ink-2">{o.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</span>
@@ -75,6 +77,10 @@ export default async function Orders() {
                       <b>₹{o.total}</b>
                     </span>
                   </Link>
+                  <span className="flex items-center">
+                    <OrderAgain orderId={o.order_id} />
+                  </span>
+                  </div>
                 </li>
               ))}
             </ul>

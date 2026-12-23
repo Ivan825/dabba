@@ -1,4 +1,6 @@
 "use client";
+import { dishCardsFrom } from "@/lib/dish-cards";
+import { DishCards } from "./dish-cards";
 import { quickReplies } from "@/lib/quick-replies";
 import { speechLang, utteranceFor } from "@/lib/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -365,6 +367,9 @@ export function GenieChat(props: ChatProps) {
                           <ReplyText text={it.text} />
                           {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
                         </div>
+                      )}
+                      {!it.streaming && !livePreview && dishCardsFrom(it.tools).length > 0 && (
+                        <DishCards cards={dishCardsFrom(it.tools)} onCart={(c) => setCart(c as never)} />
                       )}
                       {it.text && !it.streaming && <ReplyActions text={it.text} address={props.address} />}
                       {/* Tap-to-answer, only on the latest reply, and never beside a live order preview (its own Yes is tied to it). */}

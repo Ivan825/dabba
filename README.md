@@ -194,6 +194,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
 | Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
 | Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
+| Extra | Dish cards: the top dishes from Genie's search sit under its reply with price, time and why each fits; Add puts one in the cart through the same server checks | ✅ |
 | Extra | "Adjust my pick": one tap swaps a cart dish for a cheaper, faster or milder one from the same restaurant (same dish family first), keeping quantity and rules | ✅ |
 | Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) | ✅ |
 
@@ -293,7 +294,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,979 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,981 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (nineteen so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

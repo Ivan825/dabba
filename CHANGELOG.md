@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Dish cards in the chat**: after Genie searches, up to three dishes (one per restaurant) appear under its reply with price, delivery time, rating and the search's own "why it fits" line, and an Add button. Add goes through the same cart endpoint and checks as everything else (diet, allergens, spend caps, one restaurant per cart, offering "start a new cart" when it's another restaurant's food). Hidden while a preview is live.
 - **Reply checks for prices, times and dishes**: after each Genie reply, code checks that every ₹ price and delivery time it quotes came from what the tools returned in the chat (a multiple of a price counts: two portions; amounts used to compare, like "₹34 over your limit", are skipped), and that any dish it offers with a price or time came up in a result. Anything else gets a "Check:" note in the chat. Tuned on the full evals to 0 false alarms (FAILURES #19).
 - **"No chicken" means no chicken**: "biryani, no chicken", "anything but biryani", "south indian except dosa" leave those dishes out instead of searching for them (the search reports `excluding`); non-food words exclude nothing and allergens stay allergens.
 - **Fewer look-alike results**: a restaurant that shares only one word of the request with its name ("Sweet Corner" for "something sweet for dessert", when dessert places matched) is left out; one whose name holds every word still comes up. Search eval: 234 searches, precision 97.2%, recall 100%, 0 unsafe.

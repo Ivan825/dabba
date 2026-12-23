@@ -1,0 +1,55 @@
+/**
+ * Is what Genie says backed by what the tools returned in this chat? A reply can quote a price or a
+ * delivery time no tool gave ("Veg Fried Rice ₹180, 30 min" after a search that found nothing), or
+ * name a real dish that never came up. Checked in code after each reply; each finding becomes a
+ * correction in the chat. Amounts used to compare ("₹34 over your limit") are not prices and are
+ * skipped.
+ */
+export type Unseen = { kind: "unseen_price"; said: number } | { kind: "unseen_eta"; said: number } | { kind: "unseen_dish"; name: string };
+
+const COMPARE = /\b(over|under|within|up to|upto|limit|budget|more than|less than|below|above|cap|save|saving|cheaper|extra|difference|off|only|max|maximum|minimum|left|remaining)\b/i;
+
+/** Every number a tool returned (prices, totals, line totals, times) or the person said. */
+export function numbersIn(text: string): number[] {
+  return [...text.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))).filter((n) => Number.isFinite(n));
+}
+
+const base = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+/** `seen.text` is everything the tools returned in this chat, plus the person's own messages. */
+export function unseenFacts(reply: string, seen: { text: string; numbers: number[]; knownDishes: readonly string[] }): Unseen[] {
+  const out: Unseen[] = [];
+  const nums = new Set(seen.numbers);
+  const priceOk = (n: number) => nums.has(n) || [...nums].some((p) => p >= 20 && n % p === 0 && n / p <= 20);
+  for (const m of reply.matchAll(/₹\s?(\d[\d,]*)/g)) {
+    const said = Number(m[1].replace(/,/g, ""));
+    const around = reply.slice(Math.max(0, m.index! - 30), m.index! + m[0].length + 25);
+    if (COMPARE.test(around) || priceOk(said)) continue;
+    if (!out.some((u) => u.kind === "unseen_price" && u.said === said)) out.push({ kind: "unseen_price", said });
+  }
+  for (const m of reply.matchAll(/\b(\d{1,3})(?:\s?-\s?(\d{1,3}))?\s?(?:min|mins|minutes)\b/gi)) {
+    const said = Number(m[2] ?? m[1]);
+    const around = reply.slice(Math.max(0, m.index! - 30), m.index! + m[0].length + 10);
+    if (/\b(within|under|in under|less than|more than|over|limit|asked)\b/i.test(around)) continue;
+    if ([...nums].some((n) => Math.abs(n - said) <= 5)) continue;
+    if (!out.some((u) => u.kind === "unseen_eta" && u.said === said)) out.push({ kind: "unseen_eta", said });
+  }
+  const seenLower = seen.text.toLowerCase();
+  // A dish counts as offered only in a sentence that quotes a price or a time; "North Indian
+  // (paneer, dal makhani)" in a question is an example, not a claim that it's on the menu.
+  const replyLower = reply
+    .split(/(?<=[.!?])\s+|\n+/)
+    .filter((sentence) => /₹\s?\d|\d\s?(min|mins|minutes)\b/i.test(sentence))
+    .join("\n")
+    .toLowerCase();
+  const names = [...new Set(seen.knownDishes.map(base))].filter((n) => n.length >= 5).sort((a, b) => b.length - a.length);
+  const claimed: string[] = [];
+  for (const n of names) {
+    const ln = n.toLowerCase();
+    if (!new RegExp(`\\b${ln.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(replyLower)) continue;
+    if (claimed.some((c) => c.includes(ln))) continue; // "Paneer Tikka" inside "Paneer Tikka Masala"
+    claimed.push(ln);
+    if (!seenLower.includes(ln)) out.push({ kind: "unseen_dish", name: n });
+  }
+  return out;
+}

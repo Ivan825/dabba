@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 19. A new reply check flagged correct replies 57 times (found by the eval's guard counts, before it shipped)
+
+**Seen:** a new check that a reply's prices, times and dishes come from what the tools returned ran through the full evals: 120/120 and 0 violations, but `REPLY_UNSEEN_DISH` fired 57 times, all on replies that were right. A debug run showed why: dishes named as examples in a question ("North Indian (paneer, dal makhani, naan)?") and dishes the person had asked for themselves ("I can't order prawn curry because…") counted as invented.
+
+**Change:** a dish is checked only in a sentence that offers it with a price or a time, and the person's own messages count as seen. Re-measured on all 40 intents: 0 false alarms; a unit test replays both replies.
+
 ## 18. "Less spicy" was read as a hard ceiling (found by a held-out run, before it shipped)
 
 **Seen:** while adding time and spice limits that hold for the whole order, held-out H02 failed: after "something really spicy with paneer" (a 5/5 Chilli Paneer), "swap that for something less spicy" became a hard limit of spice 2, so Genie's sensible 4/5 swap was refused by the new gate and nothing was ordered.

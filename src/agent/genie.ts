@@ -18,6 +18,7 @@ import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
+import { numbersIn, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit } from "./gates";
@@ -547,6 +548,38 @@ export async function runGenieTurn(opts: {
   for (const c of contradictions) {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
     emit({ type: "notice", level: "warn", message: correction(c) });
+  }
+  // Prices, times and dishes in the reply must come from what the tools returned in this chat.
+  if (finalText.trim() && !contradictions.length) {
+    const seenParts: string[] = [];
+    const saidNumbers: number[] = [actor.defaultBudget, 2000, ...[limits.maxTotal, limits.maxEtaMinutes].filter((n): n is number => typeof n === "number")];
+    for (const m of messages) {
+      const blocks = (Array.isArray(m.content) ? m.content : [{ type: "text", text: String(m.content) }]) as { type: string; text?: string; content?: unknown }[];
+      for (const b of blocks) {
+        if (b.type === "tool_result") seenParts.push(typeof b.content === "string" ? b.content : JSON.stringify(b.content));
+        else if (b.type === "text" && m.role === "user" && b.text) {
+          saidNumbers.push(...numbersIn(b.text));
+          seenParts.push(b.text); // a dish the person named themselves ("I can't order prawn curry…") is not invented
+        }
+      }
+    }
+    for (const c of toolCalls) seenParts.push(JSON.stringify(c.result ?? ""));
+    const seenText = seenParts.join("\n");
+    const unseen = unseenFacts(finalText, { text: seenText, numbers: [...numbersIn(seenText), ...saidNumbers], knownDishes: await knownDishNames() });
+    if (process.env.GROUNDING_DEBUG) for (const u of unseen) console.log("UNSEEN", JSON.stringify(u), "| reply:", finalText.replace(/\s+/g, " ").slice(0, 220));
+    for (const u of unseen) {
+      await logGuardrail(actor.id, `REPLY_${u.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
+      emit({
+        type: "notice",
+        level: "warn",
+        message:
+          u.kind === "unseen_price"
+            ? `Check: ₹${u.said.toLocaleString("en-IN")} didn't come from any menu Genie looked at. Trust the cart and the preview card for prices.`
+            : u.kind === "unseen_eta"
+              ? `Check: ${u.said} minutes didn't come from any result Genie looked at. The preview card has the real delivery time.`
+              : `Check: ${u.name} didn't come up in anything Genie looked at in this chat; ask it to search for it before ordering.`,
+      });
+    }
   }
   // An allergy the menu data can't check is said on the first turn, whatever the model did
   // (it may have asked a question and searched nothing, so no tool notice came back).

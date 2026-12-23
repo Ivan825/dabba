@@ -444,6 +444,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const described = input.query ? readDescriptions(input.query, foodWords(cat)) : { text: input.query, readAs: {} };
   const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
+  // What the person's diet or allergies hid, to find safe dishes of the same kind if nothing fits.
+  const blocked: { cuisine: string; dessert: boolean; veg: boolean }[] = [];
   // Only exclusions that name food count ("no rush" excludes nothing).
   const excluding = [...new Set(parsed.exclude.filter((w) => foodWords(cat).has(stem(w))))];
   const isExcluded = (d: Dish) => excluding.length > 0 && hits(excluding, tokens(d.name).map(stem));
@@ -494,12 +496,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       const score = base + (boostHealthy && (r.cuisine === "Healthy" || d.spiceLevel <= 2) ? 1 : 0) + fitsBudget;
       // Count what the person's rules hid, so an assistant can explain an empty result.
       const v = dishViolations(d, profile);
-      if (v.some((x) => x.code === "DIET" || x.code === "JAIN")) {
-        excluded.diet++;
-        continue;
-      }
-      if (v.some((x) => x.code === "ALLERGEN")) {
-        excluded.allergen++;
+      if (v.some((x) => x.code === "DIET" || x.code === "JAIN" || x.code === "ALLERGEN")) {
+        if (v.some((x) => x.code === "DIET" || x.code === "JAIN")) excluded.diet++;
+        else excluded.allergen++;
+        blocked.push({ cuisine: r.cuisine, dessert: isDessert(d, r), veg: d.vegType === "veg" });
         continue;
       }
       if (f.max_price != null && d.price > f.max_price) {
@@ -625,12 +625,51 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       }));
   }
 
+  // Nothing fits because of diet or allergies: name safe dishes of the same kind instead of
+  // leaving the assistant to guess. A dish sharing a word with the request ranks first ("fish
+  // curry" for a blocked "prawn curry"), then the same cuisine as what was hidden. A dessert is
+  // only swapped for a dessert, a veg request stays veg, and every one passes the same checks.
+  let safeInstead: { dish_id: string; name: string; restaurant: string; price: number; eta_minutes: number; why: string }[] | undefined;
+  if (results.length === 0 && blocked.length > 0) {
+    const wantDessert = blocked.filter((b) => b.dessert).length * 2 > blocked.length;
+    const wantVeg = blocked.every((b) => b.veg);
+    // A cuisine counts by how much of what was hidden came from it (Biryani before Chinese for "chicken biryani").
+    const cuisineShare = new Map<string, number>();
+    for (const b of blocked) cuisineShare.set(b.cuisine, (cuisineShare.get(b.cuisine) ?? 0) + 1 / blocked.length);
+    const pool: { d: Dish; r: Restaurant; eta: number; score: number; why: string }[] = [];
+    for (const r of cat.restaurants.values()) {
+      if (r.city !== city || !isOpen(r) || (cuisine && !r.cuisine.toLowerCase().includes(cuisine))) continue;
+      const travel = travelMinutes(r, user.address);
+      for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
+        if (isExcluded(d) || dishViolations(d, profile).length) continue;
+        if (isDessert(d, r) !== wantDessert || (wantVeg && d.vegType !== "veg")) continue;
+        const eta = d.prepMinutes + travel;
+        if ((f.max_price != null && d.price > f.max_price) || (f.max_eta_minutes != null && eta > f.max_eta_minutes)) continue;
+        if ((f.min_spice != null && d.spiceLevel < f.min_spice) || (f.max_spice != null && d.spiceLevel > f.max_spice)) continue;
+        const shared = qTokens.find((q) => hits([q], tokens(d.name).map(stem)));
+        const share = cuisineShare.get(r.cuisine) ?? 0;
+        if (!shared && !share) continue;
+        pool.push({ d, r, eta, score: (shared ? 2 : 0) + share, why: shared ? `also a "${shared}" dish, and it fits your rules` : `same cuisine (${r.cuisine}), and it fits your rules` });
+      }
+    }
+    const seen = new Set<string>();
+    safeInstead = pool
+      .sort((a, b) => b.score - a.score || b.d.rating - a.d.rating)
+      .filter(({ d }) => {
+        const key = d.name.replace(/(\s*\([^)]*\))+\s*$/, "").toLowerCase(); // one size of each dish
+        return seen.has(key) ? false : (seen.add(key), true);
+      })
+      .slice(0, 5)
+      .map(({ d, r, eta, why }) => ({ dish_id: d.id, name: d.name, restaurant: r.name, price: d.price, eta_minutes: eta, why }));
+  }
+
   const unchecked = uncheckedAllergens(avoid);
   return {
     city,
     ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     ...(elsewhere ? { not_sold_here_but_in: elsewhere } : {}),
     ...(closest?.length ? { closest_if_you_relax: closest } : {}),
+    ...(safeInstead?.length ? { safe_instead: safeInstead } : {}),
     applied: {
       diet,
       avoid_allergens: avoid,
@@ -670,7 +709,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       results.length === 0 && !hiddenNameOnly
         ? elsewhere && Object.values(excluded).every((n) => n === 0)
           ? `Nothing like that is sold in ${city}; it is only on menus in ${elsewhere.map((e) => e.city).join(", ")}. Twiggy delivers within a city, so suggest something similar that is sold in ${city}.`
-          : explainEmpty(excluded, diet, avoid)
+          : explainEmpty(excluded, diet, avoid) + (safeInstead?.length ? " safe_instead lists dishes of the same kind that do fit; offer those by name." : "")
         : onlyNameMatches
           ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
           : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
@@ -681,6 +720,11 @@ function stripScore<T extends { _score: number }>(d: T): Omit<T, "_score"> {
   const copy: Partial<T> = { ...d };
   delete copy._score;
   return copy as Omit<T, "_score">;
+}
+
+const SWEET = /\b(gulab jamun|rasmalai|brownie|custard|chikki|kheer|halwa|kulfi|ice cream|jalebi|rasgulla|payasam|cake|mithai)\b/i;
+function isDessert(d: Dish, r: Restaurant) {
+  return r.cuisine === "Desserts" || SWEET.test(d.name);
 }
 
 function explainEmpty(ex: Record<string, number>, diet: Diet, avoid: string[]) {

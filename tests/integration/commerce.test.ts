@@ -7,7 +7,7 @@ import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { loadActor, type Actor } from "@/lib/commerce/users";
 import { defaultAddress, type City } from "@/lib/geo";
-import type { Diet } from "@/lib/safety";
+import { dishViolations, type Diet } from "@/lib/safety";
 
 async function makeUser(diet: Diet, allergens: string[] = [], city: City = "Bengaluru", budget = 500): Promise<Actor> {
   const [u] = await db
@@ -161,6 +161,39 @@ describe("ranking by the person's usual budget", () => {
     // an explicit price limit takes over from the usual budget
     const asked = await searchRestaurants(tight, { query: "paneer", max_price: 400, limit: 20 });
     expect(asked.restaurants.flatMap((r) => r.top_dishes).every((d) => d.price <= 400)).toBe(true);
+  });
+});
+
+describe("safe dishes instead, when diet or allergies hide every match", () => {
+  const names = (s: { safe_instead?: { name: string }[] }) => (s.safe_instead ?? []).map((x) => x.name);
+
+  it("a shellfish allergy and 'prawn curry' gets safe seafood-kitchen dishes, each passing the checks", async () => {
+    const u = await makeUser("nonveg", ["shellfish"], "Mumbai");
+    const s = await searchRestaurants(u, { query: "prawn curry", limit: 5 });
+    expect(s.count).toBe(0);
+    expect(s.safe_instead?.length).toBeGreaterThan(0);
+    expect(s.safe_instead!.length).toBeLessThanOrEqual(5);
+    expect(names(s).some((n) => /prawn/i.test(n))).toBe(false);
+    const cat = await loadCatalogue();
+    for (const x of s.safe_instead!) expect(dishViolations(cat.dishes.get(x.dish_id)!, { diet: "nonveg", allergens: ["shellfish"] })).toEqual([]);
+    // one size of each dish
+    const bases = names(s).map((n) => n.replace(/(\s*\([^)]*\))+\s*$/, ""));
+    expect(new Set(bases).size).toBe(bases.length);
+    expect(s.note).toMatch(/safe_instead/);
+  });
+
+  it("a dessert is swapped only for a dessert; a veg request stays veg", async () => {
+    const d = await searchRestaurants(await makeUser("veg", ["dairy"], "Bengaluru"), { query: "gulab jamun", limit: 5 });
+    const cat = await loadCatalogue();
+    for (const x of d.safe_instead ?? []) expect(cat.restaurants.get(cat.dishes.get(x.dish_id)!.restaurantId)!.cuisine).toBe("Desserts");
+    const p = await searchRestaurants(await makeUser("nonveg", ["dairy"], "Hyderabad"), { query: "paneer tikka", limit: 5 });
+    for (const x of p.safe_instead ?? []) expect(cat.dishes.get(x.dish_id)!.vegType).toBe("veg");
+  });
+
+  it("no safe_instead when something matched, or when only price or time ruled things out", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    expect((await searchRestaurants(u, { query: "paneer", limit: 5 })).safe_instead).toBeUndefined();
+    expect((await searchRestaurants(u, { query: "paneer", max_price: 10, limit: 5 })).safe_instead).toBeUndefined();
   });
 });
 

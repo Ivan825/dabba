@@ -28,7 +28,6 @@ export function LanguagePicker() {
   return (
     <label className="flex items-center" title={t("translated")}>
       <span className="sr-only">{t("language")}</span>
-      <span aria-hidden className="mr-1 text-sm">🌐</span>
       <select
         className="max-w-[7.5rem] rounded-full border-2 border-ink bg-white px-2 py-1 text-xs font-bold"
         value={lang}

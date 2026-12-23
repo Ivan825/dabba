@@ -106,7 +106,7 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
                 <DishArt name={it.name} size={30} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1 truncate text-sm font-bold">
-                    <VegMark type={it.veg_type} /> {it.name}
+                    <VegMark type={it.veg_type} /> <span translate="no">{it.name}</span>
                   </p>
                   <p className="text-[11px] text-ink-2">
                     ₹{it.unit_price} × {it.quantity} · <Spice level={it.spice_level} />
@@ -208,7 +208,7 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
         {p.items.map((i) => (
           <div key={i.name} className="flex justify-between">
             <span>
-              {i.quantity} × {i.name}
+              {i.quantity} × <span translate="no">{i.name}</span>
             </span>
             <span className="font-mono">₹{i.line_total}</span>
           </div>

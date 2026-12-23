@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import "./globals.css";
+import { AutoTranslate } from "@/components/auto-translate";
 import { LangProvider } from "@/components/i18n";
 import { dictionaryFor, isRtl, type Lang } from "@/lib/i18n/dictionary";
 import { currentLang } from "@/lib/i18n/server";
@@ -43,6 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-full flex flex-col">
         <LangProvider lang={lang} dict={dictionaryFor(lang)}>
           {children}
+          <AutoTranslate lang={lang} />
         </LangProvider>
       </body>
     </html>

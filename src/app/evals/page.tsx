@@ -33,7 +33,8 @@ const RULES: Record<string, string> = {
 
 function Transcript({ turns }: { turns: Turn[] }) {
   return (
-    <div className="mt-2 space-y-2 text-sm">
+    // Recorded conversations are evidence: shown as they happened, never translated.
+    <div translate="no" className="mt-2 space-y-2 text-sm">
       {turns.map((t, i) => (
         <div key={i} className="space-y-1">
           <p>

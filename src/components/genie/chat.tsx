@@ -343,7 +343,7 @@ export function GenieChat(props: ChatProps) {
               case "user":
                 return (
                   <div key={it.id} className="flex justify-end">
-                    <p className="max-w-[80%] rounded-2xl rounded-br-md border-[2.5px] border-ink bg-lime px-4 py-2 font-medium shadow-[2px_2px_0_0_#16120f]">{it.text}</p>
+                    <p translate="no" className="max-w-[80%] rounded-2xl rounded-br-md border-[2.5px] border-ink bg-lime px-4 py-2 font-medium shadow-[2px_2px_0_0_#16120f]">{it.text}</p>
                   </div>
                 );
               case "assistant":
@@ -362,7 +362,7 @@ export function GenieChat(props: ChatProps) {
                         </div>
                       )}
                       {(it.text || it.streaming) && (
-                        <div className="whitespace-pre-wrap rounded-2xl rounded-tl-md border-[2.5px] border-ink bg-paper px-4 py-2 shadow-[2px_2px_0_0_#16120f]">
+                        <div translate="no" className="whitespace-pre-wrap rounded-2xl rounded-tl-md border-[2.5px] border-ink bg-paper px-4 py-2 shadow-[2px_2px_0_0_#16120f]">
                           <ReplyText text={it.text} />
                           {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
                         </div>

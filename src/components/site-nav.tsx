@@ -32,7 +32,7 @@ export async function SiteNav({ active }: { active?: string }) {
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
       <nav className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
-        <Link href="/" dir="ltr" className="flex items-center gap-2 mr-2" title="dabba home">
+        <Link href="/" dir="ltr" translate="no" className="flex items-center gap-2 mr-2" title="dabba home">
           <GenieAvatar size={38} />
           <span className="display text-[1.7rem] font-extrabold leading-none">
             dabba<span className="text-chilli">.</span>
@@ -98,7 +98,7 @@ export async function SiteFooter() {
   const t = await getT();
   return (
     <footer className="mt-24 border-t-[2.5px] border-ink bg-ink text-paper">
-      {lang !== "en" && <p className="bg-haldi px-6 py-2 text-center text-sm font-semibold text-ink">🌐 {t("translated")}</p>}
+      {lang !== "en" && <p className="bg-haldi px-6 py-2 text-center text-sm font-semibold text-ink">{t("translated")}</p>}
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-12 md:grid-cols-3">
         <div>
           <p dir="ltr" className="display text-4xl font-extrabold">

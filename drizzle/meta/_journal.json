@@ -141,6 +141,13 @@
       "when": 1798039397453,
       "tag": "0019_greedy_black_widow",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798044216931,
+      "tag": "0020_narrow_spiral",
+      "breakpoints": true
     }
   ]
 }

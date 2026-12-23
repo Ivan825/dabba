@@ -614,3 +614,17 @@ export const replyFeedback = pgTable(
   },
   (t) => [index("reply_feedback_user_idx").on(t.userId), index("reply_feedback_created_idx").on(t.createdAt)],
 );
+
+/** The website's own text in another language, translated once and kept (see src/lib/i18n/auto.ts). */
+export const uiTranslations = pgTable(
+  "ui_translations",
+  {
+    lang: text("lang").notNull(),
+    /** sha256 of the English text. */
+    sourceHash: text("source_hash").notNull(),
+    source: text("source").notNull(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.lang, t.sourceHash] }), index("ui_translations_created_idx").on(t.createdAt)],
+);

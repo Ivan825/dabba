@@ -27,8 +27,8 @@ export function DishCards({ cards, onCart }: { cards: DishCard[]; onCart: (cart:
         const st = state[c.dishId] ?? {};
         return (
           <div key={c.dishId} className="sticker flex flex-col bg-white p-3 text-sm">
-            <p className="font-bold leading-tight">{c.name}</p>
-            <p className="text-xs text-ink-2">{c.restaurant}</p>
+            <p translate="no" className="font-bold leading-tight">{c.name}</p>
+            <p translate="no" className="text-xs text-ink-2">{c.restaurant}</p>
             <p className="mt-1 font-mono text-xs">
               ₹{c.price.toLocaleString("en-IN")} · ~{c.eta} min{c.rating ? ` · ★${c.rating}` : ""}
             </p>

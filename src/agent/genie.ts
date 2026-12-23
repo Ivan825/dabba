@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -417,6 +417,9 @@ export async function runGenieTurn(opts: {
   }));
 
   try {
+    // "Something less spicy": the dish being replaced, so what goes in its place is checked in code.
+    let milder = asksMilder(userText) ? await milderReference(actor, limits) : undefined;
+    const otherRestaurantOk = allowsOtherRestaurant(userText);
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal?.aborted) break;
       let stepText = "";
@@ -477,6 +480,24 @@ export async function runGenieTurn(opts: {
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "only looking" });
           continue;
+        }
+        if (use.name === "add_to_cart" && milder) {
+          const quantity = Number(args.quantity ?? 1);
+          if (args.mode === "set" && quantity === 0) {
+            // The dish being taken out is the one "less spicy" is measured against.
+            milder = (await milderReference(actor, limits, String(args.dish_id ?? ""))) ?? milder;
+          } else if (quantity > 0) {
+            const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
+            const swap = d ? decideMilderSwap({ name: d.name, spiceLevel: d.spiceLevel, restaurantId: d.restaurantId }, milder, otherRestaurantOk) : { allow: true as const };
+            if (!swap.allow) {
+              await logGuardrail(actor.id, "GENIE_MILDER_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, replacing: milder.dishId });
+              const result = { error: "NEEDS_PERSON_CHOICE", message: swap.reason };
+              results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+              toolCalls.push({ name: use.name, input: args, ok: false, result });
+              emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "milder than before" });
+              continue;
+            }
+          }
         }
         if (use.name === "add_to_cart") {
           const relaxed = decideRelaxedAdd(args.dish_id as string | undefined, relaxOffered);
@@ -839,6 +860,21 @@ async function restaurantOf(dishId: string) {
   } catch {
     return "";
   }
+}
+
+/**
+ * The dish "less spicy" is measured against: the one named (being removed), else the only dish in
+ * the cart, else its spiciest. With whether its restaurant has a milder dish that fits this person.
+ */
+async function milderReference(actor: Actor, limits: SessionLimits, dishId?: string): Promise<MilderRef | undefined> {
+  const cart = await viewCart(actor);
+  if (!cart.restaurant || !cart.items.length) return undefined;
+  const line = dishId ? cart.items.find((i) => i.dish_id === dishId.toUpperCase()) : [...cart.items].sort((a, b) => b.spice_level - a.spice_level)[0];
+  if (!line) return undefined;
+  const cat = await loadCatalogue();
+  const profile = { diet: stricterDiet(actor.diet, (limits.diet as Diet | undefined) ?? actor.diet), allergens: normaliseAllergens([...actor.allergens, ...(limits.avoidAllergens ?? [])]) };
+  const sameRestaurantHasMilder = (cat.dishesByRestaurant.get(cart.restaurant.restaurant_id) ?? []).some((d) => d.spiceLevel < line.spice_level && dishViolations(d, profile).length === 0);
+  return { dishId: line.dish_id, name: line.name, spiceLevel: line.spice_level, restaurantId: cart.restaurant.restaurant_id, restaurantName: cart.restaurant.name, sameRestaurantHasMilder };
 }
 
 /** For "double it": the dish's quantity in the cart now and twice that, if the message asks to double and the dish is there. */

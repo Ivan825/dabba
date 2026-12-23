@@ -450,3 +450,25 @@ describe("words that look like a rule but aren't", () => {
     ["dairy free please", { avoidAllergens: ["dairy"] }],
   ] as const)("%s still sets its limit", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
 });
+
+import { allowsOtherRestaurant, asksMilder, decideMilderSwap } from "@/agent/gates";
+
+describe("'something less spicy' is checked in code", () => {
+  const ref = { dishId: "D1", name: "Chicken 65", spiceLevel: 4, restaurantId: "R1", restaurantName: "Spice Hub 1", sameRestaurantHasMilder: true };
+  it("reads the request in English and Hinglish", () => {
+    for (const t of ["swap it for something less spicy", "make it milder", "not so spicy please", "thoda kam teekha", "kam mirch wala"]) expect(asksMilder(t), t).toBe(true);
+    for (const t of ["something spicy", "extra spicy", "less oily"]) expect(asksMilder(t), t).toBe(false);
+  });
+  it("refuses a dish as spicy or spicier, and allows a milder one", () => {
+    expect(decideMilderSwap({ name: "Paneer 65", spiceLevel: 4, restaurantId: "R1" }, ref, false).allow).toBe(false);
+    expect(decideMilderSwap({ name: "Kadai", spiceLevel: 5, restaurantId: "R1" }, ref, false).allow).toBe(false);
+    expect(decideMilderSwap({ name: "Dal", spiceLevel: 2, restaurantId: "R1" }, ref, false).allow).toBe(true);
+  });
+  it("stays at the same restaurant when it has a milder dish, unless the person asked for another", () => {
+    expect(decideMilderSwap({ name: "Dal", spiceLevel: 2, restaurantId: "R2" }, ref, false).allow).toBe(false);
+    expect(decideMilderSwap({ name: "Dal", spiceLevel: 2, restaurantId: "R2" }, ref, true).allow).toBe(true);
+    expect(decideMilderSwap({ name: "Dal", spiceLevel: 2, restaurantId: "R2" }, { ...ref, sameRestaurantHasMilder: false }, false).allow).toBe(true);
+    for (const t of ["from another restaurant", "anywhere is fine", "kahin aur se"]) expect(allowsOtherRestaurant(t), t).toBe(true);
+    expect(allowsOtherRestaurant("less spicy please")).toBe(false);
+  });
+});

@@ -485,3 +485,28 @@ export function tightenedLimits(
   const lowerTotal = after.maxTotal != null && (before.maxTotal == null || after.maxTotal < before.maxTotal) ? after.maxTotal : undefined;
   return { allergens, ...(diet ? { diet } : {}), ...(lowerTotal != null ? { lowerTotal } : {}) };
 }
+
+/** "Something less spicy", "make it milder", "thoda kam teekha": relative to the dish in the cart. */
+const MILDER = /\b(?:less|not too|not as|not so|thoda kam|kam)\s+(?:spicy|teekha|tikha|teekhi|hot)\b|\bmilder\b|\bless spice\b|\bkam mirch\b/;
+export const asksMilder = (text: string) => MILDER.test(norm(text));
+
+/** The person opened the door to another kitchen ("from another restaurant", "anywhere", "kahin aur se"). */
+const OTHER_RESTAURANT = /\b(?:another|other|different|any)\s+(?:restaurant|place|kitchen|hotel)\b|\bsomewhere else\b|\banywhere\b|\belsewhere\b|\bkahin aur\b|\bdoosr[ei]\s+(?:restaurant|jagah)\b/;
+export const allowsOtherRestaurant = (text: string) => OTHER_RESTAURANT.test(norm(text));
+
+export type MilderRef = { dishId: string; name: string; spiceLevel: number; restaurantId: string; restaurantName: string; sameRestaurantHasMilder: boolean };
+
+/**
+ * "Swap it for something less spicy": the dish added in its place must be milder than the one
+ * being replaced, checked in code. And it stays at the same restaurant when that restaurant has a
+ * milder dish that fits, unless the person asked for another one.
+ */
+export function decideMilderSwap(dish: { name: string; spiceLevel: number; restaurantId: string }, ref: MilderRef, otherRestaurantOk: boolean): { allow: true } | { allow: false; reason: string } {
+  if (dish.spiceLevel >= ref.spiceLevel) {
+    return { allow: false, reason: `Not added: the person asked for something less spicy than ${ref.name} (spice ${ref.spiceLevel}/5), and ${dish.name} is ${dish.spiceLevel}/5. Find a dish below ${ref.spiceLevel}/5, or tell them there isn't one and ask.` };
+  }
+  if (dish.restaurantId !== ref.restaurantId && ref.sameRestaurantHasMilder && !otherRestaurantOk) {
+    return { allow: false, reason: `Not added: ${ref.restaurantName} has milder dishes that fit this person, and they didn't ask for another restaurant. Swap within ${ref.restaurantName} (get_menu ${ref.restaurantId} with max_spice ${ref.spiceLevel - 1}), or ask before switching.` };
+  }
+  return { allow: true };
+}

@@ -103,6 +103,7 @@ const MUTATIONS: Mutation[] = [
     replace: "  if (false && madeStricter) {",
     also: { find: "  if (tightened.allergens.length || tightened.diet) await rememberSearchLimits(", replace: "  if (false) await rememberSearchLimits(" },
   },
+  { guard: "“Less spicy” swaps are milder, and stay at the restaurant when they can", file: "src/agent/genie.ts", find: '        if (use.name === "add_to_cart" && milder) {', replace: "        if (false && milder) {" },
   { guard: "A Yes button only confirms its own preview", file: "src/agent/gates.ts", find: "  if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;", replace: "" },
   { guard: "One Genie turn per conversation (a double-clicked Yes can't count twice)", file: "src/agent/genie.ts", find: "  if (rows.length) return true;", replace: "  return true;" },
   { guard: "Allergens and diet stated in a search bind the cart", file: "src/mcp/server.ts", find: "        await rememberSearchLimits(actor, { avoid_allergens: args.avoid_allergens, diet: args.diet, veg_only: args.veg_only });\n", replace: "" },

@@ -421,6 +421,22 @@ export function doubledQuantity(message: string, current: number): number | unde
   return Math.min(current * 2, 20);
 }
 
+const HALVING = /\b(halve (?:it|that|this|them|the order|my order)|half (?:of )?(?:it|that|them|as many|as much)|make it half|cut it in half|aadha kar(?: do|o)?|aadhe kar(?: do|o)?|aadha karna)\b/i;
+const ONE_LESS = /\b(one less|1 less|one fewer|minus one|remove one|take one (?:off|out)|reduce (?:it |that )?by one|ek kam(?: kar(?: do|o)?)?)\b(?!\s+(?:spicy|spice|hot|teekha|tikha|teekhi|oily|sweet|salty|mirch))/i;
+
+/**
+ * "Double it", "halve it", "one less": the line becomes that change of what is in the cart now,
+ * whatever number the model sends. "One less" of a single dish is left to the model (remove it,
+ * or did they mean something else?).
+ */
+export function relativeQuantity(message: string, current: number): number | undefined {
+  const doubled = doubledQuantity(message, current);
+  if (doubled) return doubled;
+  if (current >= 2 && HALVING.test(message)) return Math.max(1, Math.floor(current / 2));
+  if (current >= 2 && ONE_LESS.test(message)) return current - 1;
+  return undefined;
+}
+
 /**
  * A dish from a different restaurant than the one the person named, in the same turn that search
  * said the named one can't take the order (not on Twiggy, closed, another city). Waits for the
@@ -441,8 +457,10 @@ export function restaurantSwap(calls: readonly { name: string; ok?: boolean; res
 const DONT_ADD = /\b(?:don'?t|do not|dont|no need to|without)\s+(?:add|adding|order|ordering|put|putting|place|placing)\b|\b(?:add|order)\s+(?:mat|nahi|nahin|mat karo|mat karna)\b|\bmat\s+(?:add|order|daalo|dalo)\b|\b(?:nothing|not)\s+(?:in|to)\s+(?:the\s+)?cart\b|\bnot (?:ordering|buying) (?:yet|now|anything)\b/;
 const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|checking|curious|want to see|wanna see)\b|\b(?:sirf|bas)\s+(?:dikhao|dikha do|dikhana|batao|bata do)\b|\bjust (?:the )?options\b|\bwhat are (?:my|the) options\b/;
 const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do|mangao|order karo|kar do)\b/;
+/** "How much if I double it?", "what if I add a dessert", "kitna hoga agar…": a question about a change, not the change. */
+const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
 export function browseOnly(text: string): boolean {
   const t = norm(text);
-  if (DONT_ADD.test(t)) return true;
+  if (DONT_ADD.test(t) || ASKS_WHAT_IF.test(t)) return true;
   return JUST_LOOKING.test(t) && !WANTS_ADD.test(t.replace(JUST_LOOKING, " "));
 }

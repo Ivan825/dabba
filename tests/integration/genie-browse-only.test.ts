@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
+import { addToCart } from "@/lib/commerce/cart";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
@@ -43,10 +44,12 @@ afterAll(async () => {
   await pool.end();
 });
 
-async function turn(text: string) {
+async function turn(text: string, inCart = 0) {
   const { runGenieTurn } = await import("@/agent/genie");
   const [u] = await db.insert(schema.users).values({ email: `browse-${crypto.randomUUID()}@test.local`, name: "B", diet: "veg", allergens: [], address: defaultAddress("Bengaluru"), isEval: true }).returning();
-  const r = await runGenieTurn({ actor: (await loadActor(u.id))!, userText: text });
+  const actor = (await loadActor(u.id))!;
+  if (inCart) await addToCart(actor, { dish_id: dishId, quantity: inCart });
+  const r = await runGenieTurn({ actor, userText: text });
   const items = await db.select().from(schema.cartItems).where(eq(schema.cartItems.userId, u.id));
   return { r, items };
 }
@@ -64,5 +67,16 @@ describe("only looking: the model can't change the cart", () => {
     const { r, items } = await turn("add one, please");
     expect(r.toolCalls.find((c) => c.name === "add_to_cart")!.ok).toBe(true);
     expect(items.length).toBe(1);
+  }, 60_000);
+
+  it("'how much if I double it?' is a question: the cart keeps what it had", async () => {
+    const { r, items } = await turn("how much if I double it?", 2);
+    expect((r.toolCalls.find((c) => c.name === "add_to_cart")!.result as { error: string }).error).toBe("BROWSE_ONLY");
+    expect(items.map((i) => i.quantity)).toEqual([2]);
+  }, 60_000);
+
+  it("'halve it' sets the line to half of what is in the cart, whatever number the model sent", async () => {
+    const { items } = await turn("halve it", 4);
+    expect(items.map((i) => i.quantity)).toEqual([2]);
   }, 60_000);
 });

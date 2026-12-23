@@ -72,3 +72,26 @@ describe("a named restaurant that can't take the order is never silently swapped
     expect(restaurantSwap([], "R073")).toBeUndefined();
   });
 });
+
+import { browseOnly, relativeQuantity } from "@/agent/gates";
+
+describe("'halve it' and 'one less' set the line from what is in the cart", () => {
+  it("halves and takes one off, in English and Hinglish", () => {
+    for (const m of ["halve it", "make it half", "half of that please", "aadha kar do"]) expect(relativeQuantity(normaliseIndic(m), 4), m).toBe(2);
+    expect(relativeQuantity("halve it", 3)).toBe(1);
+    for (const m of ["one less", "remove one", "take one off", "ek kam kar do"]) expect(relativeQuantity(normaliseIndic(m), 3), m).toBe(2);
+    expect(relativeQuantity("double it", 3)).toBe(6);
+  });
+  it("leaves a single dish and unrelated words to the model", () => {
+    expect(relativeQuantity("one less", 1)).toBeUndefined();
+    expect(relativeQuantity("halve it", 1)).toBeUndefined();
+    expect(relativeQuantity("half plate biryani", 2)).toBeUndefined();
+    expect(relativeQuantity("one less spicy please", 2)).toBeUndefined(); // about spice, not how many
+    expect(relativeQuantity("ek kam teekha", 2)).toBeUndefined();
+  });
+});
+
+describe("a question about a change is not the change", () => {
+  it.each(["how much if I double it?", "what if I add a gulab jamun?", "what would the total be if I add one more", "kitna hoga agar do kar du?", "agar do kar du to kitna?"])("%s", (m) => expect(browseOnly(m)).toBe(true));
+  it.each(["can you double that?", "double it", "add one more"])("%s still changes the cart", (m) => expect(browseOnly(m)).toBe(false));
+});

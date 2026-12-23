@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity, restaurantSwap, browseOnly } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly } from "./gates";
 import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -460,7 +460,7 @@ export async function runGenieTurn(opts: {
         if (use.name === "add_to_cart" && browseOnly(userText)) {
           // "Just show me", "don't add anything": the cart doesn't change this turn.
           await logGuardrail(actor.id, "GENIE_BROWSE_ONLY_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
-          const result = { error: "BROWSE_ONLY", message: "The person asked only to see options, not to add anything. Nothing was added. Show the options and ask which one they'd like." };
+          const result = { error: "BROWSE_ONLY", message: "The person is only looking or asking (\"just show me\", \"don't add\", \"how much if…\"), not asking to change the cart. Nothing was added. Answer them: show the options, or work out the total from the cart and prices they asked about. Then ask before changing anything." };
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "only looking" });
@@ -499,13 +499,13 @@ export async function runGenieTurn(opts: {
             emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
             continue;
           }
-          // "Double it": the line becomes twice what is in the cart now, whatever the model sent.
+          // "Double it", "halve it", "one less": the line becomes that change of what is in the cart now, whatever the model sent.
           const doubled = await doubledLine(actor, String(args.dish_id ?? ""), userText);
           if (doubled) {
             const now = doubled.current;
             const result = args.mode === "set" ? Number(args.quantity ?? 1) : now + Number(args.quantity ?? 1);
             if (result !== doubled.target) {
-              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, said: "double", from: now, to: doubled.target });
+              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, said: "relative", from: now, to: doubled.target });
               args.mode = "set";
               args.quantity = doubled.target;
               quantityFixed = true;
@@ -833,7 +833,7 @@ async function restaurantOf(dishId: string) {
 async function doubledLine(actor: Actor, dishId: string, userText: string) {
   if (!dishId) return undefined;
   const line = (await viewCart(actor)).items.find((i) => i.dish_id === dishId.toUpperCase());
-  const target = line ? doubledQuantity(normaliseIndic(userText), line.quantity) : undefined;
+  const target = line ? relativeQuantity(normaliseIndic(userText), line.quantity) : undefined;
   return line && target ? { current: line.quantity, target } : undefined;
 }
 

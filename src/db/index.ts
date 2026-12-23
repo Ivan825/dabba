@@ -14,6 +14,9 @@ function makePool() {
   return new Pool({
     connectionString: url,
     max: isLocal ? 10 : 5,
+    // Never wait forever for a connection: a request that can't get one fails (and its
+    // transaction rolls back) instead of hanging the instance.
+    connectionTimeoutMillis: 10_000,
     ssl: isLocal ? undefined : true,
   });
 }

@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { randomBytes } from "node:crypto";
 import { newId, sha256 } from "@/lib/ids";
-import { sha256b64, signCheckout, signReceipt } from "@/lib/receipts";
+import { sha256b64, signCheckout, signingKeyReady, signReceipt } from "@/lib/receipts";
 import { normaliseAllergens } from "@/lib/safety";
 
 const ISSUER = () => (process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app");
@@ -151,6 +151,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     );
   }
 
+  await signingKeyReady(); // the receipt is signed inside the transaction below
   const result = await db.transaction(async (tx) => {
     // Lock the confirmation so two concurrent calls cannot both use it.
     const [c] = await tx
@@ -209,7 +210,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       }
     }
     const t = totals(lines, restaurant, actor.address);
-    await checkOrder(actor, c.total, "place_order");
+    await checkOrder(actor, c.total, "place_order", new Date(), tx);
 
     // Above ₹2,000 the server itself asks twice. Every other check has passed by now, so the
     // person is never asked a second time for an order that couldn't be placed anyway.

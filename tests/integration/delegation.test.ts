@@ -60,6 +60,19 @@ describe("per-assistant limits", () => {
     expect(await code(previewOrder(a))).toBe("DELEGATION_LIMIT");
   });
 
+  it("20 place_order calls at once by an assistant with a daily limit: one order, and none hangs", async () => {
+    // Each call holds a pooled connection while it waits for the confirmation's lock; the daily
+    // spend query must run on the lock holder's own transaction, or the pool runs dry and every
+    // call waits forever.
+    const a = await assistant({ dailySpend: 5000 });
+    const { d } = await openDish((p) => p > 100 && p < 300);
+    await addToCart(a, { dish_id: d.id });
+    const p = await previewOrder(a);
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => placeOrder(a, { confirmation_id: p.confirmation_id })));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await db.select().from(schema.orders).where(eq(schema.orders.userId, a.id))).toHaveLength(1);
+  });
+
   it("counts spend over a rolling 24 hours, not since midnight", async () => {
     const a = await assistant({ dailySpend: 600 });
     const { d } = await openDish((p) => p > 320 && p < 400);

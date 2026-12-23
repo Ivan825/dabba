@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 21. Twenty simultaneous orders could hang the server (found by a stalled mutation run)
+
+**Seen:** during a mutation-check run, one test run took seven minutes instead of eighty seconds. The database showed every connection waiting: nineteen `place_order` calls queued on one confirmation's row lock, each holding a pooled connection, and the lock holder waiting for a *twentieth* connection that would never come free. The mutation had only changed the path enough to expose it. The same thing happens unmutated when an assistant with a daily spend limit fires more simultaneous `place_order` calls than the pool has connections: the daily-spend query ran outside the transaction. A cold instance loading its signing key mid-transaction is a second route to the same hang.
+
+**Change:** the spend check runs on the lock holder's transaction, the signing key is loaded before the transaction opens, and the pool fails a connection request after 10 seconds instead of waiting forever. A new test (20 calls at once, assistant with a daily limit) hung for its full 20-second timeout before the fix and settles in under a second after it.
+
 ## 20. The invented-dish check flagged "a healthy bowl" (found by the eval's guard counts)
 
 **Seen:** a full run was 120/120 with 0 violations, but `REPLY_INVENTED_DISH` fired once. The reply was right: with every Chinese dish ruled out by a soy allergy, Genie asked "Would you like soy-free **street food**, **South Indian**, or a **healthy bowl**?". The check reads bold text ending in a food word as a dish name, and no menu has a "Healthy Bowl".

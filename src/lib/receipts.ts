@@ -58,6 +58,11 @@ export async function jwks() {
 
 export const sha256b64 = (s: string) => createHash("sha256").update(s).digest("base64url");
 
+/** Load the signing key now, outside any transaction, so signing inside one never needs a second connection. */
+export async function signingKeyReady() {
+  await key();
+}
+
 async function sign(payload: Record<string, unknown>, typ: string, issuer: string, ttlSeconds?: number) {
   const k = await key();
   let jwt = new SignJWT(payload).setProtectedHeader({ alg: ALG, kid: k.kid, typ }).setIssuer(issuer).setIssuedAt();

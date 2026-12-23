@@ -6,7 +6,7 @@
  */
 import { inr } from "@/lib/money";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
-import { db, schema } from "@/db";
+import { db, schema, type Db, type Tx } from "@/db";
 import { CommerceError } from "./errors";
 import { logGuardrail, type Actor } from "./users";
 
@@ -38,7 +38,11 @@ export async function checkCuisine(a: Actor, cuisine: string, tool: string) {
 }
 
 /** May this assistant place an order of this total now? Checked at preview and again at place. */
-export async function checkOrder(a: Actor, total: number, tool: string, now = new Date()) {
+/**
+ * `exec` is the caller's transaction when there is one: a query on a second pooled connection
+ * while the transaction holds a lock others are queued on can exhaust the pool (see placeOrder).
+ */
+export async function checkOrder(a: Actor, total: number, tool: string, now = new Date(), exec: Db | Tx = db) {
   const d = a.delegation;
   if (!d) return;
   const l = d.limits;
@@ -56,7 +60,7 @@ export async function checkOrder(a: Actor, total: number, tool: string, now = ne
     if (!inside) await refuse("DELEGATION_HOURS", `${d.label} may only place orders between ${from}:00 and ${to}:00 IST.`);
   }
   if (l.dailySpend) {
-    const [{ spent }] = await db
+    const [{ spent }] = await exec
       .select({ spent: sql<number>`coalesce(sum(${schema.orders.total}), 0)::int` })
       .from(schema.orders)
       // A rolling 24 hours, not since midnight: otherwise an assistant could spend the whole

@@ -46,6 +46,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      # 180 labelled searches through the real search code: fails if any unsafe dish is shown.
+      - name: Search quality
+        run: DABBA_CLOCK_IST=19:30 pnpm evals:search
       - run: pnpm build
       # The red team attacks the built server over HTTP, as an outside client would. Any attack
       # that gets through, or any legitimate flow that breaks, fails the build. The order clock

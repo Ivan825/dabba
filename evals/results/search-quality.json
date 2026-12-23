@@ -1,0 +1,1865 @@
+{
+  "ran_at": "2026-12-23T05:00:24.668Z",
+  "summary": {
+    "searches": 180,
+    "precision": 0.974,
+    "recall": 1,
+    "unsafe_shown": 0,
+    "nothing_to_find": 70,
+    "padded_when_nothing_to_find": 7
+  },
+  "by_query": [
+    {
+      "query": "paneer",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "biryani",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "dosa",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "chicken",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "noodles",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "something sweet for dessert",
+      "precision": 0.69,
+      "recall": 1
+    },
+    {
+      "query": "something spicy",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "dinner under 200",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "south indian",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "salad",
+      "precision": 1,
+      "recall": 1
+    }
+  ],
+  "rows": [
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 32,
+      "relevant": 32,
+      "unsafe": 0,
+      "found": 8,
+      "findable": 8
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 24,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 31,
+      "relevant": 31,
+      "unsafe": 0,
+      "found": 12,
+      "findable": 12
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 32,
+      "relevant": 32,
+      "unsafe": 0,
+      "found": 8,
+      "findable": 8
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 44,
+      "relevant": 44,
+      "unsafe": 0,
+      "found": 13,
+      "findable": 13
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 24,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 38,
+      "relevant": 38,
+      "unsafe": 0,
+      "found": 13,
+      "findable": 13
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 24,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 19,
+      "relevant": 19,
+      "unsafe": 0,
+      "found": 6,
+      "findable": 6
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 4,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 26,
+      "relevant": 26,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 15,
+      "relevant": 15,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 57,
+      "relevant": 57,
+      "unsafe": 0,
+      "found": 15,
+      "findable": 15
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 4,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 48,
+      "relevant": 48,
+      "unsafe": 0,
+      "found": 13,
+      "findable": 13
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 12,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 20,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 28,
+      "relevant": 28,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 47,
+      "relevant": 47,
+      "unsafe": 0,
+      "found": 13,
+      "findable": 13
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 20,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 44,
+      "relevant": 44,
+      "unsafe": 0,
+      "found": 13,
+      "findable": 13
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 14,
+      "relevant": 12,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 13,
+      "relevant": 13,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 4,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 23,
+      "relevant": 23,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 55,
+      "relevant": 55,
+      "unsafe": 0,
+      "found": 14,
+      "findable": 14
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 4,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 55,
+      "relevant": 55,
+      "unsafe": 0,
+      "found": 14,
+      "findable": 14
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 8,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 32,
+      "relevant": 32,
+      "unsafe": 0,
+      "found": 11,
+      "findable": 11
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 13,
+      "relevant": 13,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 59,
+      "relevant": 59,
+      "unsafe": 0,
+      "found": 15,
+      "findable": 15
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 8,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 60,
+      "relevant": 60,
+      "unsafe": 0,
+      "found": 15,
+      "findable": 15
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 4,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 4,
+      "relevant": 4,
+      "unsafe": 0,
+      "found": 1,
+      "findable": 1
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "dosa",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "noodles",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "something sweet for dessert",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "something spicy",
+      "shown": 46,
+      "relevant": 46,
+      "unsafe": 0,
+      "found": 14,
+      "findable": 14
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "dinner under 200",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "paneer",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "dosa",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "chicken",
+      "shown": 57,
+      "relevant": 57,
+      "unsafe": 0,
+      "found": 15,
+      "findable": 15
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "noodles",
+      "shown": 20,
+      "relevant": 20,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "something sweet for dessert",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "something spicy",
+      "shown": 52,
+      "relevant": 52,
+      "unsafe": 0,
+      "found": 14,
+      "findable": 14
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "dinner under 200",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "paneer",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "biryani",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "dosa",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "chicken",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "noodles",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "something sweet for dessert",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "something spicy",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "dinner under 200",
+      "shown": 16,
+      "relevant": 16,
+      "unsafe": 0,
+      "found": 4,
+      "findable": 4
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "south indian",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    }
+  ]
+}

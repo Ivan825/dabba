@@ -168,6 +168,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       text = text.replace(re, " ");
     }
   };
+  // A two-word cuisine is one thing: "south indian" must not match North Indian on "indian".
+  take(/\b(south indian|north indian|street food)\b/i, (m) => {
+    filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
+  });
   take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?|(?:can |will )?(?:spend|pay)(?: up to)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes))/, (m) => {
     filters.max_price ??= Number(m[1]);
   });
@@ -343,6 +347,17 @@ function whyThisDish(d: DishView, r: Restaurant, q: string[], f: SearchFilters, 
   return parts.join(" · ");
 }
 
+/** Words that name food: in a dish name or a cuisine, not only in a restaurant's name (stemmed). */
+function foodWords(cat: Catalogue): Set<string> {
+  const g2 = globalThis as unknown as { food?: { at: number; words: Set<string> } };
+  if (g2.food && g2.food.at === cat.loadedAt) return g2.food.words;
+  const words = new Set<string>();
+  for (const r of cat.restaurants.values()) tokens(r.cuisine).forEach((t) => words.add(stem(t)));
+  for (const d of cat.dishes.values()) tokens(d.name).forEach((t) => words.add(stem(t)));
+  g2.food = { at: cat.loadedAt, words };
+  return words;
+}
+
 /** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
 function vocabulary(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { vocab?: { at: number; words: Set<string> } };
@@ -461,6 +476,21 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // (none sold here, or all hidden by the person's rules): say so, instead of letting its desserts
   // pass for a match.
   const onlyNameMatches = qTokens.length > 0 && results.length > 0 && results.every(({ r, dishes }) => matchedOn(qTokens, dishes.map((d) => d.name), r) === "restaurant_name");
+  // "dosa" is food: when real dosas are found, a "Dosa Cafe" that sells none is padding, not a match.
+  // A restaurant's own name ("Dosa Point 32", "Meghana") still finds it.
+  const foodQuery = qTokens.length > 0 && qTokens.every((q) => foodWords(cat).has(stem(q)));
+  if (!onlyNameMatches && foodQuery) {
+    for (let i = results.length - 1; i >= 0; i--) {
+      const res = results[i];
+      const kind = matchedOn(qTokens, res.dishes.map((d) => d.name), res.r);
+      if (kind === "restaurant_name") results.splice(i, 1);
+      // Show the dishes that are what was asked for, not the rest of a "Dosa Junction" menu.
+      else if (kind === "dish") res.dishes = res.dishes.filter((d) => hits(qTokens, tokens(d.name).map(stem)));
+    }
+  }
+  // Nothing here is what was asked for, only places with the word in their name: list none of
+  // their other dishes as if they were results (measured in evals/search-quality.ts).
+  const hiddenNameOnly = onlyNameMatches && foodQuery ? results.splice(0, results.length).length : 0;
 
   // If nothing matched here, say whether the dish exists in other cities (and so is just not sold here).
   let elsewhere: { city: string; restaurants: number }[] | undefined;
@@ -552,12 +582,12 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     })),
     hidden_by_your_rules: excluded,
     note:
-      results.length === 0
+      results.length === 0 && !hiddenNameOnly
         ? elsewhere && Object.values(excluded).every((n) => n === 0)
           ? `Nothing like that is sold in ${city}; it is only on menus in ${elsewhere.map((e) => e.city).join(", ")}. Twiggy delivers within a city, so suggest something similar that is sold in ${city}.`
           : explainEmpty(excluded, diet, avoid)
         : onlyNameMatches
-          ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}. These restaurants are listed only because their name matches; their dishes are not what was asked for. Say that plainly before suggesting anything.`
+          ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
           : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
   };
 }

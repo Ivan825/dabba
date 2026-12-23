@@ -283,8 +283,8 @@ describe("a search that only matched a restaurant's name says so", () => {
     for (const diet of ["veg", "nonveg"] as const) {
       const s = await searchRestaurants(await makeUser(diet), { query: "biryani" });
       expect(s.no_dish_matches_query).toBe(true);
-      expect(s.restaurants.every((r) => r.matched_on === "restaurant_name")).toBe(true);
-      expect(s.note).toMatch(/only because their name matches/);
+      expect(s.restaurants).toEqual([]); // a "Biryani Express" selling no biryani is not listed as a result
+      expect(s.note).toMatch(/only have the word in their name and were left out/);
       expect(s.not_sold_here_but_in?.map((e) => e.city)).toEqual(expect.arrayContaining(["Mumbai", "Hyderabad"]));
     }
   });
@@ -295,7 +295,8 @@ describe("a search that only matched a restaurant's name says so", () => {
     expect(s.restaurants[0].matched_on).toBe("dish");
     const c = await searchRestaurants(await makeUser("veg"), { query: "south indian" });
     expect(c.no_dish_matches_query).toBeUndefined();
-    expect(c.restaurants.some((r) => r.matched_on === "cuisine" || r.matched_on === "dish")).toBe(true);
+    expect(c.restaurants.length).toBeGreaterThan(0);
+    expect(c.restaurants.every((r) => r.cuisine === "South Indian")).toBe(true); // not North Indian on "indian"
   });
 });
 

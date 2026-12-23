@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { count } from "drizzle-orm";
-import { GENIE_MODEL } from "@/agent/genie";
+import { GENIE_MODEL, compatModelActive } from "@/agent/genie";
+import { COMPAT, compatComplete, compatConfigured } from "@/agent/openai-compat";
 import { db, schema } from "@/db";
 import { json } from "@/lib/http";
 
@@ -10,7 +11,7 @@ import { json } from "@/lib/http";
  * `?deep=1` also checks the database and that the catalogue is seeded.
  */
 export async function GET(req: Request) {
-  const base = { ok: true, genie: !!process.env.ANTHROPIC_API_KEY, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev" };
+  const base = { ok: true, genie: !!process.env.ANTHROPIC_API_KEY || compatConfigured(), version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev" };
   const params = new URL(req.url).searchParams;
   if (params.get("model") === "1") return json({ ...base, ...(await modelProbe()) });
   if (params.get("deep") !== "1") return json(base);
@@ -41,11 +42,13 @@ function dbPlace() {
 const PROBE_TTL_MS = 30 * 60_000;
 const g = globalThis as unknown as { modelProbe?: { at: number; result: { model_ok: boolean; model_ms?: number; model_error?: string } } };
 async function modelProbe() {
-  if (!process.env.ANTHROPIC_API_KEY) return { model_ok: false, model_error: "no API key" };
-  if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, model: GENIE_MODEL, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };
+  if (!process.env.ANTHROPIC_API_KEY && !compatConfigured()) return { model_ok: false, model_error: "no API key" };
+  if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };
   const started = Date.now();
   let result: { model_ok: boolean; model_ms?: number; model_error?: string };
+  let model = GENIE_MODEL;
   try {
+    if (compatModelActive()) throw new Error("use the OpenAI-compatible model");
     const msg = await new Anthropic({ timeout: 20_000, maxRetries: 0 }).messages.create({
       model: GENIE_MODEL,
       max_tokens: 64,
@@ -56,7 +59,18 @@ async function modelProbe() {
   } catch (e) {
     result = { model_ok: false, model_error: (e as Error).name };
   }
-  g.modelProbe = { at: Date.now(), result };
-  return { ...result, model: GENIE_MODEL, cached: false, checked_at: new Date(g.modelProbe.at).toISOString() };
+  // Genie switches to the OpenAI-compatible model when Anthropic can't be used: check that one too.
+  if (!result.model_ok && compatConfigured()) {
+    model = COMPAT().model;
+    const t0 = Date.now();
+    try {
+      const r = await compatComplete({ system: "Reply with the single word: ok", messages: [{ role: "user", content: "ok?" }], tools: [], maxTokens: 16 });
+      result = { model_ok: r.content.some((b) => b.type === "text"), model_ms: Date.now() - t0 };
+    } catch (e) {
+      result = { model_ok: false, model_error: `${(e as Error).message}`.slice(0, 80) };
+    }
+  }
+  g.modelProbe = { at: Date.now(), result: { ...result, model } as typeof result };
+  return { ...g.modelProbe.result, cached: false, checked_at: new Date(g.modelProbe.at).toISOString() };
 }
 

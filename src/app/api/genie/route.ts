@@ -1,4 +1,5 @@
 import { runGenieTurn, type GenieEvent } from "@/agent/genie";
+import { compatConfigured } from "@/agent/openai-compat";
 import { currentLang } from "@/lib/i18n/server";
 import { requestActor } from "@/lib/api";
 import { rateLimit } from "@/lib/auth";
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
           controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
         } catch {}
       };
-      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal, voice: voice === true, ...(typeof confirms === "string" ? { confirms: confirms.slice(0, 64) } : {}), basicOnly: !process.env.ANTHROPIC_API_KEY, lang });
+      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal, voice: voice === true, ...(typeof confirms === "string" ? { confirms: confirms.slice(0, 64) } : {}), basicOnly: !process.env.ANTHROPIC_API_KEY && !compatConfigured(), lang });
       controller.close();
     },
   });

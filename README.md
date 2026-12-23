@@ -165,6 +165,8 @@ pnpm typecheck
 pnpm evals       # end-to-end evals over the 40 sample intents (needs ANTHROPIC_API_KEY)
 ```
 
+**A second model provider.** Genie can also run on any OpenAI-compatible chat API: Google Gemini through AI Studio (which has a free tier), Groq, OpenRouter and so on. Set `LLM_API_KEY`, `LLM_MODEL` and, for providers other than Gemini, `LLM_BASE_URL` ([`.env.example`](.env.example)). Genie switches to it on its own when Anthropic refuses a request for billing (a key that's out of credit), and stays on it for 30 minutes. It always uses it with `GENIE_PROVIDER=compat`, or when no Anthropic key is set. Only the model changes ([`src/agent/openai-compat.ts`](src/agent/openai-compat.ts) converts the conversation and tools both ways). The same 8 tools, code gates, reply checks and stored history apply, and a test proves it: Anthropic returns "credit balance too low", Genie finishes the turn on the other model, and the person's allergen and diet rules still hold. Website translation falls back the same way. The published eval numbers are for Claude; runs on another provider save separately.
+
 ## Test logins and tokens
 
 | Account | Password | Profile |

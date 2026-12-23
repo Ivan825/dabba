@@ -9,6 +9,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Dish cards follow the reply**: they show the dish Genie names for each restaurant (nearest to the restaurant's name, exact size first), in the order it names them. Before, they showed each restaurant's first search match even when Genie recommended something else.
 - **Chips for "X, or would you like Y?"**: "Should I add the noodles, or would you like to try a different dish?" gave chips "noodles" and "or would you". It now offers "Yes" and "Try a different dish".
 
+### Added
+- **A second model provider for Genie and translation**: any OpenAI-compatible chat API (Gemini via AI Studio, Groq, OpenRouter), set with `LLM_API_KEY`, `LLM_MODEL` and `LLM_BASE_URL`. Genie switches to it when Anthropic refuses for billing, finishes the step there, and stays on it for 30 minutes. Same tools, gates, checks and history. `/api/health?model=1` probes whichever model is in use. Tests use fake APIs on localhost: a "credit balance too low" from Anthropic → the turn completes on the other model with the person's allergen and diet rules applied.
+
 ### Changed
 - **Genie runs on Claude Sonnet 5.5; website translation on Claude Haiku 5.5.** Opus 5.5 cost twice as much per token as Sonnet, and the rules don't depend on the model (Sonnet scored 40/40, 0 violations on the same intents). The production default now publishes evals (`DEFAULT_GENIE_MODEL`); `/api/health?model=1` names the model in use. Haiku runs without server-side fallbacks (a refusal keeps the English).
 

@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { compatComplete, compatConfigured, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
 import { normaliseIndic } from "@/lib/hindi";
 import { ENGLISH_NAME, translate, type Lang } from "@/lib/i18n/dictionary";
 import { inr } from "@/lib/money";
@@ -68,6 +69,61 @@ export type TurnResult = {
   /** Set when the model provider failed (rate limit, outage), so evals can tell it from an agent mistake. */
   infraError?: string;
 };
+
+type StepMessage = { content: Anthropic.Beta.Messages.BetaContentBlock[]; stop_reason: string | null; usage: Parameters<typeof addUsage>[1] };
+
+/**
+ * One model reply. Anthropic by default; the OpenAI-compatible model (openai-compat.ts) when that
+ * is chosen or Anthropic has just refused for billing, in which case this same step is retried there.
+ */
+async function modelStep(a: {
+  messages: BetaMessageParam[];
+  tools: BetaToolUnion[];
+  signal?: AbortSignal;
+  show: (delta: string) => void;
+  onCompat: () => void;
+  noTextYet: () => boolean;
+}): Promise<StepMessage> {
+  if (!compatModelActive()) {
+    try {
+      const stream = client().beta.messages.stream(
+        {
+          model: GENIE_MODEL,
+          max_tokens: 8000,
+          system: GENIE_SYSTEM,
+          tools: a.tools,
+          messages: a.messages,
+          cache_control: { type: "ephemeral" },
+          output_config: { effort: EFFORT },
+          betas: BETAS,
+          ...(GENIE_MODEL.startsWith("claude-opus-5") || GENIE_MODEL.startsWith("claude-sonnet-5-5") ? { fallbacks: "default" as const } : {}),
+        },
+        { signal: a.signal },
+      );
+      stream.on("text", a.show);
+      return await stream.finalMessage();
+    } catch (e) {
+      // Out of credit or key refused: use the other model for a while, starting with this step.
+      if (!(a.noTextYet() && billingProblem(e) && compatConfigured())) throw e;
+      anthropicDownUntil = Date.now() + 30 * 60_000;
+    }
+  }
+  a.onCompat();
+  const reply = await compatComplete({ system: GENIE_SYSTEM, messages: a.messages as unknown as CompatMsg[], tools: a.tools as unknown as CompatTool[], signal: a.signal });
+  const text = reply.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
+  if (text) a.show(text);
+  return reply as unknown as StepMessage;
+}
+
+/** Anthropic refused for billing or credentials (credit used up, key revoked): not worth retrying for a while. */
+function billingProblem(e: unknown) {
+  return e instanceof Anthropic.APIError && (e.status === 401 || e.status === 402 || e.status === 403 || (e.status === 400 && /credit balance|billing/i.test(e.message)));
+}
+let anthropicDownUntil = 0;
+/** Use the OpenAI-compatible model: chosen, no Anthropic key, or Anthropic recently refused for billing. */
+export function compatModelActive() {
+  return compatConfigured() && (process.env.GENIE_PROVIDER === "compat" || !process.env.ANTHROPIC_API_KEY || anthropicDownUntil > Date.now());
+}
 
 let anthropic: Anthropic | null = null;
 function client() {
@@ -220,6 +276,7 @@ export async function runGenieTurn(opts: {
   const usage = emptyUsage();
   const toolCalls: TurnResult["toolCalls"] = [];
   let finalText = "";
+  let usedCompat = false;
   // A reply written by code from the database (the model failed): nothing in it to check against the model.
   let codeWrote = false;
   let placedOrderId: string | undefined;
@@ -350,28 +407,14 @@ export async function runGenieTurn(opts: {
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
       if (signal?.aborted) break;
-      const stream = client().beta.messages.stream(
-        {
-          model: GENIE_MODEL,
-          max_tokens: 8000,
-          system: GENIE_SYSTEM,
-          tools,
-          messages,
-          cache_control: { type: "ephemeral" },
-          output_config: { effort: EFFORT },
-          betas: BETAS,
-          ...(GENIE_MODEL.startsWith("claude-opus-5") || GENIE_MODEL.startsWith("claude-sonnet-5-5") ? { fallbacks: "default" as const } : {}),
-        },
-        { signal },
-      );
       let stepText = "";
       const redactor = tokenRedactor();
-      stream.on("text", (delta) => {
+      const show = (delta: string) => {
         const shown = redactor.push(delta);
         stepText += shown;
         if (shown) emit({ type: "text", delta: shown });
-      });
-      const message = await stream.finalMessage();
+      };
+      const message = await modelStep({ messages, tools, signal, show, onCompat: () => (usedCompat = true), noTextYet: () => !stepText });
       const rest = redactor.end();
       if (rest) {
         stepText += rest;
@@ -677,7 +720,8 @@ export async function runGenieTurn(opts: {
     await logGuardrail(actor.id, "UNCHECKED_ALLERGEN_SAID", "genie", { allergens: missing });
   }
 
-  const usd = costUsd(GENIE_MODEL, usage);
+  // The OpenAI-compatible model runs on a free tier: no API spend to count.
+  const usd = usedCompat ? 0 : costUsd(GENIE_MODEL, usage);
   await recordSpend(actor.id, usage, usd);
   const ms = Date.now() - started;
   emit({ type: "done", usage, costUsd: usd, ms, toolCalls: toolCalls.length });

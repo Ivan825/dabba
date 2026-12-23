@@ -189,7 +189,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
   });
-  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?|(?:can |will )?(?:spend|pay)(?: up to)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes))/, (m) => {
+  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?|(?:can |will )?(?:spend|pay)(?: up to)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl))/, (m) => {
     filters.max_price ??= Number(m[1]);
   });
   take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => {
@@ -211,6 +211,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
     filters.min_spice ??= 4;
   });
+  // "Non veg", "I'm not vegetarian", "no veg food": the opposite of a veg request, and never a rule.
+  take(/\bnon[ -]?(?:veg|vegetarian|veggie)\b|\b(?:not|no|nahi|nahin)\s+(?:a\s+|pure\s+)?(?:veg|vegetarian|veggie)\b|\b(?:veg|vegetarian)\s+(?:nahi|nahin|nahi hoon|nahi hai)\b/, () => {});
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
     filters.veg_only ??= true;
   });

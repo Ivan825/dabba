@@ -425,3 +425,28 @@ describe("'do' as two is a quantity, not a yes", () => {
   it.each(["haan do kar do", "ok do kar do", "do kar do", "haan, do bhej do", "do plate chahiye"])("%s is not a yes", (t) => expect(isAffirmative(t)).toBe(false));
   it.each(["haan kar do", "haan ji kar do", "kar do", "haan de do", "theek hai kar do"])("%s is still a yes", (t) => expect(isAffirmative(t)).toBe(true));
 });
+
+describe("words that look like a rule but aren't", () => {
+  it.each([
+    "non veg food please",
+    "nonveg thali",
+    "non-veg biryani",
+    "I'm not vegetarian",
+    "veg nahi hoon",
+    "something within 300 metres",
+    "a restaurant within 2 km",
+    "250 grams paneer",
+    "rated above 4",
+    "for 3 people",
+    "I don't mind peanuts",
+    "no rush",
+    "peanut butter toast",
+  ])("%s sets no limit", (t) => expect(limitsFromMessage(t)).toEqual({}));
+
+  it.each([
+    ["pure veg please", { diet: "veg" }],
+    ["veg food under 300", { maxTotal: 300, diet: "veg" }],
+    ["under 250 for 2 people", { maxTotal: 250 }],
+    ["dairy free please", { avoidAllergens: ["dairy"] }],
+  ] as const)("%s still sets its limit", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
+});

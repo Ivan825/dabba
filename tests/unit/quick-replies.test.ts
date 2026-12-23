@@ -7,6 +7,9 @@ describe("a yes, or the other question's suggestion", () => {
     expect(quickReplies("Shall I place it, or do you want to change something?")).toEqual(["Yes", "Change something"]);
     expect(quickReplies("Should I add it, or would you like me to look for something milder?")).toEqual(["Yes", "Look for something milder"]);
   });
+  it("an offer, or another plan: both as chips (live reply, 23 Dec)", () => {
+    expect(quickReplies("Would you like the noodles, or shall I look for other Chinese dishes?")).toEqual(["The noodles", "Look for other Chinese dishes"]);
+  });
   it("still splits real alternatives", () => {
     expect(quickReplies("Would you like the dosa or the idli?")).toEqual(["dosa", "idli"]);
   });

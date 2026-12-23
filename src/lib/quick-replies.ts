@@ -32,6 +32,15 @@ export function quickReplies(reply: string): string[] {
   const fromList = items.length ? ok(items.map((i) => i.split(/\s[–—-]\s|:\s/)[0])) : null;
   if (fromList) return fromList;
 
+  // "Should I add the noodles, or would you like to try a different dish?": a yes, or the other
+  // question's own suggestion ("Try a different dish"), never a chip cut out of the second question.
+  const either = last.match(/^(.*?),?\s+or\s+(?:would you (?:like|prefer|rather)(?: me)?(?: to)?|do you want(?: me)?(?: to)?|should i|shall i|want me to|would you)\s+(.+?)\?$/i);
+  if (either && /\b(shall|should|want me to|would you like me to|can i)\b/i.test(either[1])) {
+    const other = clean(either[2]);
+    const alt = other.split(/\s+/).length <= 6 && other.length <= 40 ? other.charAt(0).toUpperCase() + other.slice(1) : "Something else";
+    return ["Yes", alt];
+  }
+
   // "…, the dosa or the idli?"
   const q = last.replace(/^.*?\b(would you like|would you prefer|do you want|(?:shall|should) i (?:get|go with|add|order)|go with|prefer|want)\b\s*/i, "").replace(/\?$/, "");
   if (/\bor\b/i.test(q) && !/\bor (something|anything|else|not)\b/i.test(q)) {

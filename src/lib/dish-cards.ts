@@ -6,7 +6,20 @@
 export type DishCard = { dishId: string; name: string; restaurant: string; price: number; eta: number; rating?: number; why?: string };
 type Trace = { name: string; ok?: boolean; result?: unknown };
 
-export function dishCardsFrom(tools: Trace[], max = 3): DishCard[] {
+/**
+ * Where the reply names a dish: its full name ("Masala Dosa (Large)") counts before its base name
+ * ("masala dosa"). Infinity when the reply doesn't name it.
+ */
+function mentioned(reply: string, name: string): number {
+  const said = reply.toLowerCase();
+  const full = said.indexOf(name.toLowerCase());
+  if (full >= 0) return full;
+  const base = said.indexOf(name.replace(/(\s*\([^)]*\))+\s*$/, "").toLowerCase());
+  return base >= 0 ? base + 0.5 : Infinity;
+}
+
+/** Cards follow the reply: the dishes it names, in the order it names them, then the search's order. */
+export function dishCardsFrom(tools: Trace[], max = 3, reply = ""): DishCard[] {
   const search = [...tools].reverse().find((t) => t.name === "search_restaurants" && t.ok);
   type Alt = { dish_id: string; name: string; restaurant: string; price: number; eta_minutes: number; why?: string; relaxes?: string };
   const result = search?.result as
@@ -17,7 +30,7 @@ export function dishCardsFrom(tools: Trace[], max = 3): DishCard[] {
   // or the closest ones if they relax a price or time limit, which the card says).
   if (restaurants.length === 0) {
     const alts = result?.safe_instead?.length ? result.safe_instead : (result?.closest_if_you_relax ?? []);
-    return alts.slice(0, max).map((a) => ({
+    return [...alts].sort((a, b) => mentioned(reply, a.name) - mentioned(reply, b.name) || 0).slice(0, max).map((a) => ({
       dishId: a.dish_id,
       name: a.name,
       restaurant: a.restaurant,
@@ -26,12 +39,25 @@ export function dishCardsFrom(tools: Trace[], max = 3): DishCard[] {
       why: a.why ?? (a.relaxes && a.relaxes !== "fits" ? `only if you're OK with ${a.relaxes}` : undefined),
     }));
   }
-  const cards: DishCard[] = [];
-  // One per restaurant first, so the cards are real alternatives rather than one menu.
-  for (const r of restaurants) {
-    const d = r.top_dishes?.[0];
-    if (d) cards.push({ dishId: d.dish_id, name: d.name, restaurant: r.name, price: d.price, eta: d.eta_minutes, rating: d.rating, why: d.why });
-    if (cards.length >= max) break;
-  }
-  return cards;
+  // One per restaurant, so the cards are real alternatives rather than one menu: the dish the reply
+  // names from that restaurant, else its top match.
+  const picks: (DishCard & { at: number; order: number })[] = [];
+  // When the reply names the restaurant, its dish is the one named nearest to it ("the Idli Sambar
+  // from Sweet Corner 85" belongs to Sweet Corner even if Chaat Hub sells one too).
+  restaurants.forEach((r, order) => {
+    const dishes = r.top_dishes ?? [];
+    if (!dishes.length) return;
+    const rp = reply.toLowerCase().indexOf(r.name.toLowerCase());
+    const near = (name: string) => {
+      const m = mentioned(reply, name);
+      return rp >= 0 && m !== Infinity ? Math.abs(m - rp) : m;
+    };
+    const d = [...dishes].sort((a, b) => near(a.name) - near(b.name) || mentioned(reply, a.name) - mentioned(reply, b.name) || 0)[0];
+    const dishAt = mentioned(reply, d.name);
+    picks.push({ dishId: d.dish_id, name: d.name, restaurant: r.name, price: d.price, eta: d.eta_minutes, rating: d.rating, why: d.why, at: rp >= 0 ? Math.min(rp, dishAt) : dishAt, order });
+  });
+  return picks
+    .sort((a, b) => (a.at === b.at ? a.order - b.order : a.at - b.at))
+    .slice(0, max)
+    .map((p) => ({ dishId: p.dishId, name: p.name, restaurant: p.restaurant, price: p.price, eta: p.eta, rating: p.rating, why: p.why }));
 }

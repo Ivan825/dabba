@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { quickReplies } from "@/lib/quick-replies";
 
+describe("a yes, or the other question's suggestion", () => {
+  it("offers Yes and the alternative, not fragments of the second question", () => {
+    expect(quickReplies("I couldn't find veg momos.\n\nShould I add the noodles, or would you like to try a different dish?")).toEqual(["Yes", "Try a different dish"]);
+    expect(quickReplies("Shall I place it, or do you want to change something?")).toEqual(["Yes", "Change something"]);
+    expect(quickReplies("Should I add it, or would you like me to look for something milder?")).toEqual(["Yes", "Look for something milder"]);
+  });
+  it("still splits real alternatives", () => {
+    expect(quickReplies("Would you like the dosa or the idli?")).toEqual(["dosa", "idli"]);
+  });
+});
+
 describe("tap-to-answer chips for Genie's questions", () => {
   it("offers each listed choice", () => {
     const reply = "Happy to help you find dinner under ₹300! What are you in the mood for?\n- North Indian (paneer, dal, roti)\n- Veg biryani\n- Chinese (noodles, fried rice)\n\nWhich one sounds good?";

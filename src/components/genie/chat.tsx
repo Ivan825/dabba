@@ -368,8 +368,8 @@ export function GenieChat(props: ChatProps) {
                           {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
                         </div>
                       )}
-                      {!it.streaming && !livePreview && dishCardsFrom(it.tools).length > 0 && (
-                        <DishCards cards={dishCardsFrom(it.tools)} onCart={(c) => setCart(c as never)} />
+                      {!it.streaming && !livePreview && dishCardsFrom(it.tools, 3, it.text).length > 0 && (
+                        <DishCards cards={dishCardsFrom(it.tools, 3, it.text)} onCart={(c) => setCart(c as never)} />
                       )}
                       {it.text && !it.streaming && <ReplyActions text={it.text} address={props.address} />}
                       {/* Tap-to-answer, only on the latest reply, and never beside a live order preview (its own Yes is tied to it). */}

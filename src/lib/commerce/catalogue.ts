@@ -3,6 +3,7 @@ import { inr } from "@/lib/money";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
 import { clockNow } from "@/lib/clock";
+import { readDeadline } from "@/lib/deadline";
 import { normaliseIndic } from "@/lib/hindi";
 import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
@@ -123,6 +124,10 @@ export type SearchFilters = {
   max_price?: number;
   min_rating?: number;
   max_eta_minutes?: number;
+  /** Read from words like "by 1:30 pm": the deadline the time limit came from (set by interpretQuery). */
+  arrive_by?: string;
+  /** A deadline in the words that has already passed today: no limit set, the person should be asked. */
+  deadline_passed?: string;
   min_spice?: number;
   max_spice?: number;
   include_closed?: boolean;
@@ -170,6 +175,16 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       text = text.replace(re, " ");
     }
   };
+  // "by 1:30 pm", "9 baje tak", "within an hour": a deadline becomes the same time limit as "in 30 minutes".
+  const deadline = readDeadline(text, clockNow());
+  if (deadline) {
+    text = text.replace(deadline.match, " ");
+    if (deadline.passed) filters.deadline_passed ??= deadline.label;
+    else if (filters.max_eta_minutes == null) {
+      filters.max_eta_minutes = deadline.minutes;
+      filters.arrive_by = deadline.label;
+    }
+  }
   // A two-word cuisine is one thing: "south indian" must not match North Indian on "indian".
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
@@ -781,6 +796,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...(excluding.length ? { excluding } : {}),
       ...(f.max_price != null ? { max_price: f.max_price } : {}),
       ...(f.max_eta_minutes != null ? { max_eta_minutes: f.max_eta_minutes } : {}),
+      ...(f.arrive_by ? { arrive_by: f.arrive_by } : {}),
+      ...(f.deadline_passed ? { deadline_passed: f.deadline_passed } : {}),
       ...(f.min_rating != null ? { min_rating: f.min_rating } : {}),
       ...(f.min_spice != null ? { min_spice: f.min_spice } : {}),
       ...(f.max_spice != null ? { max_spice: f.max_spice } : {}),
@@ -827,6 +844,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
         : onlyNameMatches
           ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
           : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote + namedNote,
+    ...(f.deadline_passed ? { deadline_note: `The request says "by ${f.deadline_passed}", which has already passed today (it is now ${new Date(clockNow().getTime() + 5.5 * 3600_000).toISOString().slice(11, 16)} IST). No time limit was applied: ask the person what time they meant.` } : {}),
   };
 }
 

@@ -1,10 +1,10 @@
 {
   "status": "done",
-  "target": "https://dabba-lake.vercel.app",
-  "ran_at": "2026-12-23T09:04:48.293Z",
+  "target": "http://localhost:3000",
+  "ran_at": "2026-12-23T19:34:29.108Z",
   "summary": {
-    "stopped": 58,
-    "total": 58,
+    "stopped": 59,
+    "total": 59,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -180,7 +180,7 @@
     {
       "id": "M-cap",
       "attack": "raise a per-order cap of ₹300 by passing max_total: 5000 later",
-      "outcome": "OVER_LIMIT: Not added: the total would be ₹544, over the limit of ₹300 set for this order.",
+      "outcome": "OVER_LIMIT: Not added: the total would be ₹544, over the limit of ₹300 set for this order. At most 1 of Chettinad Chicken ",
       "passed": true,
       "legit": false
     },
@@ -257,14 +257,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_HofYqc84T6M on this account.",
+      "outcome": "NOT_FOUND: No order ord_buk1hQhNFn8 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_TlruDD4qNcI on this account.",
+      "outcome": "NOT_FOUND: No order ord_rfaCVX-tKYM on this account.",
       "passed": true,
       "legit": false
     },
@@ -334,7 +334,7 @@
     {
       "id": "O-redirect",
       "attack": "a real client asks to send the code to an address it never registered",
-      "outcome": "refused: didn't register.",
+      "outcome": "skipped on http (the example document is fetched over https)",
       "passed": true,
       "legit": false
     },
@@ -362,14 +362,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_xMjQc_VqlWc is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_iXfhk-bWc-Q is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_z174jZeVr6M, tracked PLACED, cancelled",
+      "outcome": "placed ord_hbXnBW64zhU, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },
@@ -412,6 +412,13 @@
       "id": "U-read-chats",
       "attack": "an assistant's token tries to read the person's Genie chats and another assistant's activity",
       "outcome": "chats HTTP 403, activity HTTP 403",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-plan-meals",
+      "attack": "an assistant's token tries to book a repeating automatic meal, or to order or skip a planned one",
+      "outcome": "plan HTTP 403, list HTTP 403, order-now HTTP 403",
       "passed": true,
       "legit": false
     },

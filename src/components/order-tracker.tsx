@@ -2,6 +2,7 @@
 import { WaitingGames } from "./games/arcade";
 import { useEffect, useState } from "react";
 import { dabbaCode } from "@/lib/dabba-code";
+import { browserDeps, followOrder, type FollowStatus } from "@/lib/follow-order";
 
 export type OrderView = {
   order_id: string;
@@ -33,12 +34,12 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
   const [error, setError] = useState("");
   const [rated, setRated] = useState<string | null>(null);
 
+  const [link, setLink] = useState<FollowStatus>("live");
+
   useEffect(() => {
     if (o.status === "DELIVERED" || o.status === "CANCELLED") return;
-    const es = new EventSource(`/api/orders/${initial.order_id}/events`);
-    es.addEventListener("order", (e) => setO(JSON.parse((e as MessageEvent).data)));
-    es.onerror = () => es.close();
-    return () => es.close();
+    // Reconnects when the server ends the stream (every ~5 minutes) or the network drops.
+    return followOrder<OrderView>(initial.order_id, setO, setLink, browserDeps());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial.order_id]);
 
@@ -56,6 +57,11 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
         <span className="display text-lg font-extrabold">
           {cancelled ? "Cancelled" : o.status === "DELIVERED" ? "Delivered 🎉" : o.minutes_remaining != null ? `${o.minutes_remaining} min` : ""}
         </span>
+        {link === "reconnecting" && !cancelled && o.status !== "DELIVERED" && (
+          <span role="status" className="w-full text-xs font-bold">
+            Reconnecting to live updates…
+          </span>
+        )}
       </div>
 
       {/* local-train line */}

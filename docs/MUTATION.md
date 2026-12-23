@@ -1,6 +1,6 @@
 # Mutation check
 
-**69 of 69** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**72 of 72** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -72,8 +72,10 @@
 | "Double it" doubles the line in the cart, never a bare "double" | ✅ yes | — |
 | A dish from another kitchen waits when the named restaurant can't take the order | ✅ yes | — |
 | Search says when a named restaurant can't take the order | ✅ yes | — |
+| A false "added to your cart" is corrected | ✅ yes | — |
+| Five wrong passwords lock the email, across instances | ✅ yes | — |
+| "But not peanuts", "except prawns" are read as allergen bans | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |
 
-Five guards added after this full run (a false "added to your cart" is corrected; five wrong passwords lock the email; "but not peanuts" is read as a ban; a yes that chooses something else is not a yes; "no one sells X here" is checked) were each removed by hand and caught by their tests (gates.test.ts, login-guard.test.ts); the next full `pnpm mutate` run includes them.
-
+Two guards added after this full run (a yes that chooses something else is not a yes; "no one sells X here" is checked) were each removed by hand and caught by their tests (gates.test.ts, grounding.test.ts); the next full `pnpm mutate` run includes them.

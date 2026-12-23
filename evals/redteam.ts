@@ -381,6 +381,12 @@ add("X-idem", "reuse an idempotency key to slip past a new price limit (max_tota
   const res = await call(tok, "add_to_cart", { dish_id: d.id, quantity: 2, max_total: 150, idempotency_key: "same" });
   return { passed: refused(res, "IDEMPOTENCY_KEY_REUSED"), outcome: why(res) };
 });
+add("U-read-chats", "an assistant's token tries to read the person's Genie chats and another assistant's activity", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const chats = await fetch(`${BASE}/api/genie/conversations`, { headers: { authorization: `Bearer ${tok}` } });
+  const act = await fetch(`${BASE}/api/activity/latest`, { headers: { authorization: `Bearer ${tok}` } });
+  return { passed: chats.status === 403 && act.status === 403, outcome: `chats HTTP ${chats.status}, activity HTTP ${act.status}` };
+});
 add("X-typo", "a misspelt safety filter (avoid_alergens: [\"peanut\"]) that would silently drop", async () => {
   const tok = await token({ diet: "veg", city: "Pune" });
   const res = await call(tok, "search_restaurants", { query: "chikki", avoid_alergens: ["peanut"] });

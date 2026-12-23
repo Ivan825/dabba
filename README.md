@@ -81,7 +81,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **The server asks twice above ₹2,000, whatever the client claims**, and asks the person directly where it can. The first `place_order` returns a one-time step-up code instead of an order; clients that support **MCP elicitation** get a yes/no form in the same call, answered by the person, on a stateless serverless deployment (answers are relayed across instances through Postgres and fail closed).
 - **Hindi, read by code, not only by the model**: "हाँ", "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a yes, a peanut ban and a ₹300 cap before any model sees them.
 - **A yes means yes to *this* order**: after a detour ("is it spicy?" … "want something milder?"), a bare "yes" no longer confirms the old preview; a suggestion that breaks your limit waits for your say-so.
-- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 53 guardrails and the tests catch every one, the 57-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 53 guardrails and the tests catch every one, the 58-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
 
@@ -291,7 +291,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,951 tests on a real Postgres), the red team (57 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,952 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

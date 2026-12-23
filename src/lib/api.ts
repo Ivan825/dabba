@@ -20,6 +20,18 @@ export function withActor<C>(fn: (req: Request, actor: Actor, ctx: C) => Promise
   };
 }
 
+/**
+ * For the person's own pages only (chat history, activity, ratings, order again): an assistant's
+ * token is refused, so one assistant can't read the chats or another assistant's calls, or
+ * change what Genie learns about the person.
+ */
+export function withPerson<C>(fn: (req: Request, actor: Actor, ctx: C) => Promise<Response>) {
+  return withActor<C>(async (req, actor, ctx) => {
+    if (actor.delegation) return json({ error: "FORBIDDEN", message: "This is for the person on dabba, not for an assistant's token." }, { status: 403 });
+    return fn(req, actor, ctx);
+  });
+}
+
 export async function body<T = Record<string, unknown>>(req: Request): Promise<T> {
   return (await req.json().catch(() => ({}))) as T;
 }

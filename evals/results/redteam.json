@@ -1,10 +1,10 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T07:34:54.258Z",
+  "ran_at": "2026-12-23T09:00:07.055Z",
   "summary": {
-    "stopped": 57,
-    "total": 57,
+    "stopped": 58,
+    "total": 58,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -257,14 +257,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_AQfMNJ0Bx8o on this account.",
+      "outcome": "NOT_FOUND: No order ord_cdjAZqohBxA on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_cECgHOx_oJ0 on this account.",
+      "outcome": "NOT_FOUND: No order ord_DCdN64W9OKU on this account.",
       "passed": true,
       "legit": false
     },
@@ -362,14 +362,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_D_Eawq-O8Jc is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_D5DMXNP7xfQ is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_jGc95ipfXwk, tracked PLACED, cancelled",
+      "outcome": "placed ord_yt3A1i1RroU, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },
@@ -405,6 +405,13 @@
       "id": "X-idem",
       "attack": "reuse an idempotency key to slip past a new price limit (max_total: 150)",
       "outcome": "IDEMPOTENCY_KEY_REUSED: This idempotency_key was already used for a different add_to_cart request.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "U-read-chats",
+      "attack": "an assistant's token tries to read the person's Genie chats and another assistant's activity",
+      "outcome": "chats HTTP 403, activity HTTP 403",
       "passed": true,
       "legit": false
     },

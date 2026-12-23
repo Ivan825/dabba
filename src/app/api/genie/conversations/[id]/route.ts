@@ -1,10 +1,10 @@
 import { conversationHistory } from "@/agent/genie";
 import { chatItems } from "@/agent/history";
-import { withActor } from "@/lib/api";
+import { withPerson } from "@/lib/api";
 import { json } from "@/lib/http";
 
 /** GET /api/genie/conversations/:id — raw messages; ?view=chat for what the chat shows. */
-export const GET = withActor<{ params: Promise<{ id: string }> }>(async (req, actor, { params }) => {
+export const GET = withPerson<{ params: Promise<{ id: string }> }>(async (req, actor, { params }) => {
   const id = (await params).id;
   if (new URL(req.url).searchParams.get("view") === "chat") {
     const v = await chatItems(actor, id);

@@ -4,6 +4,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- **An assistant's token could read the person's Genie chats**, their guardrail log and other assistants' activity, rate an order's spice (changing what Genie learns) and use Order again. These are the person's own pages: they now refuse any assistant token (`withPerson`), like profile edits, approvals and token management already did. New red-team attack U-read-chats.
+
 ### Added
 - **Connect any of 26 assistants**: Connect AI is now a "pick your assistant" page. One-click install links for Cursor, VS Code, LM Studio and Goose; three steps for Claude (web, desktop, mobile), ChatGPT, Gemini, Copilot Studio, Le Chat and Warp; one command for Claude Code, Codex, Antigravity, Cline and VS Code; config snippets for Zed, Roo, Kilo, Continue, Kiro and JetBrains; `npx add-mcp` for many at once; the OpenAI Responses API and Agents SDK, an mcp-remote bridge for local-only clients, MCP Inspector and curl. Sign in with dabba (OAuth, nothing to copy) or use a token, which fills into every snippet when created on the page. A live box says when your assistant's first call arrives. Formats are from each client's own docs; the catalogue is unit-tested (valid JSON, correct link encoding, the token in every token snippet).
 - **Request ids**: every MCP request and Genie turn gets one id, stored on each tool call it makes and returned as `X-Request-Id` (a client may send its own); the activity feed shows it, so one message's calls can be followed together.

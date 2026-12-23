@@ -20,6 +20,9 @@ export async function basicReply(actor: Actor, userText: string, limits: Session
     ...(limits.avoidAllergens?.length ? { avoid_allergens: limits.avoidAllergens } : {}),
     ...(limits.maxTotal ? { max_price: limits.maxTotal } : {}),
     ...(limits.diet ? { diet: limits.diet as never } : {}),
+    ...(limits.maxEtaMinutes ? { max_eta_minutes: limits.maxEtaMinutes } : {}),
+    ...(limits.maxSpice != null ? { max_spice: limits.maxSpice } : {}),
+    ...(limits.minSpice != null ? { min_spice: limits.minSpice } : {}),
     limit: 3,
   });
   const picks = s.restaurants.flatMap((r) => r.top_dishes.slice(0, 1).map((d) => ({ r, d })));

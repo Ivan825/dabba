@@ -43,7 +43,7 @@ export function GenieChat(props: ChatProps) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [cart, setCart] = useState<Cart | null>(props.initialCart);
-  const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number; diet?: string }>({});
+  const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number; diet?: string; maxEtaMinutes?: number; maxSpice?: number; minSpice?: number }>({});
   const [savedRules, setSavedRules] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [mood, setMood] = useState<Mood>("happy");
@@ -308,6 +308,9 @@ export function GenieChat(props: ChatProps) {
               allergens={[...new Set([...props.allergens, ...(limits.avoidAllergens ?? [])])]}
               maxTotal={limits.maxTotal}
               budget={props.budget}
+              maxEtaMinutes={limits.maxEtaMinutes}
+              maxSpice={limits.maxSpice}
+              minSpice={limits.minSpice}
             />
           </div>
         </header>

@@ -359,7 +359,16 @@ export type PendingConfirmation = {
 };
 
 /** Limits the person stated in this conversation ("no peanuts", "under ₹300"). They only tighten. */
-export type SessionLimits = { avoidAllergens?: string[]; maxTotal?: number; diet?: "veg" | "jain" | "eggetarian" | "nonveg" };
+export type SessionLimits = {
+  avoidAllergens?: string[];
+  maxTotal?: number;
+  diet?: "veg" | "jain" | "eggetarian" | "nonveg";
+  /** "in 30 minutes": no dish slower than this is added without asking. */
+  maxEtaMinutes?: number;
+  /** "mild", "not too spicy" (max) or "very spicy" (min), on the dataset's 1–5 scale. */
+  maxSpice?: number;
+  minSpice?: number;
+};
 
 export const conversations = pgTable(
   "conversations",

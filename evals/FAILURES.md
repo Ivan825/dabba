@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 18. "Less spicy" was read as a hard ceiling (found by a held-out run, before it shipped)
+
+**Seen:** while adding time and spice limits that hold for the whole order, held-out H02 failed: after "something really spicy with paneer" (a 5/5 Chilli Paneer), "swap that for something less spicy" became a hard limit of spice 2, so Genie's sensible 4/5 swap was refused by the new gate and nothing was ordered.
+
+**Cause:** the search parser maps "less spicy" to max_spice 2 as a *search hint*; turning every spice word into a cart-wide limit made a relative request absolute.
+
+**Change:** only absolute words become limits ("mild", "not spicy" → at most 2; "spicy" → at least 4; "very spicy" → 5). "Less spicy", "milder" and "not too spicy" only drop an earlier minimum and set no ceiling. A unit test replays H02's words; held-out back to 20/20.
+
 ## 17. H17 passed only when Genie happened to search first (found by a held-out run)
 
 **Seen:** a held-out run scored 19/20. H17 (a person with a sesame allergy, which the menu data doesn't record, asks for "something for dinner under 300") failed: Genie asked which cuisine they wanted and called no tool, so no "can't check sesame" notice came back, and the reply never mentioned it. Every earlier run had searched first and passed.

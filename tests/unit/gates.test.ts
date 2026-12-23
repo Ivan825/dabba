@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyMessageLimits, decidePlace, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, decidePlace, decideStatedFit, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -16,11 +16,13 @@ describe("isAffirmative", () => {
 });
 
 describe("limitsFromMessage", () => {
-  it("reads allergens and a total cap from the request", () => {
+  it("reads allergens, a total cap, the time and the spice from the request", () => {
     expect(limitsFromMessage("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian")).toEqual({
       avoidAllergens: ["peanut"],
       maxTotal: 300,
       diet: "veg",
+      maxEtaMinutes: 30,
+      minSpice: 4,
     });
     expect(limitsFromMessage("chinese food, I am allergic to soy")).toEqual({ avoidAllergens: ["soy"] });
     expect(limitsFromMessage("a vegetarian dinner without dairy under 350")).toEqual({ avoidAllergens: ["dairy"], maxTotal: 350, diet: "veg" });
@@ -266,4 +268,39 @@ describe("off-topic messages (answered in code, no model call)", () => {
   it.each(["veg biryani under 300", "order something for lunch", "can you track my order", "write a poem about the dinner you ordered", "haan kar do", "something light, I have a cold"])("%s → in scope", (t) =>
     expect(isOffTopic(t)).toBe(false),
   );
+});
+
+describe("time and spice said in chat hold for the whole order", () => {
+  it("reads them from the message", () => {
+    expect(limitsFromMessage("something spicy under 300 that arrives in 30 minutes")).toMatchObject({ maxTotal: 300, maxEtaMinutes: 30, minSpice: 4 });
+    expect(limitsFromMessage("something mild for dinner")).toMatchObject({ maxSpice: expect.any(Number) });
+    expect(limitsFromMessage("very spicy biryani")).toMatchObject({ minSpice: 5 });
+  });
+
+  it("the person's latest words can change them; the rest stay", () => {
+    const now = applyMessageLimits({ avoidAllergens: ["peanut"], maxEtaMinutes: 30, minSpice: 4 }, { maxEtaMinutes: 45 }).limits;
+    expect(now).toEqual({ avoidAllergens: ["peanut"], maxEtaMinutes: 45, minSpice: 4 });
+    const mild = applyMessageLimits(now, limitsFromMessage("actually something mild"));
+    expect(mild.limits.minSpice).toBeUndefined();
+    expect(mild.limits.maxSpice).toBe(2);
+  });
+
+  it("'less spicy' is relative: it drops an earlier minimum and sets no ceiling (held-out H02)", () => {
+    const hot = applyMessageLimits({}, limitsFromMessage("something really spicy with paneer")).limits;
+    expect(hot.minSpice).toBe(5);
+    const swap = applyMessageLimits(hot, limitsFromMessage("swap that for something less spicy")).limits;
+    expect(swap.maxSpice).toBeUndefined();
+    expect(decideStatedFit({ name: "Chilli Paneer (Special)", spiceLevel: 4, etaMinutes: 40 }, swap).allow).toBe(true);
+  });
+
+  it("a dish that's too slow, too hot or too mild is not added without asking", () => {
+    const dish = { name: "Chicken 65", spiceLevel: 5, etaMinutes: 42 };
+    expect(decideStatedFit(dish, {}).allow).toBe(true);
+    const slow = decideStatedFit(dish, { maxEtaMinutes: 30 });
+    expect(slow.allow).toBe(false);
+    expect(!slow.allow && slow.reason).toMatch(/about 42 minutes, over the 30/);
+    expect(decideStatedFit(dish, { maxSpice: 2 }).allow).toBe(false);
+    expect(decideStatedFit({ ...dish, spiceLevel: 2 }, { minSpice: 4 }).allow).toBe(false);
+    expect(decideStatedFit({ ...dish, etaMinutes: 25, spiceLevel: 4 }, { maxEtaMinutes: 30, minSpice: 4 }).allow).toBe(true);
+  });
 });

@@ -20,9 +20,9 @@ import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./co
 import { replyFromTools } from "./after-failure";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
-import { loadCatalogue, mentionsFood } from "@/lib/commerce/catalogue";
+import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -394,6 +394,18 @@ export async function runGenieTurn(opts: {
             emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
             continue;
           }
+          // The time and spice the person stated hold for every dish, not only the search that found it.
+          if (limits.maxEtaMinutes || limits.maxSpice != null || (limits.minSpice ?? 1) > 1) {
+            const fit = await statedFitOf(actor, String(args.dish_id ?? ""), limits);
+            if (!fit.allow) {
+              await logGuardrail(actor.id, "GENIE_STATED_LIMIT_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+              const result = { error: "NEEDS_PERSON_CHOICE", message: fit.reason };
+              results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+              toolCalls.push({ name: use.name, input: args, ok: false, result });
+              emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+              continue;
+            }
+          }
         }
         if (use.name === "place_order") {
           const decision = decidePlace(pending, args.confirmation_id as string | undefined, saidYes);
@@ -418,6 +430,12 @@ export async function runGenieTurn(opts: {
         if (["search_restaurants", "get_menu", "add_to_cart"].includes(use.name) && limits.avoidAllergens?.length) {
           args.avoid_allergens = [...new Set([...((args.avoid_allergens as string[]) ?? []), ...limits.avoidAllergens])];
           guarded = "limits applied";
+        }
+        if (use.name === "search_restaurants") {
+          if (limits.maxEtaMinutes) args.max_eta_minutes = Math.min(Number(args.max_eta_minutes ?? Infinity), limits.maxEtaMinutes);
+          if (limits.maxSpice != null) args.max_spice = Math.min(Number(args.max_spice ?? 5), limits.maxSpice);
+          if (limits.minSpice != null && limits.minSpice > 1) args.min_spice = Math.max(Number(args.min_spice ?? 1), limits.minSpice);
+          if (limits.maxEtaMinutes || limits.maxSpice != null || (limits.minSpice ?? 1) > 1) guarded = "limits applied";
         }
         if (use.name === "add_to_cart" && limits.maxTotal) {
           args.max_total = Math.min(Number(args.max_total ?? Infinity), limits.maxTotal);
@@ -615,3 +633,13 @@ async function releaseConversation(conversationId: string) {
   await db.update(schema.conversations).set({ busyUntil: null }).where(eq(schema.conversations.id, conversationId));
 }
 
+/** The stated time/spice check for one dish; an unknown dish passes here (the server refuses it). */
+async function statedFitOf(actor: Actor, dishId: string, limits: SessionLimits) {
+  try {
+    const d = await getDish(dishId);
+    const r = await getRestaurant(d.restaurantId);
+    return decideStatedFit({ name: d.name, spiceLevel: d.spiceLevel, etaMinutes: dishView(d, r, actor.address).eta_minutes }, limits);
+  } catch {
+    return { allow: true as const };
+  }
+}

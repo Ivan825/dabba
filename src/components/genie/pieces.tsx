@@ -156,7 +156,7 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
   );
 }
 
-export function LimitChips({ diet, allergens, maxTotal, budget }: { diet: string; allergens: string[]; maxTotal?: number; budget?: number }) {
+export function LimitChips({ diet, allergens, maxTotal, budget, maxEtaMinutes, maxSpice, minSpice }: { diet: string; allergens: string[]; maxTotal?: number; budget?: number; maxEtaMinutes?: number; maxSpice?: number; minSpice?: number }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <span className="chip bg-lime">{diet === "nonveg" ? "🍗 non-veg" : diet === "jain" ? "🙏 Jain" : diet === "eggetarian" ? "🥚 eggetarian" : "🌿 veg"}</span>
@@ -166,6 +166,9 @@ export function LimitChips({ diet, allergens, maxTotal, budget }: { diet: string
         </span>
       ))}
       {maxTotal ? <span className="chip bg-haldi">≤ ₹{maxTotal}</span> : budget ? <span className="chip">budget ₹{budget}</span> : null}
+      {maxEtaMinutes ? <span className="chip bg-sky">≤ {maxEtaMinutes} min</span> : null}
+      {maxSpice != null ? <span className="chip bg-white">spice ≤ {maxSpice}/5</span> : null}
+      {minSpice != null && minSpice > 1 ? <span className="chip bg-white">spice ≥ {minSpice}/5</span> : null}
     </div>
   );
 }

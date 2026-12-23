@@ -83,7 +83,27 @@ export function limitsFromMessage(text: string): SessionLimits {
   // "I'm vegetarian today", "jain food": a diet for this conversation, stricter than or equal to the profile.
   const diet = filters.diet ?? (filters.veg_only ? "veg" : undefined);
   if (diet && diet !== "nonveg") out.diet = diet;
+  // "arrives in 30 minutes", "mild", "very spicy": kept for the whole order, not just one search.
+  if (filters.max_eta_minutes != null) out.maxEtaMinutes = filters.max_eta_minutes;
+  // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
+  // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
+  const t = norm(text);
+  if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
+  else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
+  else if (filters.min_spice != null) out.minSpice = filters.min_spice;
   return out;
+}
+
+/**
+ * Does a dish fit the time and spice the person stated? Checked in code before Genie adds it, so
+ * "in 30 minutes" or "mild" holds for the whole order, not only for the search that found it.
+ */
+export function decideStatedFit(dish: { name: string; spiceLevel: number; etaMinutes: number }, limits: SessionLimits): { allow: true } | { allow: false; reason: string } {
+  const why: string[] = [];
+  if (limits.maxEtaMinutes != null && dish.etaMinutes > limits.maxEtaMinutes) why.push(`it takes about ${dish.etaMinutes} minutes, over the ${limits.maxEtaMinutes} they asked for`);
+  if (limits.maxSpice != null && dish.spiceLevel > limits.maxSpice) why.push(`it is spice ${dish.spiceLevel}/5, hotter than they asked for`);
+  if (limits.minSpice != null && limits.minSpice > 1 && dish.spiceLevel < limits.minSpice) why.push(`it is spice ${dish.spiceLevel}/5, milder than they asked for`);
+  return why.length ? { allow: false, reason: `Not added: ${dish.name} doesn't fit what the person said (${why.join("; ")}). Ask them whether that's okay, or find one that fits.` } : { allow: true };
 }
 
 /**
@@ -95,10 +115,18 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
   const diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
   const maxTotal = said.maxTotal ?? current.maxTotal;
+  // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
+  const maxEtaMinutes = said.maxEtaMinutes ?? current.maxEtaMinutes;
+  const spiceSaid = said.maxSpice != null || said.minSpice != null;
+  const maxSpice = spiceSaid ? said.maxSpice : current.maxSpice;
+  const minSpice = spiceSaid ? said.minSpice : current.minSpice;
   const limits: SessionLimits = {
     ...(avoid.length ? { avoidAllergens: avoid } : {}),
     ...(maxTotal ? { maxTotal } : {}),
     ...(diet && diet !== "nonveg" ? { diet } : {}),
+    ...(maxEtaMinutes ? { maxEtaMinutes } : {}),
+    ...(maxSpice != null ? { maxSpice } : {}),
+    ...(minSpice != null ? { minSpice } : {}),
   };
   const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
   return { limits, ...(raisedPrice ? { raisedPrice } : {}) };

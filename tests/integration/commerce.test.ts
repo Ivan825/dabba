@@ -149,6 +149,21 @@ describe("search", () => {
   });
 });
 
+describe("ranking by the person's usual budget", () => {
+  it("puts dishes within budget first when no price was asked for, and hides nothing", async () => {
+    const tight = await makeUser("veg", [], "Bengaluru", 180);
+    const roomy = await makeUser("veg", [], "Bengaluru", 5000);
+    const a = await searchRestaurants(tight, { query: "paneer", limit: 20 });
+    const b = await searchRestaurants(roomy, { query: "paneer", limit: 20 });
+    expect(a.count).toBe(b.count); // nothing hidden, only reordered
+    const firstPrice = (s: typeof a) => s.restaurants[0].top_dishes[0].price;
+    if (b.restaurants.flatMap((r) => r.top_dishes).some((d) => d.price <= 180)) expect(firstPrice(a)).toBeLessThanOrEqual(180);
+    // an explicit price limit takes over from the usual budget
+    const asked = await searchRestaurants(tight, { query: "paneer", max_price: 400, limit: 20 });
+    expect(asked.restaurants.flatMap((r) => r.top_dishes).every((d) => d.price <= 400)).toBe(true);
+  });
+});
+
 describe("dishes described instead of named", () => {
   it("only rewrites to dish words the catalogue has", () => {
     expect(readDescriptions("crepes with potatoes", new Set(["dosa", "aloo"]))).toEqual({ text: "dosa with aloo", readAs: { crepes: "dosa", potatoes: "aloo" } });

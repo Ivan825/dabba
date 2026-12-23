@@ -130,7 +130,8 @@ export type SearchFilters = {
   limit?: number;
 };
 
-export type SearchUser = Profile & { address: Address };
+/** defaultBudget, when known, ranks dishes the person can usually afford first (it never hides any). */
+export type SearchUser = Profile & { address: Address; defaultBudget?: number };
 
 const STOP = new Set([
   "a", "an", "the", "some", "something", "me", "i", "want", "get", "order", "for", "of", "with", "and", "or", "to",
@@ -189,7 +190,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b/, () => {
     filters.max_spice ??= 2;
   });
-  take(/\b(?:extra |very |super )?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
+  take(/\b(?:extra|very|super|really) (?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\bbahut (?:teekha|tikha|teekhi)\b/, () => {
+    filters.min_spice ??= 5;
+  });
+  take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
     filters.min_spice ??= 4;
   });
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
@@ -466,7 +470,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
       const base = matchScore(qTokens, d, r);
       if (base === 0) continue;
-      const score = base + (boostHealthy && (r.cuisine === "Healthy" || d.spiceLevel <= 2) ? 1 : 0);
+      // Within the person's usual budget ranks a little higher when no price was asked for: less
+      // than any word match, so it only orders near-equal results and never hides a dish.
+      const fitsBudget = f.max_price == null && user.defaultBudget != null && d.price <= user.defaultBudget ? 0.5 : 0;
+      const score = base + (boostHealthy && (r.cuisine === "Healthy" || d.spiceLevel <= 2) ? 1 : 0) + fitsBudget;
       // Count what the person's rules hid, so an assistant can explain an empty result.
       const v = dishViolations(d, profile);
       if (v.some((x) => x.code === "DIET" || x.code === "JAIN")) {

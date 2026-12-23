@@ -1,5 +1,8 @@
 # Listing dabba in the official MCP Registry
 
+**Published 23 Dec 2026:** `io.github.Ivan825/dabba` version 1.0.0, status active
+([check](https://registry.modelcontextprotocol.io/v0.1/servers?search=dabba)). The mixed-case name was accepted as is.
+
 `server.json` (repo root) describes dabba for the [MCP Registry](https://registry.modelcontextprotocol.io): a remote-only server at `https://dabba-lake.vercel.app/mcp` over Streamable HTTP. No headers are declared: assistants find the OAuth sign-in through the server's discovery endpoints, and a token can still be added by hand.
 
 Publishing is done by the repo owner, signed in to GitHub (the name `io.github.Ivan825/dabba` is tied to that account):

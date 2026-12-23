@@ -6,7 +6,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ### Added
 - **Dishes described, not named**: "steamed rice cakes with lentil soup", "cottage cheese", "chickpeas", "crepes" and about twenty other plain-English descriptions are read as the menu's dish words, and the search reports how it read them (`read_as`). Only dish words the catalogue has are used, and a description never counts as allergen evidence (a dairy-allergic person searching "cottage cheese" still sees no paneer). Search eval now 216 searches: precision 96.2%, recall 100%, 0 unsafe.
-- **Ready for the official MCP Registry**: `server.json` (remote-only, Streamable HTTP, validated by a test) and `docs/PUBLISH-REGISTRY.md` with the four commands to publish it.
+- **In the official MCP Registry** as `io.github.Ivan825/dabba` 1.0.0 (active): `server.json` (remote-only, Streamable HTTP, validated by the registry and by a test) and `docs/PUBLISH-REGISTRY.md` with the steps.
 
 ### Fixed
 - **An assistant's token could read the person's Genie chats**, their guardrail log and other assistants' activity, rate an order's spice (changing what Genie learns) and use Order again. These are the person's own pages: they now refuse any assistant token (`withPerson`), like profile edits, approvals and token management already did. New red-team attack U-read-chats.

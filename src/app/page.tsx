@@ -1,4 +1,5 @@
 import { count, eq } from "drizzle-orm";
+import { currentLang, getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { db, schema } from "@/db";
@@ -40,6 +41,8 @@ export default async function Home() {
   const h = await headers();
   const base = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
   const summary = (evals as { summary: null | Record<string, number | string> }).summary;
+  const lang = await currentLang();
+  const t = await getT();
 
   return (
     <>
@@ -53,22 +56,35 @@ export default async function Home() {
               <span className="chip">Streamable HTTP · 8 tools</span>
               <span className="chip">guardrails in code</span>
             </div>
-            <h1 className="display mt-5 text-[2.9rem] font-extrabold sm:text-6xl lg:text-7xl">
-              Order food from <span className="highlight">any AI.</span>
-              <br />
-              Delivered <span className="text-chilli">dabbawala</span>-style.
-            </h1>
-            <p className="mt-5 max-w-xl text-lg text-ink-2">
-              Mumbai&apos;s dabbawalas famously almost never deliver the wrong tiffin. Genie brings that to AI ordering: ask Claude, Cursor,
-              ChatGPT or our own chat for <i>&ldquo;something spicy under ₹300 in 30 minutes, no peanuts, I&apos;m veg&rdquo;</i>, and your diet,
-              allergies and budget are enforced by the server. Nothing is ordered without your yes.
-            </p>
+            {lang === "en" ? (
+              <>
+                <h1 className="display mt-5 text-[2.9rem] font-extrabold sm:text-6xl lg:text-7xl">
+                  Order food from <span className="highlight">any AI.</span>
+                  <br />
+                  Delivered <span className="text-chilli">dabbawala</span>-style.
+                </h1>
+                <p className="mt-5 max-w-xl text-lg text-ink-2">
+                  Mumbai&apos;s dabbawalas famously almost never deliver the wrong tiffin. Genie brings that to AI ordering: ask Claude, Cursor,
+                  ChatGPT or our own chat for <i>&ldquo;something spicy under ₹300 in 30 minutes, no peanuts, I&apos;m veg&rdquo;</i>, and your diet,
+                  allergies and budget are enforced by the server. Nothing is ordered without your yes.
+                </p>
+              </>
+            ) : (
+              <>
+                <h1 className="display mt-5 text-[2.6rem] font-extrabold leading-tight sm:text-5xl lg:text-6xl">
+                  <span className="highlight">{t("hero1")}</span>
+                  <br />
+                  <span className="text-chilli">{t("hero2")}</span>
+                </h1>
+                <p className="mt-5 max-w-xl text-lg text-ink-2">{t("heroSub")}</p>
+              </>
+            )}
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/app" className="btn btn-primary text-lg">
-                Chat with Genie →
+                {t("chatCta")}
               </Link>
               <Link href="/connect" className="btn btn-ghost text-lg">
-                Plug into your AI
+                {t("plugCta")}
               </Link>
             </div>
             <p className="mt-4 text-sm text-muted">

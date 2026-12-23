@@ -21,7 +21,7 @@ import { replyFromTools } from "./after-failure";
 import { numbersIn, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { uncheckedAllergens } from "@/lib/safety";
@@ -281,6 +281,12 @@ export async function runGenieTurn(opts: {
     // The person raised their own limit: lift the cart's cap in code (no tool can do this).
     await setCartPriceCap(actor, applied.raisedPrice.to);
     emit({ type: "notice", level: "info", message: `Limit raised by you: ${inr(applied.raisedPrice.from)} → ${inr(applied.raisedPrice.to)}.` });
+  }
+  // An allergy the person repeats that is already on their profile: say it is already covered,
+  // so they don't wonder whether this chat knows.
+  const repeated = alreadyOnProfile(limitsFromMessage(userText).avoidAllergens ?? [], actor.allergens);
+  if (repeated.length) {
+    emit({ type: "notice", level: "info", message: `Already on your profile: no ${repeated.join(", ").replace(/_/g, " ")}. Every search, cart and preview leaves ${repeated.length > 1 ? "them" : "it"} out.` });
   }
   let pending: PendingConfirmation | null = conv.pending ?? null;
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };

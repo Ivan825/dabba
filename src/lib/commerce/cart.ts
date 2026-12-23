@@ -188,6 +188,11 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
       spice_level: l.dish.spiceLevel,
       allergens: l.dish.allergens,
       ...(l.for?.length ? { for: l.for } : {}),
+      // A rule stated after this dish was added; the preview refuses the cart until it is swapped or removed.
+      ...(() => {
+        const v = lineViolations(actor, constraints, l.dish, l.for);
+        return v.length ? { breaks_rules: v.map((x) => x.message) } : {};
+      })(),
     })),
     item_count: t.itemCount,
     subtotal: t.subtotal,
@@ -399,7 +404,7 @@ export async function safeAlternatives(actor: Actor, refused: Dish, extraAllerge
 
 export { readCart };
 
-export type AdjustGoal = "cheaper" | "faster" | "milder";
+export type AdjustGoal = "cheaper" | "faster" | "milder" | "safe";
 
 /**
  * "Adjust my pick": swap one dish for the closest safe one from the same restaurant that is
@@ -413,12 +418,23 @@ export async function adjustPick(actor: Actor, dishId: string, goal: AdjustGoal)
   const cat = await loadCatalogue();
   const profile = effectiveProfile(actor, constraints);
   const cur = line.dish;
+  // "safe": a dish in the cart that breaks a rule stated after it was added ("no dairy" once the
+  // paneer was in) is swapped for the closest dish here that fits, nearest in price.
+  if (goal === "safe" && lineViolations(actor, constraints, cur, line.for).length === 0) {
+    throw new CommerceError("INVALID_INPUT", `${cur.name} already fits your rules.`);
+  }
   const family = cur.name.split(" ")[0].toLowerCase();
-  const better = (d: Dish) => (goal === "cheaper" ? d.price < cur.price : goal === "faster" ? d.prepMinutes < cur.prepMinutes : d.spiceLevel < cur.spiceLevel);
-  const gap = (d: Dish) => (goal === "cheaper" ? cur.price - d.price : goal === "faster" ? cur.prepMinutes - d.prepMinutes : cur.spiceLevel - d.spiceLevel);
+  const better = (d: Dish) =>
+    goal === "safe" ? true : goal === "cheaper" ? d.price < cur.price : goal === "faster" ? d.prepMinutes < cur.prepMinutes : d.spiceLevel < cur.spiceLevel;
+  const gap = (d: Dish) =>
+    goal === "safe" ? Math.abs(cur.price - d.price) : goal === "cheaper" ? cur.price - d.price : goal === "faster" ? cur.prepMinutes - d.prepMinutes : cur.spiceLevel - d.spiceLevel;
   const candidates = (cat.dishesByRestaurant.get(cur.restaurantId) ?? []).filter((d) => d.id !== cur.id && better(d) && dishViolations(d, profile).length === 0 && !lines.some((l) => l.dishId === d.id));
   if (candidates.length === 0) {
-    throw new CommerceError("NOT_FOUND", `Nothing ${goal} than ${cur.name} at this restaurant fits your rules.`, "Keep this dish, or search another restaurant.");
+    throw new CommerceError(
+      "NOT_FOUND",
+      goal === "safe" ? `Nothing at this restaurant fits your rules in place of ${cur.name}.` : `Nothing ${goal} than ${cur.name} at this restaurant fits your rules.`,
+      goal === "safe" ? "Remove this dish, or search another restaurant." : "Keep this dish, or search another restaurant.",
+    );
   }
   // Same family first, then the smallest step that achieves the goal, then rating.
   candidates.sort((a, b) => Number(b.name.toLowerCase().startsWith(family)) - Number(a.name.toLowerCase().startsWith(family)) || gap(a) - gap(b) || b.rating - a.rating);

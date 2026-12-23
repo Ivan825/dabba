@@ -26,3 +26,16 @@ describe("the quantity the person said for a dish", () => {
     expect(statedQuantity("50 samosas", "Samosa")).toBeUndefined();
   });
 });
+
+import { alreadyOnProfile, limitsFromMessage } from "@/agent/gates";
+
+describe("an allergy repeated that the profile already has", () => {
+  it("names it when every stated allergy is already there (any wording)", () => {
+    expect(alreadyOnProfile(limitsFromMessage("no peanuts please").avoidAllergens ?? [], ["peanut"])).toEqual(["peanut"]);
+    expect(alreadyOnProfile(limitsFromMessage("moongphali nahi").avoidAllergens ?? [], ["peanut"])).toEqual(["peanut"]);
+  });
+  it("says nothing when something new was stated, or nothing at all", () => {
+    expect(alreadyOnProfile(limitsFromMessage("no peanuts, no soy").avoidAllergens ?? [], ["peanut"])).toEqual([]);
+    expect(alreadyOnProfile([], ["peanut"])).toEqual([]);
+  });
+});

@@ -5,7 +5,7 @@ import { timeLeft } from "@/lib/countdown";
 
 export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean; city: string } | null;
-  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[]; for?: string[] }[];
+  items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[]; for?: string[]; breaks_rules?: string[] }[];
   item_count: number;
   total: number;
   eta_minutes: number;
@@ -76,7 +76,7 @@ export function Spice({ level }: { level: number }) {
 }
 
 /** The cart as a steel tiffin carrier: one tier per dish, the restaurant on the lid. */
-export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onClear?: () => void; onAdjust?: (dishId: string, goal: "cheaper" | "faster" | "milder") => void }) {
+export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onClear?: () => void; onAdjust?: (dishId: string, goal: "cheaper" | "faster" | "milder" | "safe") => void }) {
   const empty = !cart || cart.items.length === 0;
   return (
     <div className="flex flex-col items-center">
@@ -110,7 +110,16 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
                     ₹{it.unit_price} × {it.quantity} · <Spice level={it.spice_level} />
                     {it.for?.length ? <span className="ml-1 rounded bg-sky/60 px-1 font-bold">for {it.for.join(" & ")}</span> : null}
                   </p>
-                  {onAdjust && (
+                  {it.breaks_rules?.length ? (
+                    <div className="mt-1">
+                      <p className="text-[11px] font-bold text-chilli">{it.breaks_rules[0]}</p>
+                      {onAdjust && (
+                        <button className="btn btn-primary btn-sm mt-1" onClick={() => onAdjust(it.dish_id, "safe")}>
+                          Swap for a safe one
+                        </button>
+                      )}
+                    </div>
+                  ) : onAdjust && (
                     <p className="mt-0.5 flex gap-1">
                       {(
                         [

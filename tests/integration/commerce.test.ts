@@ -697,6 +697,43 @@ describe("order-level limits and retries", () => {
   });
 });
 
+describe("a rule stated after a dish is in the cart", () => {
+  it("marks the dish, and 'safe' swaps it for the nearest dish there that fits, keeping the quantity", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const cat = await loadCatalogue();
+    // A dairy dish at a restaurant that also has a non-dairy veg dish.
+    const d = [...cat.dishes.values()].find((x) => {
+      const r = cat.restaurants.get(x.restaurantId)!;
+      const rest = cat.dishesByRestaurant.get(r.id) ?? [];
+      return r.city === "Bengaluru" && r.isOpen && x.vegType === "veg" && x.allergens.includes("dairy") && rest.filter((y) => y.vegType === "veg" && y.allergens.length === 0).length >= 2;
+    })!;
+    const other = (cat.dishesByRestaurant.get(d.restaurantId) ?? []).find((y) => y.vegType === "veg" && y.allergens.length === 0)!;
+    await addToCart(u, { dish_id: d.id, quantity: 2 });
+    // "No dairy" arrives with the next add.
+    const cart = await addToCart(u, { dish_id: other.id, avoid_allergens: ["dairy"] });
+    const flagged = cart.items.find((i) => i.dish_id === d.id)!;
+    expect(flagged.breaks_rules?.join(" ")).toMatch(/dairy/i);
+    expect(cart.items.find((i) => i.dish_id === other.id)!.breaks_rules).toBeUndefined();
+
+    const res = await adjustPick(u, d.id, "safe");
+    expect(res.adjusted).toMatchObject({ from: d.name, goal: "safe" });
+    expect(res.items.some((i) => i.dish_id === d.id)).toBe(false);
+    const swapped = res.items.find((i) => i.name === res.adjusted.to)!;
+    expect(swapped.quantity).toBe(2);
+    expect(swapped.allergens).not.toContain("dairy");
+    expect(res.items.every((i) => !i.breaks_rules)).toBe(true);
+  });
+
+  it("refuses 'safe' for a dish that already fits", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const d = await findDish("Bengaluru", (x) => x.vegType === "veg" && x.allergens.length === 0);
+    await addToCart(u, { dish_id: d.id });
+    const e = await adjustPick(u, d.id, "safe").catch((x) => x as CommerceError);
+    expect(e).toBeInstanceOf(CommerceError);
+    expect((e as CommerceError).message).toMatch(/already fits/);
+  });
+});
+
 describe("adjust my pick", () => {
   it.each(["cheaper", "faster", "milder"] as const)("swaps for something %s, keeps the quantity, stays safe", async (goal) => {
     const u = await makeUser("veg", ["dairy"]);

@@ -373,3 +373,11 @@ export function statedQuantity(message: string, dishName: string): number | unde
   }
   return best && !tie ? best.n : undefined;
 }
+
+/** Allergies said in this message that the profile already has (all of them, or none: a new one is news). */
+export function alreadyOnProfile(stated: readonly string[], profile: readonly string[]): string[] {
+  if (!stated.length) return [];
+  const have = new Set(normaliseAllergens([...profile]));
+  const said = [...new Set(normaliseAllergens([...stated]))];
+  return said.every((a) => have.has(a)) ? said : [];
+}

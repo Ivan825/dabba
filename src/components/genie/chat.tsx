@@ -471,7 +471,7 @@ export function GenieChat(props: ChatProps) {
               const j = await r.json();
               if (r.ok) {
                 setCart(j);
-                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: `Swapped ${j.adjusted.from} → ${j.adjusted.to} (${goal}). Ask Genie to preview again.` }]);
+                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: goal === "safe" ? `Swapped ${j.adjusted.from} → ${j.adjusted.to} so it fits your rules. Ask Genie to preview again.` : `Swapped ${j.adjusted.from} → ${j.adjusted.to} (${goal}). Ask Genie to preview again.` }]);
               } else setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: j.message }]);
             }}
             onClear={async () => {

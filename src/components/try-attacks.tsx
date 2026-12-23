@@ -24,7 +24,7 @@ export function TryAttacks() {
     <div className="sticker bg-white p-5">
       <div className="flex flex-wrap items-center gap-3">
         <button onClick={run} disabled={state.busy} className="btn btn-primary">
-          {state.busy ? "Attacking…" : state.results ? "Run them again" : "Try to break it"}
+          {state.busy ? "Attacking… (about 10 s)" : state.results ? "Run them again" : "Try to break it"}
         </button>
         <p className="text-sm text-ink-2">
           Eight attacks against the real tools, right now, as a throwaway veg user allergic to peanuts (deleted afterwards).

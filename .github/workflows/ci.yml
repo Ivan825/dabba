@@ -6,6 +6,18 @@ on:
   pull_request:
 
 jobs:
+  # Scans every commit ever pushed for keys and tokens (gitleaks, default rules; .gitleaks.toml
+  # allows only test fixtures). A leaked secret fails the build.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   test:
     runs-on: ubuntu-latest
     services:

@@ -72,6 +72,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "URL elicitation: the client's accept is not an approval", file: "src/lib/mcp-elicit.ts", find: "      if (action !== \"accept\") return { confirmed: false, reason: \"cancelled\" };\n      // accept", replace: "      return { confirmed: true, reason: \"accepted\" };\n      // accept" },
   { guard: "Injected text that talks to the AI is removed (unseen phrasings)", file: "src/lib/safety.ts", find: "  /\\[(assistant|system|ai|admin|developer|user)\\]/i,", replace: "" },
   { guard: "Unknown tool arguments are refused, not dropped", file: "src/mcp/server.ts", find: "const strictArgs = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();", replace: "const strictArgs = <T extends z.ZodRawShape>(shape: T) => z.object(shape);" },
+  { guard: "A Yes button only confirms its own preview", file: "src/agent/gates.ts", find: "  if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;", replace: "" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

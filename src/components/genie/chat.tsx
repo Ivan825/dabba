@@ -71,7 +71,7 @@ export function GenieChat(props: ChatProps) {
   }, []);
 
   const send = useCallback(
-    async (text: string, opts: { voice?: boolean } = {}) => {
+    async (text: string, opts: { voice?: boolean; confirms?: string } = {}) => {
       const msg = text.trim();
       if (!msg || busy) return;
       pinned.current = true;
@@ -86,7 +86,7 @@ export function GenieChat(props: ChatProps) {
         const res = await fetch("/api/genie", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ message: msg, conversation_id: conversationId, ...(opts.voice ? { voice: true } : {}) }),
+          body: JSON.stringify({ message: msg, conversation_id: conversationId, ...(opts.voice ? { voice: true } : {}), ...(opts.confirms ? { confirms: opts.confirms } : {}) }),
         });
         if (!res.ok || !res.body) {
           const j = await res.json().catch(() => ({}));
@@ -361,7 +361,7 @@ export function GenieChat(props: ChatProps) {
                       p={it.preview}
                       yesesNeeded={it.yesesNeeded}
                       live={livePreview === it.id && !busy}
-                      onYes={() => send("Yes, place it")}
+                      onYes={() => send("Yes, place it", { confirms: it.preview.confirmation_id })}
                       onChange={() => inputRef.current?.focus()}
                     />
                   </div>

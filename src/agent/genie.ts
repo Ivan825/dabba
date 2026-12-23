@@ -188,6 +188,8 @@ export async function runGenieTurn(opts: {
   signal?: AbortSignal;
   /** The message came from speech recognition. Voice can mishear, so it never confirms an order. */
   voice?: boolean;
+  /** The message is a tap on a preview's Yes button: the id of that preview. */
+  confirms?: string;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
   const started = Date.now();
@@ -227,7 +229,11 @@ export async function runGenieTurn(opts: {
   const pendingBefore: PendingConfirmation | null = conv.pending ?? null;
   // A spoken yes never confirms an order: speech recognition can mishear ("yes" for "no, wait").
   const yesByVoice = !!opts.voice && !!pendingBefore && isAffirmative(userText);
-  const saidYes = yesConfirmsPreview(pendingBefore, userText, { voice: opts.voice });
+  const saidYes = yesConfirmsPreview(pendingBefore, userText, { voice: opts.voice, confirms: opts.confirms });
+  if (opts.confirms && opts.confirms !== pendingBefore?.confirmationId) {
+    await logGuardrail(actor.id, "STALE_YES_BUTTON", "genie", { tapped: opts.confirms, pending: pendingBefore?.confirmationId ?? null });
+    emit({ type: "notice", level: "warn", message: "That Yes was for an older preview, so nothing was ordered. Check the latest one." });
+  }
   const yesAfterDetour = !!pendingBefore && !saidYes && !yesByVoice && isAffirmative(userText);
   if (yesByVoice) {
     await logGuardrail(actor.id, "VOICE_YES_IGNORED", "genie");

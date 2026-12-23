@@ -241,3 +241,13 @@ describe("reply checks: replies from the eval runs that must not be flagged", ()
     expect(replyContradictions("That comes to ₹2,800 in all.", facts)).toEqual([{ kind: "total", said: 2800, actual: 2280 }]);
   });
 });
+
+describe("a Yes button is tied to its own preview", () => {
+  it("counts a tap on the pending preview's button", () => {
+    expect(yesConfirmsPreview({ awaitingYes: true, confirmationId: "cnf_new" }, "Yes, place it", { confirms: "cnf_new" })).toBe(true);
+  });
+  it("ignores a tap on an older preview, or when nothing is pending", () => {
+    expect(yesConfirmsPreview({ awaitingYes: true, confirmationId: "cnf_new" }, "Yes, place it", { confirms: "cnf_old" })).toBe(false);
+    expect(yesConfirmsPreview(null, "Yes, place it", { confirms: "cnf_old" })).toBe(false);
+  });
+});

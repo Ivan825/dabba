@@ -157,9 +157,16 @@ export function isExplicitPlace(text: string): boolean {
  * … "want something milder?") a bare "yes" answers that question, not the order; "place it"
  * still names the order and counts.
  */
-export function yesConfirmsPreview(pending: Pick<PendingConfirmation, "awaitingYes"> | null, text: string, opts: { voice?: boolean } = {}): boolean {
+export function yesConfirmsPreview(
+  pending: (Pick<PendingConfirmation, "awaitingYes"> & Partial<Pick<PendingConfirmation, "confirmationId">>) | null,
+  text: string,
+  opts: { voice?: boolean; confirms?: string } = {},
+): boolean {
   // Speech recognition can mishear, so a spoken yes never confirms an order: tap or type it.
   if (opts.voice) return false;
+  // A tap on a preview's own Yes button names that preview: an old screen or another tab
+  // can't confirm a different preview that is pending now.
+  if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;
   if (!pending || !isAffirmative(text)) return false;
   return pending.awaitingYes !== false || isExplicitPlace(text);
 }

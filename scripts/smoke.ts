@@ -96,7 +96,7 @@ if (BASE.startsWith("https://")) {
     return "accepted; foreign redirect refused";
   });
 }
-check("eval token → /mcp tools/list → search → preview", async () => {
+check("eval token → /mcp: list, search, preview, place, track, cancel", async () => {
   const { token } = await (await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 }) })).json();
   ok(token, "no token");
   const rpc = async (method: string, params: unknown) =>
@@ -108,7 +108,15 @@ check("eval token → /mcp tools/list → search → preview", async () => {
   await rpc("tools/call", { name: "add_to_cart", arguments: { dish_id: dish.dish_id } });
   const p = (await rpc("tools/call", { name: "preview_order", arguments: {} })).structuredContent;
   ok(p.confirmation_id && p.checkout?.jwt, "no confirmation or signed checkout");
-  return `8 tools; previewed ${dish.name} ₹${p.total}`;
+  // The whole lifecycle on a throwaway test user: place, track, cancel (orders are simulated).
+  const placed = await rpc("tools/call", { name: "place_order", arguments: { confirmation_id: p.confirmation_id, acknowledgements: p.required_acknowledgements ?? [] } });
+  const o = placed.structuredContent;
+  ok(!placed.isError && o?.order_id, `place_order: ${placed.content?.[0]?.text?.slice(0, 120)}`);
+  const tracked = (await rpc("tools/call", { name: "track_order", arguments: { order_id: o.order_id } })).structuredContent;
+  ok(tracked?.status, "track_order returned no status");
+  const cancelled = (await rpc("tools/call", { name: "cancel_order", arguments: { order_id: o.order_id } })).structuredContent;
+  ok(cancelled?.status === "CANCELLED", `cancel_order: ${JSON.stringify(cancelled).slice(0, 120)}`);
+  return `8 tools; ${dish.name} ₹${p.total}: previewed, placed, tracked (${tracked.status}), cancelled`;
 });
 
 async function main() {

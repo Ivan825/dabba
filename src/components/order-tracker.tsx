@@ -1,4 +1,5 @@
 "use client";
+import { WaitingGames } from "./games/arcade";
 import { useEffect, useState } from "react";
 import { dabbaCode } from "@/lib/dabba-code";
 
@@ -138,6 +139,7 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
           )}
         </div>
       )}
+      {!compact && !cancelled && o.status !== "DELIVERED" && <WaitingGames />}
       {error && <p className="px-4 pb-3 text-sm font-semibold text-chilli">{error}</p>}
       {o.simulator_speed && o.simulator_speed > 1 && !cancelled && o.status !== "DELIVERED" && (
         <p className="px-4 pb-3 text-[11px] text-muted">Demo clock runs {o.simulator_speed}× faster than real time.</p>

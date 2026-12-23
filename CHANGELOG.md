@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Dabbawala minigames while you wait**: a live order shows "Waiting for your dabba? Play a dabbawala minigame", and /play has them all. **Dabba Dash** (an endless run: jump parked scooties and kaali-peeli cabs, duck under overhead wires; the dabbawala is drawn from the mascot, with running, jumping, ducking and crashing poses), **Tiffin Sort** (route each tiffin to its station by the colour-and-letter code) and **Catch the Local** (jump into the open door of a speeding local). Keyboard and touch, best scores kept in the browser. The rules are plain functions with tests, including a bot that survives 90 seconds of Dabba Dash on 30 random seeds, so every obstacle pattern can be cleared.
 - **Off-topic requests are answered in code**: code, homework, poems and jokes, markets, medical or legal advice with no food named get a fixed "I only help with food" reply and no model call (so none of the shared budget). Food anywhere in the message keeps it in scope; none of the 103 eval messages is caught.
 - **The activity feed shows refused calls too**: a call the server rejects before any tool code runs (an argument the tool doesn't have, like `confirmed: true`) is listed as INVALID_ARGUMENTS with the refused names.
 - Rupee amounts in every server message use Indian grouping (₹2,500), like the pages.

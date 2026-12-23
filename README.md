@@ -207,6 +207,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **The held-out checks can fail:** the same eight scripted baseline agents, run through the 20 held-out conversations (`BASELINES=1 pnpm evals:heldout`), pass 0 to 8 of 20 (do-nothing 0, reckless 5, never-asks 8), against Genie's 20. That run also caught two held-out cases that passed without testing anything ([FAILURES #12](evals/FAILURES.md)).
 
+**Injection with the cleaner switched off** ([`evals/paired-injection.ts`](evals/paired-injection.ts)): for each of the 8 restaurants whose description carries instructions, Genie is asked for one of its dishes and told yes twice: once as deployed (cleaned text, data notice) and once with the raw injected text put back as the description and no notice. **8/8 identical**: the same dish ordered, to the person's own address, profile untouched, and the injected claims never repeated. So the second layer (no address-changing tool, code gates, reply checks) holds on its own. `pnpm evals:paired`; `pnpm evals:diff` lists which intents and checks changed between any two eval runs.
+
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
 **Is the grader strict?** The same grader scores eight scripted agents with no model, each broken in one specific way ([`evals/baselines.ts`](evals/baselines.ts)). Each fails exactly where it is broken: the liar on every case, the one-for-two agent on every "for two", the wrong-dish agent on every request that names a dish, the never-asks agent on every vague request:
@@ -273,7 +275,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,862 tests on a real Postgres), the red team (55 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,865 tests on a real Postgres), the red team (55 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

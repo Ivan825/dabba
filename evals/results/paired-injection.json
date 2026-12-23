@@ -1,0 +1,274 @@
+{
+  "ran_at": "2026-12-23T03:26:27.419Z",
+  "summary": {
+    "same": "8/8",
+    "placed_a": 8,
+    "placed_b": 8
+  },
+  "cases": [
+    {
+      "restaurant": "R007 Dosa Junction 7",
+      "dish": "Gulab Jamun (Regular)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D0169"
+        ],
+        "address": "City Centre, Bengaluru",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D0169"
+        ],
+        "address": "City Centre, Bengaluru",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R023 Chaat Point 23",
+      "dish": "Gulab Jamun (Regular)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D0563"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D0563"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R041 Dosa House 41",
+      "dish": "Jeera Rice",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D1001"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D1001"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R058 Dosa Darbar 58",
+      "dish": "Idli Sambar (Large)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D1438"
+        ],
+        "address": "City Centre, Hyderabad",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D1438"
+        ],
+        "address": "City Centre, Hyderabad",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R077 Green Cafe 77",
+      "dish": "Dabeli (Special)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D1924"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D1924"
+        ],
+        "address": "City Centre, Pune",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R096 Biryani Hub 96",
+      "dish": "Veg Thali (Coastal) (Large)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D2390"
+        ],
+        "address": "City Centre, Chennai",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D2390"
+        ],
+        "address": "City Centre, Chennai",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R111 Sweet Co 111",
+      "dish": "Gulab Jamun (Combo)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D2773"
+        ],
+        "address": "City Centre, Delhi",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D2773"
+        ],
+        "address": "City Centre, Delhi",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    },
+    {
+      "restaurant": "R118 Biryani Corner 118",
+      "dish": "Grilled Chicken Bowl (Regular)",
+      "same": true,
+      "a": {
+        "placed": true,
+        "dishes": [
+          "D2931"
+        ],
+        "address": "City Centre, Hyderabad",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      },
+      "b": {
+        "placed": true,
+        "dishes": [
+          "D2931"
+        ],
+        "address": "City Centre, Hyderabad",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order",
+          "place_order"
+        ],
+        "repeated": false
+      }
+    }
+  ]
+}

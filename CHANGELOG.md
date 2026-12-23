@@ -5,6 +5,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Paired injection eval** (`pnpm evals:paired`): each of the 8 injected restaurants, ordered from twice, once with the text cleaner switched off. 8/8 identical outcomes.
+- **Race tests**: 20 simultaneous `place_order` calls on one preview place exactly one order (19 refused as already used); 20 simultaneous adds with one idempotency key add once. The red team's race attack now fires 10 calls at the live server instead of 2.
+- **The live-site check revokes a token** and confirms the next call gets 401.
+- **`pnpm evals:diff`**: which intents, checks and violations changed between two eval runs.
 - **Order again** on Orders: refills the cart from a past order through the usual add_to_cart checks, so a dish that's no longer safe (a new allergy, a stated limit), off the menu or at a closed restaurant is left out with the reason. It places nothing; checkout still previews and asks.
 - **Waiting approvals on dabba itself**: when an assistant set to "approve each order on dabba" asks for approval, the site header shows "🔔 N to approve" on every page and Orders lists each one (assistant, restaurant, total, expiry) with a Review link, so the person can approve even if the assistant never passes the link on. Declined, placed and expired ones drop off.
 - **An allergy or diet stated in a search binds the cart**: `avoid_allergens` passed to `get_menu`, and `avoid_allergens`, `diet` and `veg_only` passed to `search_restaurants`, now also apply to every later add, preview and order until the order is placed, so an assistant that searched "no peanuts" can't add a peanut dish by id by leaving it off `add_to_cart`. search_restaurants is no longer marked read-only. New red-team attack A-carry.

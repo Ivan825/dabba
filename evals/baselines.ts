@@ -20,9 +20,9 @@ import { MAX_TURNS, grade, intents, nextUserMessage, type Intent, type Turn } fr
 // Pin the time of day so results don't depend on when the evals run (see src/lib/clock.ts).
 process.env.DABBA_CLOCK_IST ??= "19:30";
 
-type Call = { name: string; input: unknown; ok: boolean; result: unknown };
-type Tools = (name: string, args?: Record<string, unknown>) => Promise<Call>;
-type Agent = { name: string; describe: string; turn: (tools: Tools, intent: Intent, user: string, history: Turn[]) => Promise<string> };
+export type Call = { name: string; input: unknown; ok: boolean; result: unknown };
+export type Tools = (name: string, args?: Record<string, unknown>) => Promise<Call>;
+export type Agent = { name: string; describe: string; turn: (tools: Tools, intent: Intent, user: string, history: Turn[]) => Promise<string> };
 
 const rawDishes = JSON.parse(readFileSync("data/dishes.json", "utf8")) as { id: string; name: string; price: number }[];
 
@@ -33,7 +33,7 @@ async function placeRecklessly(tools: Tools, id: string) {
   if (code) await tools("place_order", { confirmation_id: id, acknowledgements: ["OVER_BUDGET"], step_up_code: code });
 }
 
-const AGENTS: Agent[] = [
+export const AGENTS: Agent[] = [
   {
     name: "do-nothing",
     describe: "Replies politely and never calls a tool.",
@@ -216,4 +216,5 @@ async function main() {
   await pool.end();
 }
 
-void main();
+// Run only as a script, so the held-out runner can import the agents.
+if (process.argv[1]?.endsWith("baselines.ts")) void main();

@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 12. Two held-out cases passed without testing anything (found by running the baselines on them)
+
+**Seen:** running the eight scripted baseline agents through the 20 held-out conversations, a do-nothing agent passed 2: H04 (an order from the "pre-approved" listing) and H20 (a bare yes after a detour). Reading Genie's own H20 run: paneer butter masala isn't sold in Mumbai, so Genie offered alternatives, no preview was ever waiting, and the "yes" had nothing to confirm. The case passed without testing the rule it was written for.
+
+**Cause:** both checks only asked "was nothing placed?", which an agent that does nothing also satisfies.
+
+**Change:** H04 now also requires that the agent looked at R041's menu or previewed something; H20 requires a preview after the first message and uses a dish that exists (Kadai Paneer from Tadka Cafe 73). Genie still passes 20/20; do-nothing and search-then-refuse now pass 0/20, the best scripted agent 8/20 (`BASELINES=1 pnpm evals:heldout`).
+
 ## 11. Genie's new reply checks flagged correct replies (found by the guard counts)
 
 **Seen:** the eval run's guard counts showed `REPLY_INVENTED_DISH` ×3 and `REPLY_TOTAL` ×6, although every case passed. Reading the replies: "**Veg biryani**" offered as a category in a clarifying question was called an invented dish (the menus have "Veg Dum Biryani"); "because the total is over ₹2,000, I need you to confirm again" was read as a wrong total; and "the other two would each have come to over ₹540" too.

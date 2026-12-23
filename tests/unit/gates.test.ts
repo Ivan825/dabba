@@ -251,3 +251,10 @@ describe("a Yes button is tied to its own preview", () => {
     expect(yesConfirmsPreview(null, "Yes, place it", { confirms: "cnf_old" })).toBe(false);
   });
 });
+
+describe("a question or a thank-you that starts with a yes word is not a yes", () => {
+  it.each(["ok how long will it take", "ok how long will it take?", "sure, is it spicy?", "great, does it have nuts", "yes, tell me the ETA", "haan, kitna time lagega", "theek hai par kab aayega", "ok thanks", "okay thank you", "cool, thanks a lot", "yes?", "haan?"])("%s → not a yes", (t) =>
+    expect(isAffirmative(t)).toBe(false),
+  );
+  it.each(["yes", "yes please", "ok place it", "go ahead", "haan kar do", "yes, place it now", "yes please, thanks"])("%s → still a yes", (t) => expect(isAffirmative(t)).toBe(true));
+});

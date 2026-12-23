@@ -43,9 +43,17 @@ const NO_OR_CHANGE =
  * True only for a short, unambiguous yes. "Yes but make it two" is not a yes to the preview:
  * it is an edit, which changes the cart and needs a fresh preview anyway.
  */
+/** "ok, how long will it take", "sure, is it spicy", "haan, kitna time": a question, not a yes. */
+const ASKS =
+  /\b(how|what|when|where|which|why|who|whose|is it|is that|is this|are they|are these|does it|does that|do they|will it|would it|tell me|show me|let me know|explain|kya|kitna|kitne|kitni|kab|kaun|kahan|kaise|kaisa)\b/;
+/** "ok thanks", "cool, thank you": a goodbye, not a yes to an order. */
+const GOODBYE = /^(ok|okay|k|kk|cool|great|nice|alright|fine|sure)?\s*(thanks|thank you|thx|ty|shukriya|dhanyavaad)( (so much|a lot|bhai|yaar|ji))?$/;
+
 export function isAffirmative(text: string): boolean {
+  if (/[?？]/.test(text)) return false;
   const t = norm(text);
   if (!t || t.length > 80) return false;
+  if (ASKS.test(t) || GOODBYE.test(t)) return false;
   if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t) || THIRD_PARTY.test(t)) return false;
   // A word the code can't read (an unmapped Bengali or Tamil word) could be "but two": not a yes.
   if (/[^\x00-\x7F]/.test(t)) return false;

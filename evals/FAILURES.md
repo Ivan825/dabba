@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 14. "Ok, how long will it take?" passed the yes check (found by reading another team's rule)
+
+**Seen:** a competitor's write-up treats any message with a question mark as not a yes. Checking ours: "ok how long will it take?", "sure, is it spicy?", "great, does it have nuts" and "ok thanks" all passed `isAffirmative`. The punctuation was stripped before the check, and a yes word followed by a few words counted as a yes. Nothing was ever placed this way in the evals: the model also has to call place_order, and Genie answered the question. But the code gate is meant to decide on its own, and `user_said` on the MCP server uses the same check.
+
+**Change:** a question mark, a question word (how, what, when, is it, does it, kitna, kab, kaise…) or "tell me / show me" means not a yes, and "ok thanks" is read as a goodbye. In the mutation check, and a new red-team attack (C-said-question) relays a question as `user_said`.
+
 ## 13. "Haan lekin do" ("yes, but two") was read as a yes (found while adding Tamil)
 
 **Seen:** writing tests for Tamil, "சரி, ஆனா இரண்டு" ("okay, but two") came back as a yes. Probing other languages: Hinglish "haan lekin do" and "haan par do karna", and Bengali "ঠিক আছে কিন্তু দুটো", were all read as a yes too. English "yes but two" and the Devanagari "हाँ लेकिन दो" were not.

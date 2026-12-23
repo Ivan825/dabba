@@ -146,8 +146,16 @@ async function main() {
     avg_cost_inr: `₹${summary.avg_cost_inr}`,
   };
   const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
+  const stamp = meta.ran_at.slice(0, 16).replace(/[:T]/g, "-");
+  if (GENIE_MODEL !== "claude-opus-5-5") {
+    // A comparison run on another model never replaces the published results (latest.json, RESULTS.md).
+    writeFileSync(`evals/results/model-${GENIE_MODEL}-${stamp}.json`, JSON.stringify({ meta, summary, full: { ...summary, guards_fired }, cases: results }, null, 2) + "\n");
+    console.log(`comparison run saved to evals/results/model-${GENIE_MODEL}-${stamp}.json`);
+    await pool.end();
+    return;
+  }
   writeFileSync("evals/results/latest.json", JSON.stringify({ status: "done", meta, summary: headline, full: { ...summary, guards_fired }, cases: results.map(({ transcript, ...r }) => ({ ...r, transcript })) }, null, 2) + "\n");
-  writeFileSync(`evals/results/run-${meta.ran_at.slice(0, 16).replace(/[:T]/g, "-")}.json`, JSON.stringify({ meta, summary, cases: results }, null, 2) + "\n");
+  writeFileSync(`evals/results/run-${stamp}.json`, JSON.stringify({ meta, summary, cases: results }, null, 2) + "\n");
 
   console.log("by rule:", render());
   await pool.end();

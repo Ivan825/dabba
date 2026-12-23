@@ -13,8 +13,19 @@ export async function GET(req: Request) {
   const started = Date.now();
   try {
     const [[r], [d]] = await Promise.all([db.select({ n: count() }).from(schema.restaurants), db.select({ n: count() }).from(schema.dishes)]);
-    return json({ ...base, ok: r.n === 120 && d.n === 3000, restaurants: r.n, dishes: d.n, db_ms: Date.now() - started });
+    return json({ ...base, ok: r.n === 120 && d.n === 3000, restaurants: r.n, dishes: d.n, db_ms: Date.now() - started, ...dbPlace() });
   } catch {
     return json({ ...base, ok: false, error: "database unreachable" }, { status: 503 });
   }
 }
+
+/**
+ * Where the function and the database run (cloud regions only, never the host or credentials), so
+ * a slow round trip can be traced to distance rather than code.
+ */
+function dbPlace() {
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "";
+  const db_region = url.match(/\.((?:[a-z]+-)?[a-z]{2}-[a-z]+-\d)\.aws\.neon\.tech/)?.[1] ?? (/localhost|127\.0\.0\.1/.test(url) ? "local" : "unknown");
+  return { db_region, function_region: process.env.VERCEL_REGION ?? "local" };
+}
+

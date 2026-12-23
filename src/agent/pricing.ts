@@ -1,3 +1,6 @@
+/** When the prices below were taken, and from where; eval results record it with every cost. */
+export const PRICES_AS_OF = { date: "2026-11-03", source: "Anthropic's published API prices (claude.com/pricing)" };
+
 /** USD per million tokens. Source: Anthropic's published API prices for these models. */
 const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },

@@ -1,5 +1,5 @@
 "use client";
-import { forSpeech } from "@/lib/speech";
+import { speechLang, utteranceFor } from "@/lib/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
 import { ASK_EVENT, ASK_KEY } from "@/components/command-palette";
@@ -53,6 +53,7 @@ export function GenieChat(props: ChatProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
   const aborter = useRef<AbortController | null>(null);
+  const listenLang = useRef<string>("en-IN");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<Recognition | null>(null);
 
@@ -80,6 +81,7 @@ export function GenieChat(props: ChatProps) {
       if (!msg || busy || inFlight.current) return;
       inFlight.current = true;
       pinned.current = true;
+      if (!opts.voice) listenLang.current = speechLang(msg);
       setInput("");
       setBusy(true);
       setMood("thinking");
@@ -191,8 +193,7 @@ export function GenieChat(props: ChatProps) {
         setBusy(false);
         setMood((m) => (m === "thinking" ? "happy" : m));
         if (speak && finalText && "speechSynthesis" in window) {
-          const u = new SpeechSynthesisUtterance(forSpeech(finalText, props.address));
-          u.lang = "en-IN";
+          const u = utteranceFor(finalText, props.address); // Hindi, Bengali or Tamil replies get a voice in that language
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(u);
         }
@@ -250,7 +251,7 @@ export function GenieChat(props: ChatProps) {
       return;
     }
     const rec = new Ctor();
-    rec.lang = "en-IN";
+    rec.lang = listenLang.current; // the language of the person's last message
     rec.interimResults = false;
     rec.onresult = (e) => {
       const said = e.results[0][0].transcript;

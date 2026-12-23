@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Voice in the reply's language**: read-aloud uses a Hindi, Bengali or Tamil voice when Genie replies in that script (if the browser has one), and the microphone listens in the language of the person's last message; English and Hinglish stay en-IN.
+- Eval results record the date and source of the token prices their costs were computed with.
 - **Independent eval auditor** (`evals/auditor.ts`): re-checks every eval user's orders from the database with rules that don't come from the app; reported as `independent_audit_violations`.
 - **Bare-agent comparison** (`BARE=1 pnpm evals`): the same model with only the MCP tools scored 39/40; its one miss was a price limit said only to the agent.
 - Runs of only some intents (`INTENTS=…`) save to `evals/results/partial-*.json` and never replace the published results.

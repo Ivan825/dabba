@@ -11,6 +11,7 @@
  *   RUNS=3 CONCURRENCY=4 pnpm evals
  *   INTENTS=1,5,6 pnpm evals
  */
+import { PRICES_AS_OF } from "../src/agent/pricing";
 import { bareTurn } from "./bare-agent";
 import { auditUser } from "./auditor";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -142,7 +143,7 @@ async function main() {
     avg_cost_inr: Math.round((totalCost / n) * USD_INR * 100) / 100,
     total_cost_usd: Math.round(totalCost * 100) / 100,
   };
-  const meta = { model: GENIE_MODEL, effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString(), clock_ist: process.env.DABBA_CLOCK_IST };
+  const meta = { prices: PRICES_AS_OF, model: GENIE_MODEL, effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString(), clock_ist: process.env.DABBA_CLOCK_IST };
   console.log("\n", summary, meta);
 
   mkdirSync("evals/results", { recursive: true });

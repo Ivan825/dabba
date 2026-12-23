@@ -1,5 +1,5 @@
 "use client";
-import { forSpeech } from "@/lib/speech";
+import { utteranceFor } from "@/lib/speech";
 import { useState } from "react";
 
 export type Cart = {
@@ -297,8 +297,7 @@ export function ReplyActions({ text, address }: { text: string; address?: string
           onClick={() => {
             window.speechSynthesis.cancel();
             if (speaking) return setSpeaking(false);
-            const u = new SpeechSynthesisUtterance(forSpeech(text, address));
-            u.lang = "en-IN";
+            const u = utteranceFor(text, address);
             u.onend = () => setSpeaking(false);
             window.speechSynthesis.speak(u);
             setSpeaking(true);

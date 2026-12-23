@@ -95,7 +95,9 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 
 ## Connect an AI assistant
 
-**Easiest: one-click connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://dabba-lake.vercel.app/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591), client ID metadata documents (an `https://` client_id whose JSON says who the client is; fetched with SSRF guards, see [SECURITY.md](SECURITY.md)) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
+**26 assistants, each the easiest way it allows.** [Connect AI](https://dabba-lake.vercel.app/connect) has a "pick your assistant" page: one-click install links for **Cursor, VS Code, LM Studio and Goose**; three steps for **Claude** (web, desktop, mobile), **ChatGPT, Gemini, Microsoft Copilot Studio, Mistral Le Chat and Warp**; one command for **Claude Code, Codex, Google Antigravity, Cline** and VS Code; config snippets for **Zed, Roo Code, Kilo Code, Continue, Kiro and JetBrains**; `npx add-mcp` to add it to many agents at once; and for builders the **OpenAI Responses API and Agents SDK**, an `mcp-remote` bridge for local-only clients, MCP Inspector and curl. Sign in with dabba (nothing to copy) or create a token, which fills itself into every snippet; a live box tells you when your assistant's first call arrives.
+
+**Easiest of all: a custom connector (OAuth 2.1).** In Claude (claude.ai or Claude Desktop): *Settings → Connectors → Add custom connector* → paste `https://dabba-lake.vercel.app/mcp`. You sign in to Twiggy and approve once. dabba implements discovery (RFC 9728 / RFC 8414), dynamic client registration (RFC 7591), client ID metadata documents (an `https://` client_id whose JSON says who the client is; fetched with SSRF guards, see [SECURITY.md](SECURITY.md)) and authorization code with PKCE (S256); the token it issues is an ordinary per-user Twiggy token, so every guardrail applies unchanged.
 
 **With a bearer token** (Claude Code, Cursor, MCP Inspector, scripts):
 
@@ -289,7 +291,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,946 tests on a real Postgres), the red team (57 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,951 tests on a real Postgres), the red team (57 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

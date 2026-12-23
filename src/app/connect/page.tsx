@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Snippet } from "@/components/copy-button";
+import { ConnectPicker, FirstCallWatcher } from "@/components/connect-picker";
 import { GenieMascot } from "@/components/genie-mascot";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { TokenManager } from "@/components/token-manager";
@@ -8,6 +9,9 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { currentActor } from "@/lib/auth";
 import { recentActivity } from "@/lib/commerce/activity";
+import { CLIENTS } from "@/lib/connect-clients";
+
+const CLIENT_COUNT = CLIENTS.length;
 
 export const metadata = { title: "Connect your AI" };
 
@@ -46,20 +50,22 @@ export default async function Connect() {
           <GenieMascot mood="party" size={190} />
         </div>
 
-        <section className="mt-10 sticker bg-lime/30 p-6">
-          <span className="chip bg-white">easiest · OAuth 2.1</span>
-          <h2 className="display mt-2 text-2xl font-extrabold">One click: add Twiggy as a custom connector</h2>
-          <p className="mt-2 text-ink-2">
-            In Claude (claude.ai or Claude Desktop) open <b>Settings → Connectors → Add custom connector</b>, or ChatGPT&apos;s connector settings, and paste
-            the URL below. You&apos;ll sign in here and approve once; no token to copy.
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <code className="sticker bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
+        <section className="mt-10 sticker bg-lime/20 p-6">
+          <span className="chip bg-white">{CLIENT_COUNT} assistants · sign in or token</span>
+          <h2 className="display mt-2 text-3xl font-extrabold">Pick your assistant</h2>
+          <p className="mt-1 text-ink-2">One-click buttons where your app has them; otherwise one command, one config, or three steps. Your diet, allergies and budget come along automatically.</p>
+          {actor && (
+            <div className="mt-4">
+              <FirstCallWatcher />
+            </div>
+          )}
+          <div className="mt-5">
+            <ConnectPicker url={url} signedIn={!!actor} />
           </div>
         </section>
 
         <section className="mt-10 sticker bg-paper-2 p-6">
-          <h2 className="display text-2xl font-extrabold">Or: a bearer token</h2>
+          <h2 className="display text-2xl font-extrabold">Tokens, for apps that want one</h2>
           {actor ? (
             <div className="mt-4">
               <TokenManager base={base} initialTokens={tokens} />
@@ -119,35 +125,6 @@ export default async function Connect() {
           </section>
         )}
 
-        <section className="mt-10">
-          <h2 className="display text-2xl font-extrabold">Add it to your client</h2>
-          <div className="mt-4 grid gap-5 lg:grid-cols-2">
-            <Snippet title="Claude Code" code={`claude mcp add --transport http twiggy ${url} \\\n  --header "Authorization: Bearer <token>"`} />
-            <Snippet
-              title="Cursor · ~/.cursor/mcp.json"
-              code={JSON.stringify({ mcpServers: { twiggy: { url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
-            />
-            <Snippet
-              title="Claude Desktop · claude_desktop_config.json"
-              code={JSON.stringify(
-                { mcpServers: { twiggy: { command: "npx", args: ["-y", "mcp-remote", url, "--header", "Authorization: Bearer <token>"] } } },
-                null,
-                2,
-              )}
-            />
-            <Snippet title="MCP Inspector" code={`npx @modelcontextprotocol/inspector\n# Transport: Streamable HTTP\n# URL: ${url}\n# Header: Authorization: Bearer <token>`} />
-            <Snippet
-              title="Gemini CLI · ~/.gemini/settings.json"
-              code={JSON.stringify({ mcpServers: { twiggy: { httpUrl: url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
-            />
-            <Snippet
-              title="VS Code · .vscode/mcp.json"
-              code={JSON.stringify({ servers: { twiggy: { type: "http", url, headers: { Authorization: "Bearer <token>" } } } }, null, 2)}
-            />
-            <Snippet title="ChatGPT · Settings → Connectors (developer mode)" code={`Add a custom connector\nURL: ${url}\nAuthentication: OAuth (sign in to Twiggy and approve)`} />
-            <Snippet title="Plain HTTP (any language)" code={`curl -s ${url} \\\n  -H "authorization: Bearer <token>" \\\n  -H "content-type: application/json" \\\n  -H "accept: application/json, text/event-stream" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`} />
-          </div>
-        </section>
 
         <section className="mt-10 grid gap-5 md:grid-cols-2">
           <div className="sticker bg-white p-6">

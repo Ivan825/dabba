@@ -72,7 +72,10 @@ export function TokenManager({ base, initialTokens }: { base: string; initialTok
         onSubmit={async (e) => {
           e.preventDefault();
           const r = await fetch("/api/tokens", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label }) });
-          setFresh((await r.json()).token);
+          const minted = (await r.json()).token as string;
+          setFresh(minted);
+          // Fill it into the setup snippets above, so the person never pastes it by hand.
+          window.dispatchEvent(new CustomEvent("dabba:token", { detail: minted }));
           void load();
         }}
       >

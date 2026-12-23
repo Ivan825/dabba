@@ -131,6 +131,8 @@ npx @modelcontextprotocol/inspector
 
 Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 
+**No client handy?** Sign in at [/tools](https://dabba-lake.vercel.app/tools) (the demo logins below work). The tool console calls each of the 8 tools as you, with editable JSON arguments, and shows the raw result an assistant would get and how long it took. Ids carry forward: a preview's `confirmation_id` fills `place_order`, an `order_id` fills tracking and cancelling. Every rule applies exactly as over `/mcp`.
+
 ### Tools
 
 | Tool | What it does |

@@ -18,14 +18,16 @@ function mentioned(reply: string, name: string): number {
   return base >= 0 ? base + 0.5 : Infinity;
 }
 
-/** Every place the reply names a dish (full name or base name). */
+/** Every place the reply names a dish: by its full name if it appears at all, else by its base name. */
 function mentionsOf(reply: string, name: string): number[] {
   const said = reply.toLowerCase();
-  const out: number[] = [];
-  for (const needle of [name.toLowerCase(), name.replace(/(\s*\([^)]*\))+\s*$/, "").toLowerCase()]) {
+  const find = (needle: string) => {
+    const out: number[] = [];
     for (let i = said.indexOf(needle); i >= 0; i = said.indexOf(needle, i + 1)) out.push(i);
-  }
-  return out;
+    return out;
+  };
+  const full = find(name.toLowerCase());
+  return full.length ? full : find(name.replace(/(\s*\([^)]*\))+\s*$/, "").toLowerCase());
 }
 
 /** Cards follow the reply: the dishes it names, in the order it names them, then the search's order. */
@@ -58,13 +60,12 @@ export function dishCardsFrom(tools: Trace[], max = 3, reply = ""): DishCard[] {
     const dishes = r.top_dishes ?? [];
     if (!dishes.length) return;
     const rp = reply.toLowerCase().indexOf(r.name.toLowerCase());
-    // The mention nearest the restaurant's name, preferring one after it ("Chaat Hub 1: Idli Sambar…").
+    // The mention nearest the restaurant's name, either side ("Chaat Hub 1: Idli Sambar…" and
+    // "Kadai Paneer (Combo) at Chaat House 49"), a little in favour of after it.
     const near = (name: string) => {
       if (rp < 0) return mentioned(reply, name);
       const at = mentionsOf(reply, name);
-      if (!at.length) return Infinity;
-      const after = at.filter((p) => p >= rp).map((p) => p - rp);
-      return after.length ? Math.min(...after) : 1000 + Math.min(...at.map((p) => rp - p));
+      return at.length ? Math.min(...at.map((p) => (p >= rp ? p - rp : (rp - p) * 1.2))) : Infinity;
     };
     const d = [...dishes].sort((a, b) => near(a.name) - near(b.name) || mentioned(reply, a.name) - mentioned(reply, b.name) || 0)[0];
     const dishAt = mentioned(reply, d.name);

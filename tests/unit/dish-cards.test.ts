@@ -26,6 +26,10 @@ describe("dish cards from Genie's search", () => {
     const listed = [search([r("Sweet Corner 85", ["S1", "Idli Sambar", 409], ["S2", "Rava Upma", 272]), r("Chaat Hub 1", ["C1", "Rava Upma", 343], ["C2", "Idli Sambar", 286])])];
     const listReply = "Sweet Corner 85\n- Idli Sambar: ₹409\n- Rava Upma: ₹272\n\nChaat Hub 1\n- Idli Sambar: ₹286\n- Rava Upma: ₹343\n\nThe lightest is the Idli Sambar at Sweet Corner, or the one at Chaat Hub.";
     expect(dishCardsFrom(listed, 3, listReply).map((c) => c.dishId)).toEqual(["S1", "C2"]);
+    // "Dish at Restaurant" (Genie's code-only answer): the size named right before the restaurant.
+    const atForm = [search([r("Tadka Cafe 73", ["T1", "Kadai Paneer (Regular)", 272]), r("Chaat House 49", ["H1", "Kadai Paneer (Regular)", 277], ["H2", "Kadai Paneer (Combo)", 184])])];
+    const atReply = "- **Kadai Paneer (Regular)** at Tadka Cafe 73: ₹272\n- **Kadai Paneer (Combo)** at Chaat House 49: ₹184";
+    expect(dishCardsFrom(atForm, 3, atReply).map((c) => c.dishId)).toEqual(["T1", "H2"]);
     // Without a reply, search order and each restaurant's top match.
     expect(dishCardsFrom(tools).map((c) => c.name)).toEqual(["Rava Upma", "Medu Vada"]);
     // A full name with its size wins over another size of the same dish.

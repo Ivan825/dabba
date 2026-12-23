@@ -18,8 +18,9 @@ export const metadata: Metadata = {
   openGraph: {
     title: "dabba · Twiggy Genie — order food from any AI",
     description: "A Gen-Z dabbawala in your AI assistant. Never the wrong dabba.",
-    images: ["/og.png"],
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "dabba: order food from any AI, rules enforced in code" }],
   },
+  twitter: { card: "summary_large_image", title: "dabba · Twiggy Genie", description: "Order food from any AI. Diet, allergies and budget enforced in code.", images: ["/og.png"] },
 };
 
 export const viewport: Viewport = { themeColor: "#fff7e8" };

@@ -16,6 +16,15 @@ for (const path of ["/", "/login", "/connect", "/safety", "/verify"]) {
     return "200";
   });
 }
+// The link-preview image the pages point at (a missing one shows a blank card when the link is shared).
+check("link preview image", async () => {
+  const page = await (await fetch(BASE + "/")).text();
+  const src = page.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+  ok(src, "no og:image on /");
+  const r = await fetch(new URL(src!, BASE));
+  ok(r.status === 200 && (r.headers.get("content-type") ?? "").startsWith("image/"), `og:image ${src} → HTTP ${r.status}`);
+  return `${new URL(src!, BASE).pathname} 200`;
+});
 // Signed-in pages, as a seeded demo account that has past orders (public demo credentials from the README).
 check("signed-in pages (demo account with past orders)", async () => {
   const login = await fetch(`${BASE}/api/auth/login`, {

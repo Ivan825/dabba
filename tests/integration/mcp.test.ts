@@ -184,6 +184,15 @@ describe("MCP tools end to end", () => {
     }
   });
 
+  it("rejects unknown arguments instead of silently dropping a misspelt safety filter", async () => {
+    const { call, client } = await clientFor({ diet: "nonveg", allergens: [], city: "Bengaluru" });
+    const r = await call("search_restaurants", { query: "paneer", avoid_alergens: ["dairy"] });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r.data)).toMatch(/avoid_alergens/);
+    const { tools } = await client.listTools();
+    for (const t of tools) expect((t.inputSchema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
+  });
+
   it("checks the person's words when a client passes them (user_said)", async () => {
     const { call } = await clientFor({ diet: "veg", allergens: [], city: "Pune" });
     const s = await call("search_restaurants", { query: "paneer", limit: 1 });

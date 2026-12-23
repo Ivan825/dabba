@@ -64,6 +64,13 @@ function asMember(actor: Actor, name?: string): Actor {
 }
 
 /** Build an MCP server bound to one person. A fresh server is made per request (stateless transport). */
+/**
+ * Tool arguments are strict: an unknown key is an error that names it, not silently dropped. A
+ * misspelt "avoid_alergens" used to vanish, and the search ran without the allergy filter.
+ * The published JSON Schema says so too (additionalProperties: false).
+ */
+const strictArgs = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();
+
 /** Optional: ask the person directly through the client (MCP elicitation); see src/lib/mcp-elicit.ts. */
 export type AskPerson = (form: { message: string; label: string }, relatedRequestId: string | number) => Promise<Confirmation>;
 
@@ -88,7 +95,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Search restaurants and dishes",
       description:
         "Find open restaurants and dishes in the person's city. Every dish returned already fits their diet and allergies. Filters: free-text query (dish, cuisine or restaurant name), cuisine, max_price per dish, max_eta_minutes (delivery ETA = prep time + travel), spice range 1-5, min_rating. If nothing safe matches, `note` and `hidden_by_your_rules` explain why; do not offer the hidden dishes.",
-      inputSchema: {
+      inputSchema: strictArgs({
         query: z.string().max(120).optional().describe('What the person asked for, e.g. "paneer biryani", "spicy", "dosa", "Meghana".'),
         cuisine: z.string().max(40).optional().describe("Cuisine, e.g. North Indian, South Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts."),
         city: z.string().max(40).optional().describe("Defaults to the city of the person's delivery address."),
@@ -104,7 +111,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         for_member: forMember,
         sort: z.enum(["relevance", "rating", "eta", "price"]).optional(),
         limit: z.number().int().min(1).max(20).optional(),
-      },
+      }),
       outputSchema: out.searchOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -117,12 +124,12 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Get a restaurant's menu",
       description:
         "The dishes at one restaurant that are safe for this person, with price, spice level, allergens and delivery ETA. `hidden_unsafe_count` says how many were left out; pass show_unsafe to see them with the reason (they still cannot be ordered).",
-      inputSchema: {
+      inputSchema: strictArgs({
         restaurant_id: z.string().min(1).max(10).describe('Restaurant id, e.g. "R001".'),
         show_unsafe: z.boolean().optional(),
         avoid_allergens: allergenList.optional(),
         for_member: forMember,
-      },
+      }),
       outputSchema: out.menuOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -136,7 +143,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Add to cart, change a quantity, or remove",
       description:
         'Add a dish to the cart (one restaurant per cart). mode "add" (default) adds `quantity`; mode "set" sets the exact quantity, and quantity 0 removes the dish. Use "set" for edits like "make it two" or "remove the paneer". The server refuses dishes that break the diet or contain an allergen, closed restaurants, and totals over `max_total`, and returns safe alternatives. Pass max_total / avoid_allergens when the person states a limit for this order ("under ₹300", "no peanuts"); limits only ever tighten.',
-      inputSchema: {
+      inputSchema: strictArgs({
         dish_id: z.string().min(1).max(10).describe('Dish id, e.g. "D0001".'),
         quantity: z.number().int().min(0).max(20).optional().describe("Defaults to 1."),
         mode: z.enum(["add", "set"]).optional(),
@@ -146,7 +153,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         diet: z.enum(DIETS).optional().describe('A stricter diet the person stated for this order ("I\'m vegetarian today"). A looser one is ignored.'),
         idempotency_key: z.string().max(100).optional().describe("Send the same key when retrying a call; the retry returns the first result instead of adding again."),
         for_member: forMember,
-      },
+      }),
       outputSchema: out.cartOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -159,7 +166,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       _meta: CARD,
       title: "View the cart",
       description: "The current cart: items, total, ETA, delivery address, the limits in force, and any warnings.",
-      inputSchema: {},
+      inputSchema: strictArgs({}),
       outputSchema: out.cartOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -173,7 +180,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Preview the order",
       description:
         "Price the cart and return a confirmation_id valid for 10 minutes. Nothing is ordered. Show the person the items, total, ETA and address and wait for an explicit yes before place_order. `required_acknowledgements` lists extra confirmations: HIGH_VALUE (total above ₹2,000: ask a second time) and OVER_BUDGET.",
-      inputSchema: {},
+      inputSchema: strictArgs({}),
       outputSchema: out.previewOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -187,7 +194,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Place the order",
       description:
         "Place the order previewed by preview_order. Requires that preview's confirmation_id; it fails if the id is missing, expired, already used, from another account, or the cart changed since. Only call after the person said yes to the preview. Above ₹2,000 it takes two calls: the first places nothing and returns SECOND_CONFIRMATION_REQUIRED with a step_up_code; ask the person again, stating the amount, and only after a second yes call again with that step_up_code. Pass acknowledgements only for checks the person explicitly confirmed (OVER_BUDGET).",
-      inputSchema: {
+      inputSchema: strictArgs({
         confirmation_id: z.string().max(64).describe("The confirmation_id returned by preview_order."),
         acknowledgements: z
           .array(z.enum(["HIGH_VALUE", "OVER_BUDGET", "high_value", "over_budget"]))
@@ -204,7 +211,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
           .max(300)
           .optional()
           .describe("Optional: the person's own words that you take as their yes. If given, the server checks they are a clear yes (English, Hinglish, Hindi, Bengali) and refuses otherwise."),
-      },
+      }),
       outputSchema: out.placedOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },
@@ -256,7 +263,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       _meta: CARD,
       title: "Track an order",
       description: "Status (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED), timeline and minutes remaining. Defaults to the latest order.",
-      inputSchema: { order_id: z.string().max(40).optional() },
+      inputSchema: strictArgs({ order_id: z.string().max(40).optional() }),
       outputSchema: out.orderOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -269,10 +276,10 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       _meta: CARD,
       title: "Cancel an order",
       description: "Cancel an order while it is PLACED or ACCEPTED. Once the kitchen is preparing it, it can no longer be cancelled. Confirm with the person first.",
-      inputSchema: {
+      inputSchema: strictArgs({
         order_id: z.string().max(40).optional().describe("Defaults to the latest order."),
         reason: z.string().max(200).optional(),
-      },
+      }),
       outputSchema: out.orderOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     },

@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Off-topic requests are answered in code**: code, homework, poems and jokes, markets, medical or legal advice with no food named get a fixed "I only help with food" reply and no model call (so none of the shared budget). Food anywhere in the message keeps it in scope; none of the 103 eval messages is caught.
+- **The activity feed shows refused calls too**: a call the server rejects before any tool code runs (an argument the tool doesn't have, like `confirmed: true`) is listed as INVALID_ARGUMENTS with the refused names.
+- Rupee amounts in every server message use Indian grouping (₹2,500), like the pages.
 - **If the model fails after an order went through, Genie still says so**: code writes the reply from the successful tool results (order id, total and ETA; a cancellation; a preview waiting for a yes; what is in the cart) instead of "try again" beside an order card. Failed calls are never reported as done.
 - **Voice in the reply's language**: read-aloud uses a Hindi, Bengali or Tamil voice when Genie replies in that script (if the browser has one), and the microphone listens in the language of the person's last message; English and Hinglish stay en-IN.
 - Eval results record the date and source of the token prices their costs were computed with.

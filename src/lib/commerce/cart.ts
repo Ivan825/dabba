@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { inr } from "@/lib/money";
 import { db, schema, type Tx } from "@/db";
 import type { CartConstraints, OrderLine } from "@/db/schema";
 import { etaMinutes, travelMinutes } from "@/lib/geo";
@@ -171,8 +172,8 @@ export async function viewCart(actor: Actor, tx: Tx | typeof db = db) {
   const unchecked = cartUncheckedAllergens(actor, constraints, lines);
   if (unchecked) warnings.push(unchecked.notice);
   const acks = requiredAcks(t.total, budget);
-  if (acks.includes("OVER_BUDGET")) warnings.push(`Total ₹${t.total} is over the budget of ₹${budget}.`);
-  if (acks.includes("HIGH_VALUE")) warnings.push(`Total ₹${t.total} is above ₹2,000; the person must confirm twice.`);
+  if (acks.includes("OVER_BUDGET")) warnings.push(`Total ${inr(t.total)} is over the budget of ${inr(budget)}.`);
+  if (acks.includes("HIGH_VALUE")) warnings.push(`Total ${inr(t.total)} is above ₹2,000; the person must confirm twice.`);
   return {
     restaurant: restaurant
       ? { restaurant_id: restaurant.id, name: restaurant.name, is_open: isOpen(restaurant), city: restaurant.city }
@@ -331,7 +332,7 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
       await logGuardrail(actor.id, "BUDGET_BLOCKED", tool, { total: t.total, max_total: constraints.maxTotal });
       throw new CommerceError(
         "OVER_LIMIT",
-        `Not added: the total would be ₹${t.total}, over the limit of ₹${constraints.maxTotal} set for this order.`,
+        `Not added: the total would be ${inr(t.total)}, over the limit of ${inr(constraints.maxTotal)} set for this order.`,
         "Pick a cheaper dish or a smaller quantity, or ask the person to raise the limit.",
         { would_be_total: t.total, max_total: constraints.maxTotal },
       );

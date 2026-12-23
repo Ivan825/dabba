@@ -4,6 +4,7 @@
  * on the MCP token (or OAuth app) and are enforced here, in the service layer, on every call
  * made with that token. Browser sessions (the person themselves) are not limited.
  */
+import { inr } from "@/lib/money";
 import { and, eq, gte, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { CommerceError } from "./errors";
@@ -46,7 +47,7 @@ export async function checkOrder(a: Actor, total: number, tool: string, now = ne
     throw new CommerceError("DELEGATION_LIMIT", message, "The person can raise this assistant's limits on the Connect page, or order in the Twiggy app.");
   };
   if (l.maxOrderTotal && total > l.maxOrderTotal) {
-    await refuse("DELEGATION_ORDER_CAP", `${d.label} may spend at most ₹${l.maxOrderTotal} per order; this one is ₹${total}.`);
+    await refuse("DELEGATION_ORDER_CAP", `${d.label} may spend at most ${inr(l.maxOrderTotal)} per order; this one is ${inr(total)}.`);
   }
   if (l.hours) {
     const [from, to] = l.hours;
@@ -62,7 +63,7 @@ export async function checkOrder(a: Actor, total: number, tool: string, now = ne
       // limit at 23:59 and again at 00:01.
       .where(and(eq(schema.orders.viaTokenId, d.tokenId), gte(schema.orders.placedAt, new Date(now.getTime() - 24 * 3600_000)), ne(schema.orders.status, "CANCELLED")));
     if (spent + total > l.dailySpend) {
-      await refuse("DELEGATION_DAILY", `${d.label} has spent ₹${spent} in the last 24 hours; ₹${total} more would pass its ₹${l.dailySpend} limit per 24 hours.`);
+      await refuse("DELEGATION_DAILY", `${d.label} has spent ${inr(spent)} in the last 24 hours; ${inr(total)} more would pass its ${inr(l.dailySpend)} limit per 24 hours.`);
     }
   }
 }

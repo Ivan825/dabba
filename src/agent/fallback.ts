@@ -4,6 +4,7 @@
  * their rules applied, the safest few dishes listed, and the way to order without chat. It never
  * changes the cart and never places anything.
  */
+import { inr } from "@/lib/money";
 import { searchRestaurants } from "@/lib/commerce/catalogue";
 import type { Actor } from "@/lib/commerce/users";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
@@ -23,6 +24,6 @@ export async function basicReply(actor: Actor, userText: string, limits: Session
   });
   const picks = s.restaurants.flatMap((r) => r.top_dishes.slice(0, 1).map((d) => ({ r, d })));
   if (!picks.length) return `${head}\n${s.note}`;
-  const lines = picks.map(({ r, d }) => `- **${d.name}** at ${r.name}: ₹${d.price}, about ${d.eta_minutes} min, ★${d.rating}`);
+  const lines = picks.map(({ r, d }) => `- **${d.name}** at ${r.name}: ${inr(d.price)}, about ${d.eta_minutes} min, ★${d.rating}`);
   return [head, s.no_dish_matches_query ? s.note : "Here is what fits:", ...lines, "Add one from Browse (/browse) and check out there, or ask me again in a little while."].join("\n");
 }

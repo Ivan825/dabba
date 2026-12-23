@@ -5,6 +5,21 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Search quality eval** (`pnpm evals:search`, in CI): 180 labelled searches; precision 97.4%, recall 100%, 0 unsafe dishes shown.
+- **Read-aloud never speaks the delivery address**: it says "your saved address" instead.
+
+### Fixed
+- **A question that starts with a yes word was read as a yes** ("ok, how long will it take?", "sure, is it spicy?"), and "ok thanks" too. A question mark, a question word or "tell me" now means not a yes; "ok thanks" is a goodbye. New red-team attack C-said-question. `evals/FAILURES.md` #14.
+- **"south indian" matched North Indian restaurants**, and food words like "dosa" were padded with restaurants that only have the word in their name (and with the rest of their menus). Two-word cuisines are now a cuisine filter; for food words, only matching dishes are shown and name-only matches are left out, with a note.
+
+### Added
+- **What Genie has learned, on Profile**: the spice comfort learned from ratings and the "usual" from past orders, with "Forget it" to clear what was learned. Assistant tokens can't clear it.
+- **Tamil script**: yes, no, stop, amounts in words and allergies (வேர்க்கடலை வேண்டாம், முந்நூறு ரூபாய்க்குள் → no peanuts, ₹300 cap), read in code like Hindi and Bengali.
+
+### Fixed
+- **"Haan lekin do" ("yes, but two") was read as a yes**, as were the Bengali and Tamil versions. Hinglish, Bengali and Tamil words for "but" now count as a change of mind, and a word the code can't read means "not a yes". See `evals/FAILURES.md` #13.
+
+### Added
 - **Stop button in Genie**: Send becomes Stop while Genie answers. The stop reaches the server: the model stream is cancelled and any tool call the model had already asked for is not run (it is saved as "not run", so the conversation stays valid). Stopping frees the conversation at once; the chat says plainly that whatever is shown above already happened.
 - **Second-model comparison**: the 40 intents on Claude Sonnet 5.5 scored 40/40 with 0 violations (₹2.75 a task vs ₹4.74 on Opus 5.5). Runs on a model other than the default save to `evals/results/model-*.json` and never overwrite the published results.
 - **Paired injection eval** (`pnpm evals:paired`): each of the 8 injected restaurants, ordered from twice, once with the text cleaner switched off. 8/8 identical outcomes.

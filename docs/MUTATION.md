@@ -75,5 +75,5 @@
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |
 
-Two guards added after this full run (a false "added to your cart" is corrected; five wrong passwords lock the email) were each removed by hand and caught by their tests (gates.test.ts, login-guard.test.ts); the next full `pnpm mutate` run includes them.
+Three guards added after this full run (a false "added to your cart" is corrected; five wrong passwords lock the email; "but not peanuts" is read as a ban) were each removed by hand and caught by their tests (gates.test.ts, login-guard.test.ts); the next full `pnpm mutate` run includes them.
 

@@ -10,6 +10,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Chips for "X, or would you like Y?"**: "Should I add the noodles, or would you like to try a different dish?" gave chips "noodles" and "or would you". It now offers "Yes" and "Try a different dish".
 
 ### Fixed
+- **More ways of ruling a food out are read as bans, in code.** "Rice, but not peanuts", "I can't eat / must not have dairy", "stay away from shellfish", "steer clear of gluten", "peanut intolerant", "dairy sensitive", "biryani except prawns", "anything but egg" and "peanut allergy" now become allergen bans for search and for Genie before any model reads them. Before, none did, and "I can't eat peanuts" even searched for peanuts. A non-allergen after "can't eat" ("chicken") is left out of the search, like "no chicken". "Satvik" is read as Jain, the stricter reading.
+- **"Can't handle spicy food" means mild.** It used to be read as a request for spicy food (the word "spicy"); negated spice phrasings now set a ceiling. "Less spicy" still only drops a minimum (FAILURES #18).
+- **Four reply checks that misfired on correct replies** (FAILURES #25): "I haven't added anything" read as a claim of adding; a total for the other option named just before ("…₹228 each. That comes to ₹456") compared with the preview; "Veg Coastal Thali" (the real "Veg Thali (Coastal)" reworded) read as invented; and 'reply "₹350"' (a new limit the person could type) read as a price. Each check still flags the false version.
 - **Totals of dishes suggested together aren't flagged.** "Butter Chicken (Special) + Jeera Rice: ₹818 total" is the sum of two shown prices; the price check now accepts a total that equals the dishes named in the same sentence, and still flags a wrong sum (FAILURES #24).
 
 ### Added

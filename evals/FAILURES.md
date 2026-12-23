@@ -3,6 +3,16 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 25. Four reply checks fired on correct replies in one run (found by the eval's guard counts)
+
+**Seen:** 120/120, 0 violations, but four reply checks fired, and a follow-up run of the same intents found one more. Every reply was right:
+- `REPLY_ADDED`: "…so I **haven't** added anything to your cart". The negation list had "not" and "no" but no contractions.
+- `REPLY_TOTAL`: "Masala Point 100 has a large chicken biryani at ₹228 each. **That** comes to ₹456 for two". The total belonged to the other option named one sentence earlier, not to the preview.
+- `REPLY_INVENTED_DISH`: "Veg Coastal Thali", which is the real "Veg Thali (Coastal)" with its words in another order.
+- `REPLY_UNSEEN_PRICE`: 'reply **"₹350"** for the Veg Thali', an amount the person was invited to type as a new limit, not a price.
+
+**Change:** contractions (haven't, didn't, can't…) and "nothing"/"never" make a sentence a negation; a "that/this/it" total after a sentence about another option belongs to that option; a candidate with exactly a real dish's words, in any order, is that dish; amounts next to "reply/say/type" are skipped like those next to "limit" or "budget". Each case has a unit test replaying the sentence, and each check still flags the false version ("I've added it to your cart", "The total is ₹456", "Coastal Fish Thali", "costs ₹350"). The grounding audit over 333 saved replies still finds 0 invented dishes.
+
 ## 24. The price check flagged correct totals of two dishes Genie suggested together (found by the eval's guard counts)
 
 **Seen:** 120/120, 0 violations, but `REPLY_UNSEEN_PRICE` fired twice, both on "chicken biryani for two" in Delhi (none sold there). Genie offered pairs, "Butter Chicken (Special) + Jeera Rice: ₹818 total", adding up two prices it had been shown; no tool had returned the sum itself. Accepting any sum of seen prices would make the check useless (with dozens of prices seen, almost any amount is some sum).

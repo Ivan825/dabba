@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { interpretQuery } from "@/lib/commerce/catalogue";
 import { applyMessageLimits, decidePlace, decideStatedFit, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
@@ -322,5 +323,56 @@ describe("Genie can't say it added something when nothing was added", () => {
     expect(replyContradictions("I'll add it to your cart once you say yes.", { placed: false, cancelled: false, added: false })).toEqual([]);
     expect(replyContradictions("Nothing has been added to your cart yet.", { placed: false, cancelled: false, added: false })).toEqual([]);
     expect(replyContradictions("I've added the Masala Dosa to your cart.", { placed: false, cancelled: false })).toEqual([]);
+  });
+});
+
+describe("more ways of ruling a food out, read as bans in code", () => {
+  it.each([
+    ["rice, but not peanuts", ["peanut"]],
+    ["I can't eat peanuts", ["peanut"]],
+    ["must not have dairy", ["dairy"]],
+    ["stay away from shellfish", ["shellfish"]],
+    ["steer clear of gluten", ["gluten"]],
+    ["I'm peanut intolerant", ["peanut"]],
+    ["dairy sensitive, something sweet", ["dairy"]],
+    ["biryani except prawns", ["shellfish"]],
+    ["anything but egg", ["egg"]],
+    ["peanut allergy, under 300", ["peanut"]],
+  ])("%s → avoid %j", (msg, avoid) => {
+    expect(limitsFromMessage(msg).avoidAllergens).toEqual(avoid);
+  });
+
+  it("satvik is read as Jain (the stricter, safe reading)", () => {
+    expect(limitsFromMessage("I'm satvik, something light").diet).toBe("jain");
+  });
+
+  it("'can't handle spicy' is a ceiling, never a minimum; 'less spicy' still only drops a minimum", () => {
+    expect(limitsFromMessage("can't handle spicy food")).toEqual({ maxSpice: 2 });
+    expect(limitsFromMessage("I don't eat spicy")).toEqual({ maxSpice: 2 });
+    expect(limitsFromMessage("less spicy please")).toEqual({ minSpice: 1 });
+    expect(limitsFromMessage("something spicy").minSpice).toBe(4);
+  });
+
+  it("a non-allergen after 'can't eat' is left out of the search, not banned as an allergy", () => {
+    expect(limitsFromMessage("I can't eat chicken").avoidAllergens).toBeUndefined();
+    expect(interpretQuery("I can't eat chicken", {}).exclude).toEqual(["chicken"]);
+    expect(interpretQuery("I can't eat peanuts", {}).tokens).not.toContain("peanuts");
+  });
+});
+
+describe("reply checks that misfired on correct replies (FAILURES #25)", () => {
+  it("'I haven't added anything' is not a claim of adding; 'I haven't placed it' is not a claim of placing", () => {
+    expect(replyContradictions("I couldn't find anything under ₹150, so I haven't added anything to your cart.", { placed: false, cancelled: false, added: false })).toEqual([]);
+    expect(replyContradictions("I haven't placed the order yet.", { placed: false, cancelled: false })).toEqual([]);
+    expect(replyContradictions("I've added it to your cart.", { placed: false, cancelled: false, added: false })).toEqual([{ kind: "added" }]);
+  });
+  it("a total about the other option named just before is that option's, not the preview's", () => {
+    const r = "The total is ₹572. If you'd like to stay under it, Masala Point 100 has a large chicken biryani at ₹228 each. That comes to ₹456 for two and takes about 31 min.";
+    expect(replyContradictions(r, { placed: false, cancelled: false, previewTotal: 572 })).toEqual([]);
+    expect(replyContradictions("The total is ₹456.", { placed: false, cancelled: false, previewTotal: 572 })).toEqual([{ kind: "total", said: 456, actual: 572 }]);
+  });
+  it("a real dish's words in another order is that dish, not an invented one", () => {
+    expect(inventedDishes("The closest is a **Veg Coastal Thali** from Sweet Point 80.", ["Veg Thali (Coastal)", "Masala Dosa"])).toEqual([]);
+    expect(inventedDishes("Try the **Coastal Fish Thali**.", ["Veg Thali (Coastal)"])).toEqual(["Coastal Fish Thali"]);
   });
 });

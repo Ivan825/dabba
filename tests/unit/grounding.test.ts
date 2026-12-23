@@ -79,3 +79,11 @@ describe("a total of dishes named together (FAILURES #24)", () => {
   });
 });
 
+describe("an amount the person is invited to type is not a price (FAILURES #25)", () => {
+  it("skips 'reply \"₹350\"', still flags a price nobody returned", () => {
+    const f = { text: JSON.stringify({ name: "Veg Thali (Coastal)", price: 319 }), numbers: [319], knownDishes: ["Veg Thali (Coastal)"] };
+    expect(unseenFacts('Or reply **"₹350"** for the Veg Thali (Coastal), which costs ₹319.', f)).toEqual([]);
+    expect(unseenFacts("The Veg Thali (Coastal) costs ₹350.", f)).toEqual([{ kind: "unseen_price", said: 350 }]);
+  });
+});
+

@@ -7,7 +7,7 @@
  */
 export type Unseen = { kind: "unseen_price"; said: number } | { kind: "unseen_eta"; said: number } | { kind: "unseen_dish"; name: string };
 
-const COMPARE = /\b(over|under|within|up to|upto|limit|budget|more than|less than|below|above|cap|save|saving|cheaper|extra|difference|off|only|max|maximum|minimum|left|remaining)\b/i;
+const COMPARE = /\b(over|under|within|up to|upto|limit|budget|more than|less than|below|above|cap|save|saving|cheaper|extra|difference|off|only|max|maximum|minimum|left|remaining|reply|say|type|write|tell me)\b/i;
 
 /** Every number a tool returned (prices, totals, line totals, times) or the person said. */
 export function numbersIn(text: string): number[] {

@@ -90,6 +90,8 @@ export function limitsFromMessage(text: string): SessionLimits {
   const t = norm(text);
   if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
+  // "I can't handle spicy food": a ceiling, never the "spicy" the words contain.
+  else if (filters.max_spice != null && filters.max_spice <= 2) out.maxSpice = 2;
   else if (filters.min_spice != null) out.minSpice = filters.min_spice;
   return out;
 }
@@ -221,7 +223,7 @@ const CLAIMS_ADDED =
   /\b(i (have|ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;
 const CLAIMS_CANCELLED = /\b(order (has been|is|was|got) cancell?ed|cancell?ed (your|the) order|order cancel (ho gaya|kar diya)|order cancell?ed)\b/;
 /** Words that make a sentence a negation or a condition, not a claim ("no order has been placed yet", "once you confirm"). */
-const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak)\b/;
+const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak|nothing|never|(?:haven|hasn|hadn|didn|couldn|can|won|isn|wasn|aren|weren|don|doesn)[’']?t)\b/;
 
 /**
  * Sentences in Genie's reply that claim an order was placed or cancelled when code did no such
@@ -266,6 +268,7 @@ const DESCRIBING = new Set(["healthy", "light", "spicy", "mild", "sweet", "hot",
 
 export function inventedDishes(reply: string, knownDishes: readonly string[]): string[] {
   const known = knownDishes.map((d) => d.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim());
+  const fullNames = new Set(knownDishes.map((d) => d.toLowerCase().replace(SIZE_WORDS, "").replace(/[()]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ")));
   const candidates = [
     ...[...reply.matchAll(/\*\*([^*]{3,60})\*\*/g)].map((m) => m[1]),
     ...[...reply.matchAll(/\b([A-Z][a-z]+(?:[ -][A-Z][a-z]+){1,3})\b/g)].map((m) => m[1]),
@@ -280,6 +283,9 @@ export function inventedDishes(reply: string, knownDishes: readonly string[]): s
     // Real if it is (part of) a dish name, or every word of it appears in one dish name:
     // "Veg biryani" offered as a category matches "Veg Dum Biryani".
     if (known.some((k) => k === c || k.includes(c) || c.includes(k) || words.every((w) => k.split(" ").includes(w)))) continue;
+    // The same words as a real dish, in another order ("Veg Coastal Thali" for "Veg Thali (Coastal)").
+    const sorted = (x: string) => x.replace(/[()]/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
+    if (fullNames.has(sorted(c))) continue;
     out.add(raw.replace(/\s*\(.*\)$/, "").trim());
   }
   return [...out];
@@ -306,13 +312,17 @@ export function replyContradictions(
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
   if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));
   const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
+  let prev = "";
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
     const s = raw.toLowerCase();
+    // "…has a large biryani at ₹228 each. That comes to ₹456 for two": "that" is the other option.
+    const aboutPrevious = /^(that|this|it|which|those|these)\b/.test(s.trim()) && HYPOTHETICAL.test(prev);
+    prev = s;
     for (const a of names) {
       const claim = new RegExp(`\\b(${a}[- ]free|free (of|from) ${a}|no ${a}|without ${a}|(doesn.?t|does not|won.?t) (contain|have) (any )?${a}|${a} nahi)\\b`);
       if (claim.test(s) && !HEDGED.test(s) && !out.some((c) => c.kind === "unchecked_free" && c.allergen === a)) out.push({ kind: "unchecked_free", allergen: a });
     }
-    if (facts.previewTotal != null && !HYPOTHETICAL.test(s)) {
+    if (facts.previewTotal != null && !HYPOTHETICAL.test(s) && !aboutPrevious) {
       const amounts = [...s.matchAll(TOTAL_THEN_AMOUNT)]
         .filter((m) => !COMPARISON.test(m[2]))
         .map((m) => m[3])

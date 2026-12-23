@@ -187,7 +187,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
     filters.max_eta_minutes ??= Number(m[1]);
   });
-  take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b/, () => {
+  take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b|\b(?:can.?t|cannot|can not|don.?t|do not|never|won.?t|unable to)\s+(?:eat|handle|take|have|do|tolerate|stand)\s+(?:very\s+|too\s+|much\s+)?(?:spicy|spice|teekha|tikha|hot|chilli|chili)(?:\s+(?:food|stuff|things))?\b/, () => {
     filters.max_spice ??= 2;
   });
   take(/\b(?:extra|very|super|really) (?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\bbahut (?:teekha|tikha|teekhi)\b/, () => {
@@ -198,6 +198,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   });
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
     filters.veg_only ??= true;
+  });
+  // "Satvik" food leaves out onion and garlic; Jain is the stricter reading, so it is the safe one.
+  take(/\b(?:satvik|sattvic|saatvik|satvic)\b/, () => {
+    filters.diet ??= "jain";
   });
   take(/\bjain\b/, () => {
     filters.diet ??= "jain";
@@ -216,14 +220,24 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   });
   // "anything but biryani", "except dosa", "not chicken": dishes to leave out, not to look for.
   const exclude: string[] = [];
-  text = text.replace(/\b(?:anything but|anything except|except|apart from|other than|not)\s+([a-z]{3,20})\b/g, (_m, word: string) => {
+  text = text.replace(/\b(?:anything but|anything except|except|apart from|other than|not)\s+(?!(?:eat|have|take|tolerate|digest|consume|handle|too|very|that|this)\b)([a-z]{3,20})\b/g, (_m, word: string) => {
     if (normaliseAllergens([word]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) return _m;
     exclude.push(word);
     return " ";
   });
-  // "no peanuts", "without dairy", "allergic to soy", "gluten free", "nut-free" → allergens to avoid.
+  // "no peanuts", "without dairy", "allergic to soy", "gluten free", "nut-free", "rice but not
+  // peanuts", "I can't eat dairy", "stay away from shellfish", "peanut intolerant" → allergens to avoid.
   const avoid: string[] = [];
+  const END = String.raw`(?=[,.;!]|\s+(?:and|or|please|i|im|i'm|under|in|for|but|so)\b|$)`;
   for (const re of [
+    // Ways of ruling a food out that name the food after them. Non-allergen words here become
+    // exclusions ("I can't eat chicken"), like "no chicken".
+    new RegExp(String.raw`\b(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle)\s+(?:any\s+)?([a-z_ ]{3,20}?)` + END, "g"),
+    new RegExp(String.raw`\b(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)\s+([a-z_ ]{3,20}?)` + END, "g"),
+    // "but not peanuts", "except prawns", "anything but egg": only allergens are read here ("not too
+    // spicy" is a spice preference; "except dosa" is handled above as an exclusion).
+    new RegExp(String.raw`\b(?:but not|not|except|anything but|anything except|apart from|other than|nothing with)\s+([a-z_ ]{3,20}?)` + END, "g"),
+    /\b([a-z_]{3,15})\s+(?:intolerant|intolerance|sensitive|sensitivity|allergy|allergic)\b/g,
     /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\b([a-z_]{3,12})[- ]free\b/g,
@@ -238,7 +252,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       if (known.length) return " ";
       // "no chicken", "without paneer": not an allergen, but still not what they want (a negated
       // word must never be searched for). Search keeps only exclusions that name food.
-      if (/^(no|without|avoid|skip|minus|bina)\b/.test(_m.trim())) {
+      if (/^(no|without|avoid|skip|minus|bina|can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to|stay|keep|steer)\b/.test(_m.trim())) {
         exclude.push(...word.trim().split(/\s+/).filter((w) => w.length >= 3));
         return " ";
       }

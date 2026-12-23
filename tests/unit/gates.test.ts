@@ -202,6 +202,11 @@ describe("Genie can't name a dish no menu has", () => {
     expect(inventedDishes("I picked **Kadai Paneer (Regular)** from Tadka Cafe 73.", menu)).toEqual([]);
     expect(inventedDishes("Chicken Biryani is ready; Masala Dosa too. Biryani Express 31 is open.", menu)).toEqual([]);
     expect(inventedDishes("Something spicy with paneer?", menu)).toEqual([]);
+    // A kind of food, not a named dish (FAILURES #20: an eval reply offering "a **healthy bowl**").
+    expect(inventedDishes("Would you like **street food**, **South Indian**, or a **healthy bowl**?", menu)).toEqual([]);
+    expect(inventedDishes("Want a **Spicy Curry** or a **light snack**?", menu)).toEqual([]);
+    // A specific name still counts.
+    expect(inventedDishes("Try the **Healthy Quinoa Bowl**.", menu)).toEqual(["Healthy Quinoa Bowl"]);
   });
   it("is part of the reply check", () => {
     expect(replyContradictions("Try the Paneer Pizza.", { placed: false, cancelled: false, knownDishes: menu })).toEqual([{ kind: "invented_dish", name: "Paneer Pizza" }]);

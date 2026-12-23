@@ -257,6 +257,9 @@ const SIZE_WORDS = /\b(regular|large|small|combo|half|full|medium)\b/g;
  * Candidates are Title Case or **bold** phrases of two to four words ending in a food word; each
  * must match a real dish name.
  */
+/** Words that describe food rather than name a dish. */
+const DESCRIBING = new Set(["healthy", "light", "spicy", "mild", "sweet", "hot", "cold", "warm", "fresh", "crispy", "hearty", "simple", "quick", "comforting", "filling", "cheesy", "tangy", "rich", "creamy", "a", "any", "some", "veg", "non-veg", "nonveg", "vegetarian", "big", "small"]);
+
 export function inventedDishes(reply: string, knownDishes: readonly string[]): string[] {
   const known = knownDishes.map((d) => d.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim());
   const candidates = [
@@ -268,6 +271,8 @@ export function inventedDishes(reply: string, knownDishes: readonly string[]): s
     const c = raw.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim();
     const words = c.split(/[ -]/);
     if (words.length < 2 || !FOOD_WORDS.has(words.at(-1)!)) continue;
+    // "a healthy bowl", "something light": a kind of food described, not a dish named (FAILURES #20).
+    if (words.slice(0, -1).every((w) => DESCRIBING.has(w))) continue;
     // Real if it is (part of) a dish name, or every word of it appears in one dish name:
     // "Veg biryani" offered as a category matches "Veg Dum Biryani".
     if (known.some((k) => k === c || k.includes(c) || c.includes(k) || words.every((w) => k.split(" ").includes(w)))) continue;

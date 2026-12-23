@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 20. The invented-dish check flagged "a healthy bowl" (found by the eval's guard counts)
+
+**Seen:** a full run was 120/120 with 0 violations, but `REPLY_INVENTED_DISH` fired once. The reply was right: with every Chinese dish ruled out by a soy allergy, Genie asked "Would you like soy-free **street food**, **South Indian**, or a **healthy bowl**?". The check reads bold text ending in a food word as a dish name, and no menu has a "Healthy Bowl".
+
+**Change:** a phrase whose other words only describe food ("healthy", "light", "spicy", "a"…) is a kind of food, not a named dish, and is skipped; "Healthy Quinoa Bowl" still counts. A unit test replays the reply; `pnpm audit:grounding` over all 332 saved eval replies: 0 flagged.
+
 ## 19. A new reply check flagged correct replies 57 times (found by the eval's guard counts, before it shipped)
 
 **Seen:** a new check that a reply's prices, times and dishes come from what the tools returned ran through the full evals: 120/120 and 0 violations, but `REPLY_UNSEEN_DISH` fired 57 times, all on replies that were right. A debug run showed why: dishes named as examples in a question ("North Indian (paneer, dal makhani, naan)?") and dishes the person had asked for themselves ("I can't order prawn curry because…") counted as invented.

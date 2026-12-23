@@ -53,7 +53,7 @@ export default async function Orders() {
                 Order something →
               </Link>
               <Link href="/play" className="btn btn-ghost">
-                🎮 Or play a dabbawala game
+                Or play a dabbawala game
               </Link>
             </div>
           </div>

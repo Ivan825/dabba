@@ -52,7 +52,7 @@ export function WaitingGames() {
         className="sticker flex w-full items-center justify-between gap-3 bg-lime px-4 py-3 text-left transition hover:-translate-y-0.5"
       >
         <span>
-          <span className="display block text-lg font-extrabold">{open ? "Hide the games" : "🎮 Waiting for your dabba? Play while it cooks"}</span>
+          <span className="display block text-lg font-extrabold">{open ? "Hide the games" : "Waiting for your dabba? Play while it cooks"}</span>
           {!open && <span className="block text-xs font-semibold text-ink-2">Dabba Dash · Tiffin Sort · Catch the Local</span>}
         </span>
         <span className="display text-2xl font-extrabold" aria-hidden>

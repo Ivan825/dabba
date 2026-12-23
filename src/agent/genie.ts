@@ -16,6 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
+import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
@@ -190,6 +191,8 @@ export async function runGenieTurn(opts: {
   voice?: boolean;
   /** The message is a tap on a preview's Yes button: the id of that preview. */
   confirms?: string;
+  /** No model is available (no API key): answer with code-only search. */
+  basicOnly?: boolean;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
   const started = Date.now();
@@ -224,14 +227,21 @@ export async function runGenieTurn(opts: {
   const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150) / (guest ? 2 : 1);
   const siteCents = Number(process.env.GENIE_SITE_DAILY_BUDGET_CENTS ?? 2000);
   const overSite = (await siteSpentTodayCents()) >= siteCents;
-  if (overSite || (await spentTodayCents(actor.id)) >= budgetCents) {
-    await logGuardrail(actor.id, overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
-    const message = overSite
-      ? "Genie is resting for today on the public demo (the shared daily budget is used up). The MCP server, Browse and checkout still work."
-      : "Genie has reached today's usage limit for this account on the public demo. The MCP server still works from any MCP client.";
-    emit({ type: "error", message });
+  const overAccount = !overSite && (await spentTodayCents(actor.id)) >= budgetCents;
+  if (opts.basicOnly || overSite || overAccount) {
+    // No model this turn: answer in code instead of going quiet (see src/agent/fallback.ts).
+    await logGuardrail(actor.id, opts.basicOnly ? "GENIE_NO_MODEL" : overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
+    const why = opts.basicOnly
+      ? "Genie's model isn't configured on this server"
+      : overSite
+        ? "Genie is resting for today on the public demo, the shared daily budget is used up"
+        : "the usage limit for this account is reached for today";
+    const limitsNow = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText)).limits;
+    const text = await basicReply(actor, userText, limitsNow, conv.pending ?? null, why);
+    emit({ type: "text", delta: text });
+    emit({ type: "done", usage, costUsd: 0, ms: Date.now() - started, toolCalls: 0 });
     await releaseConversation(conv.id);
-    return { conversationId: conv.id, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
+    return { conversationId: conv.id, text, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
   }
 
   // 1. Code reads the message before the model does: stated limits and whether it is a yes.
@@ -449,7 +459,14 @@ export async function runGenieTurn(opts: {
           : e instanceof Anthropic.APIError
             ? "Genie could not reach the model. Try again."
             : "Something went wrong. Try again.";
-      emit({ type: "error", message });
+      if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
+        // The model failed before doing anything: answer in code rather than with an error alone.
+        const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now").catch(() => "");
+        if (text) {
+          finalText = text;
+          emit({ type: "text", delta: text });
+        } else emit({ type: "error", message });
+      } else emit({ type: "error", message });
     }
   } finally {
     await mcp.close().catch(() => {});

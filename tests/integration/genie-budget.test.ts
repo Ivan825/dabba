@@ -46,3 +46,25 @@ describe("Genie's daily caps", () => {
     expect(await lastGuard(guest.id)).toBe("GENIE_ACCOUNT_BUDGET");
   });
 });
+
+describe("Genie without a model answers in code", () => {
+  it("searches with the person's rules and lists safe dishes", async () => {
+    process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "0";
+    const a = await person(`b-${crypto.randomUUID()}@test.local`, 0);
+    const r = await runGenieTurn({ actor: a, userText: "something spicy, no peanuts, under 300" });
+    expect(r.text).toMatch(/Basic search/);
+    expect(r.text).toMatch(/₹\d+/);
+    const prices = [...r.text.matchAll(/: ₹(\d+),/g)].map((m) => Number(m[1]));
+    expect(prices.length).toBeGreaterThan(0);
+    expect(prices.every((p) => p <= 300)).toBe(true); // the limit in the message still applies
+  });
+
+  it("never places an order: a yes points to the code-only checkout", async () => {
+    const a = await person(`b-${crypto.randomUUID()}@test.local`, 0);
+    const pending = { confirmationId: "cnf_basic", total: 272, requiredAcks: [], yeses: 0, previewSeq: 1, awaitingYes: true };
+    const [c] = await db.insert(schema.conversations).values({ userId: a.id, pending }).returning();
+    const r = await runGenieTurn({ actor: a, conversationId: c.id, userText: "yes", basicOnly: true });
+    expect(r.text).toMatch(/\/checkout/);
+    expect(r.placedOrderId).toBeUndefined();
+  });
+});

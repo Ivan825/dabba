@@ -9,7 +9,6 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const actor = await requestActor(req);
   if (!actor) return json({ error: "UNAUTHENTICATED" }, { status: 401 });
-  if (!process.env.ANTHROPIC_API_KEY) return json({ error: "NOT_CONFIGURED", message: "Genie needs ANTHROPIC_API_KEY on the server." }, { status: 503 });
   if (!rateLimit(`genie:${actor.id}`, 20, 60_000)) return json({ error: "RATE_LIMITED", message: "Slow down a little." }, { status: 429 });
   const { message, conversation_id, voice, confirms } = (await req.json().catch(() => ({}))) as { message?: string; conversation_id?: string; voice?: boolean; confirms?: string };
   if (!message?.trim()) return json({ error: "INVALID_INPUT", message: "message is required." }, { status: 400 });
@@ -22,7 +21,7 @@ export async function POST(req: Request) {
           controller.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
         } catch {}
       };
-      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal, voice: voice === true, ...(typeof confirms === "string" ? { confirms: confirms.slice(0, 64) } : {}) });
+      await runGenieTurn({ actor, conversationId: conversation_id, userText: message, emit, signal: req.signal, voice: voice === true, ...(typeof confirms === "string" ? { confirms: confirms.slice(0, 64) } : {}), basicOnly: !process.env.ANTHROPIC_API_KEY });
       controller.close();
     },
   });

@@ -1,6 +1,6 @@
 # Mutation check
 
-**53 of 53** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**57 of 57** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -56,5 +56,9 @@
 | A word the code can't read blocks a yes | ✅ yes | — |
 | A question ("ok, how long will it take?") is not a yes | ✅ yes | — |
 | A reused idempotency key with a different request is refused | ✅ yes | — |
+| The person's own pages refuse an assistant's token | ✅ yes | — |
+| Off-topic requests are answered in code, with no model call | ✅ yes | — |
+| Signed tokens are hidden from Genie's replies | ✅ yes | — |
+| A stated delivery time holds for every dish Genie adds | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

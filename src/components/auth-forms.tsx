@@ -12,10 +12,24 @@ const DEMO = [
 export const DEMO_PASSWORD = "twiggy-demo-2026";
 
 async function post(url: string, body: unknown) {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return authResponse(() => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+}
+
+/**
+ * Says which side failed: no connection, dabba's server, or what was typed. A server error never
+ * reads like a wrong password, so nobody resets a password that was fine.
+ */
+export async function authResponse(send: () => Promise<Response>) {
+  let res: Response;
+  try {
+    res = await send();
+  } catch {
+    throw new Error("Couldn't reach dabba. Check your connection and try again.");
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message ?? "Something went wrong.");
-  return data;
+  if (res.ok) return data;
+  if (res.status >= 500) throw new Error(`dabba's sign-in is having trouble right now (error ${res.status}). Your details weren't the problem; try again in a minute.`);
+  throw new Error(data.message ?? "That didn't work. Check what you typed and try again.");
 }
 
 function nextPath() {

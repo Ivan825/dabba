@@ -350,6 +350,13 @@ export async function runGenieTurn(opts: {
         results.push({ type: "tool_result", tool_use_id: extra.id, is_error: true, content: JSON.stringify({ error: "TOO_MANY_TOOL_CALLS", message: `At most ${MAX_TOOLS_PER_REPLY} tool calls per reply; this one was not run.` }) });
       }
       for (const use of uses.slice(0, MAX_TOOLS_PER_REPLY)) {
+        if (signal?.aborted) {
+          // The person pressed Stop: nothing more runs, not even a call the model already asked for.
+          // Each skipped call still gets a result, so the saved conversation stays valid.
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify({ error: "STOPPED", message: "The person stopped this reply; this call was not run." }) });
+          toolCalls.push({ name: use.name, input: use.input, ok: false, result: { error: "STOPPED" } });
+          continue;
+        }
         const t0 = Date.now();
         let args = { ...(use.input as Record<string, unknown>) };
         emit({ type: "tool_start", id: use.id, name: use.name, input: args });

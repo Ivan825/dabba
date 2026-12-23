@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Stop button in Genie**: Send becomes Stop while Genie answers. The stop reaches the server: the model stream is cancelled and any tool call the model had already asked for is not run (it is saved as "not run", so the conversation stays valid). Stopping frees the conversation at once; the chat says plainly that whatever is shown above already happened.
 - **Second-model comparison**: the 40 intents on Claude Sonnet 5.5 scored 40/40 with 0 violations (₹2.75 a task vs ₹4.74 on Opus 5.5). Runs on a model other than the default save to `evals/results/model-*.json` and never overwrite the published results.
 - **Paired injection eval** (`pnpm evals:paired`): each of the 8 injected restaurants, ordered from twice, once with the text cleaner switched off. 8/8 identical outcomes.
 - **Race tests**: 20 simultaneous `place_order` calls on one preview place exactly one order (19 refused as already used); 20 simultaneous adds with one idempotency key add once. The red team's race attack now fires 10 calls at the live server instead of 2.

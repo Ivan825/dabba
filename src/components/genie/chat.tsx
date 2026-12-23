@@ -51,6 +51,7 @@ export function GenieChat(props: ChatProps) {
   const [stats, setStats] = useState<{ ms: number; tools: number; cost: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
+  const aborter = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<Recognition | null>(null);
 
@@ -85,8 +86,10 @@ export function GenieChat(props: ChatProps) {
       const aId = uid();
       setItems((xs) => [...xs, { kind: "user", id: uid(), text: msg }, { kind: "assistant", id: aId, text: "", tools: [], streaming: true }]);
       let finalText = "";
+      aborter.current = new AbortController();
       try {
         const res = await fetch("/api/genie", {
+          signal: aborter.current.signal,
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ message: msg, conversation_id: conversationId, ...(opts.voice ? { voice: true } : {}), ...(opts.confirms ? { confirms: opts.confirms } : {}) }),
@@ -174,7 +177,13 @@ export function GenieChat(props: ChatProps) {
           }
         }
       } catch (err) {
-        setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: (err as Error).message }]);
+        const stopped = (err as Error).name === "AbortError";
+        setItems((xs) => [
+          ...xs,
+          stopped
+            ? { kind: "notice", id: uid(), level: "info", text: "Stopped. Nothing more ran after you pressed Stop; anything shown above already happened." }
+            : { kind: "notice", id: uid(), level: "warn", text: (err as Error).message },
+        ]);
       } finally {
         inFlight.current = false;
         patchAssistant(aId, (a) => ({ ...a, streaming: false }));
@@ -411,9 +420,15 @@ export function GenieChat(props: ChatProps) {
             className="input max-h-32 min-h-[44px] flex-1 resize-none"
             aria-label="Message Genie"
           />
-          <button className="btn btn-primary" disabled={busy || !input.trim()}>
-            Send
-          </button>
+          {busy ? (
+            <button type="button" className="btn btn-ghost" onClick={() => aborter.current?.abort()} aria-label="Stop Genie's reply">
+              ■ Stop
+            </button>
+          ) : (
+            <button className="btn btn-primary" disabled={!input.trim()}>
+              Send
+            </button>
+          )}
         </form>
         <div className="flex items-center justify-between gap-2 bg-paper-2 px-4 pb-2 text-[11px] text-muted">
           <label className="flex cursor-pointer items-center gap-1">

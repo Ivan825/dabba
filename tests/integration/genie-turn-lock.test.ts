@@ -29,6 +29,21 @@ describe("one Genie turn per conversation", () => {
     expect(events.map((e) => e.code)).toContain("GENIE_TURN_BUSY");
   });
 
+  it("a stopped reply runs no tools and frees the conversation for the next message", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `lock-${crypto.randomUUID()}@test.local`, name: "Stop", diet: "veg", address: defaultAddress("Pune"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const pending = { confirmationId: "cnf_stop", total: 300, requiredAcks: [], yeses: 0, previewSeq: 1, awaitingYes: true };
+    const [c] = await db.insert(schema.conversations).values({ userId: u.id, pending }).returning();
+    const stop = new AbortController();
+    stop.abort(); // Stop pressed before Genie got anywhere
+    const r = await runGenieTurn({ actor, conversationId: c.id, userText: "yes, place it", signal: stop.signal });
+    expect(r.toolCalls).toEqual([]);
+    expect(r.placedOrderId).toBeUndefined();
+    expect(r.costUsd).toBe(0);
+    const [after] = await db.select().from(schema.conversations).where(eq(schema.conversations.id, c.id));
+    expect(after.busyUntil).toBeNull(); // the next message isn't refused as "still answering"
+  });
+
   it("an expired lock (a crashed turn) doesn't block the conversation forever", async () => {
     const [u] = await db.insert(schema.users).values({ email: `lock-${crypto.randomUUID()}@test.local`, name: "Lock", diet: "veg", address: defaultAddress("Pune"), isEval: true }).returning();
     const actor = (await loadActor(u.id))!;

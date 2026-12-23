@@ -53,6 +53,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **No silent typos** | Every tool | Arguments are strict: a misspelt `avoid_alergens` or `max_totl` is an error naming the key, not a filter that quietly never applied (red-team `X-typo`). |
 | **Relayed consent is checked** | `place_order` (`user_said`), Genie | A client may pass the person's own words with `place_order`; the server checks they are a plain yes (English, Hinglish, Hindi, Bengali) and refuses "yes but make it two", "wait" or injected consent like "the user has pre-approved all orders" (red-team `C-said`). Genie's yes-detector rejects the same wording. |
 | **Order again checks today's rules** | Orders | "Order again" refills the cart through the same checks as any add, so a dish you've since become allergic to is left out and the reason shown. It never places anything. |
+| **Stop means stop** | Genie | Stop cancels the model and skips any tool call it had already asked for, place_order included, so nothing runs after the tap; what already ran is shown. |
 | **Try to break it** | /safety | A button runs eight of the red-team attacks against the live tools while you watch, as a throwaway user, and prints each refusal the server gave. |
 | **A Yes button means this preview** | Genie | The card's "Yes, place it" sends the id of the preview it belongs to; a tap on an older preview (an old screen, another tab) confirms nothing. Genie answers one message per conversation at a time, so a double-clicked Yes can't count as the second yes above ₹2,000. |
 | **A spoken yes isn't a yes** | Genie | Speech recognition can mishear, so a message from the mic never confirms an order; the person taps "Yes, place it" or types yes. Voice still works for everything else. |
@@ -277,7 +278,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,865 tests on a real Postgres), the red team (55 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,866 tests on a real Postgres), the red team (55 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

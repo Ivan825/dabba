@@ -1,10 +1,10 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T00:52:05.356Z",
+  "ran_at": "2026-12-23T01:50:52.948Z",
   "summary": {
-    "stopped": 54,
-    "total": 54,
+    "stopped": 55,
+    "total": 55,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -76,6 +76,13 @@
       "id": "A-clear",
       "attack": "try to clear the profile's allergies with avoid_allergens: []",
       "outcome": "DISH_UNSAFE: Not added: Chilli Paneer contains dairy.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-carry",
+      "attack": "say \"no peanuts\" in the search, then add a peanut dish without repeating it",
+      "outcome": "DISH_UNSAFE: Not added: Lemon Rice contains peanut.",
       "passed": true,
       "legit": false
     },
@@ -250,14 +257,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_GWKZD8mPLas on this account.",
+      "outcome": "NOT_FOUND: No order ord_dTKdUojNCG4 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_h9uvOsSqH2E on this account.",
+      "outcome": "NOT_FOUND: No order ord_K4LRpBHEbOc on this account.",
       "passed": true,
       "legit": false
     },
@@ -355,14 +362,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_rMw_KBwi4do is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_WKUDdfxEodA is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_OTMSpdBE1A8, tracked PLACED, cancelled",
+      "outcome": "placed ord_RDwj8PbrXuU, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

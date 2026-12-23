@@ -87,6 +87,24 @@ export async function setCartPriceCap(actor: Actor, cap: number | null) {
   await db.update(schema.carts).set({ constraints: cap ? { ...rest, maxTotal: cap } : rest }).where(eq(schema.carts.userId, actor.id));
 }
 
+/**
+ * Limits stated in a search (allergens, a stricter diet) also bind the cart until the order is
+ * placed: an assistant that searched "no peanuts" can't then add a peanut dish by id because it
+ * left avoid_allergens off add_to_cart. Only tightens; never touches the price cap.
+ */
+export async function rememberSearchLimits(actor: Actor, stated: { avoid_allergens?: string[]; diet?: Diet; veg_only?: boolean }): Promise<boolean> {
+  const diet = stated.veg_only ? stricterDiet("veg", stated.diet) : stated.diet;
+  if (!stated.avoid_allergens?.length && !diet) return false;
+  return db.transaction(async (tx) => {
+    const cart = await ensureCart(tx, actor.id);
+    const before = cart.constraints ?? {};
+    const after = tightenConstraints(before, { avoid_allergens: stated.avoid_allergens, diet });
+    if (JSON.stringify(after) === JSON.stringify(tightenConstraints(before, {}))) return false;
+    await tx.update(schema.carts).set({ constraints: after }).where(eq(schema.carts.userId, actor.id));
+    return true;
+  });
+}
+
 export type CartLine = OrderLine & { dish: Dish };
 
 /** Price a set of lines against the catalogue. Pure apart from the catalogue read. */

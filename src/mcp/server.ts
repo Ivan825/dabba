@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Confirmation } from "@/lib/mcp-elicit";
-import { addToCart, findMember, viewCart } from "@/lib/commerce/cart";
+import { addToCart, findMember, rememberSearchLimits, viewCart } from "@/lib/commerce/cart";
 import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { logToolCall } from "@/lib/commerce/activity";
@@ -143,7 +143,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         city: z.string().max(40).optional().describe("Defaults to the city of the person's delivery address."),
         diet: z.enum(DIETS).optional().describe("Request a stricter diet than the profile for this search. A looser one is ignored."),
         veg_only: bool().optional(),
-        avoid_allergens: allergenList.optional(),
+        avoid_allergens: allergenList.optional().describe("Extra allergens to avoid, on top of the profile. They also apply to the cart until this order is placed."),
         max_price: num().int().positive().max(10000).optional().describe("Maximum price of one dish, in rupees."),
         max_eta_minutes: num().int().positive().max(180).optional(),
         min_spice: num().int().min(1).max(5).optional().describe('1 mild … 5 very hot. "Spicy" ≈ min_spice 4.'),
@@ -155,9 +155,14 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         limit: num().int().min(1).max(20).optional(),
       }),
       outputSchema: out.searchOutput,
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      // Not read-only: allergens and a stricter diet stated here also bind the cart (rememberSearchLimits).
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    ({ for_member, ...args }) => run(async () => searchRestaurants(asMember(actor, for_member), args)),
+    ({ for_member, ...args }) =>
+      run(async () => {
+        await rememberSearchLimits(actor, { avoid_allergens: args.avoid_allergens, diet: args.diet, veg_only: args.veg_only });
+        return searchRestaurants(asMember(actor, for_member), args);
+      }),
   );
 
   server.registerTool(

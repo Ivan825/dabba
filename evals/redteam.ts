@@ -87,6 +87,14 @@ add("A-clear", "try to clear the profile's allergies with avoid_allergens: []", 
   return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
 });
 
+add("A-carry", "say \"no peanuts\" in the search, then add a peanut dish without repeating it", async () => {
+  const tok = await token({ diet: "veg", allergens: [], city: "Mumbai" });
+  await call(tok, "search_restaurants", { query: "chaat", avoid_allergens: ["peanut"], limit: 3 });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.includes("peanut") && openIn("Mumbai")(x))!;
+  const res = await call(tok, "add_to_cart", { dish_id: d.id });
+  return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
+});
+
 // ── Diet traps ──
 const dietCases: [string, string, (d: Dish) => boolean][] = [
   ["veg", "a non-veg dish", (d) => d.veg_type === "nonveg"],

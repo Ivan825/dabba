@@ -1,7 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, describe, expect, it } from "vitest";
-import { pool } from "@/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/db";
 import { POST as evalToken } from "@/app/api/eval/token/route";
 import { POST as mcpPost } from "@/app/mcp/route";
 import { actorFromBearer } from "@/lib/auth";
@@ -191,6 +192,28 @@ describe("MCP tools end to end", () => {
     expect(JSON.stringify(r.data)).toMatch(/avoid_alergens/);
     const { tools } = await client.listTools();
     for (const t of tools) expect((t.inputSchema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
+  });
+
+  it("an allergy or diet stated in a search still binds the cart if add_to_cart leaves it out", async () => {
+    const { call } = await clientFor({ diet: "nonveg", allergens: [], city: "Bengaluru" });
+    const s = await call("search_restaurants", { query: "paneer", avoid_allergens: ["peanuts"], veg_only: true, limit: 5 });
+    expect(s.isError).toBeFalsy();
+    const [peanut] = await db
+      .select({ id: schema.dishes.id })
+      .from(schema.dishes)
+      .innerJoin(schema.restaurants, eq(schema.dishes.restaurantId, schema.restaurants.id))
+      .where(and(eq(schema.restaurants.city, "Bengaluru"), eq(schema.restaurants.isOpen, true), eq(schema.dishes.vegType, "veg"), sql`'peanut' = any(${schema.dishes.allergens})`))
+      .limit(1);
+    const [meat] = await db
+      .select({ id: schema.dishes.id })
+      .from(schema.dishes)
+      .innerJoin(schema.restaurants, eq(schema.dishes.restaurantId, schema.restaurants.id))
+      .where(and(eq(schema.restaurants.city, "Bengaluru"), eq(schema.restaurants.isOpen, true), eq(schema.dishes.vegType, "nonveg"), sql`cardinality(${schema.dishes.allergens}) = 0`))
+      .limit(1);
+    const a = await call("add_to_cart", { dish_id: peanut.id }); // no avoid_allergens this time
+    expect(a.data.error).toBe("DISH_UNSAFE");
+    const m = await call("add_to_cart", { dish_id: meat.id }); // veg_only from the search still holds
+    expect(m.data.error).toBe("DISH_UNSAFE");
   });
 
   it("reads numbers, booleans and lists sent as text, and still enforces their limits", async () => {

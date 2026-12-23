@@ -18,7 +18,7 @@ import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
-import { numbersIn, unseenFacts } from "./grounding";
+import { numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile } from "./gates";
@@ -566,6 +566,17 @@ export async function runGenieTurn(opts: {
   for (const c of contradictions) {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
     emit({ type: "notice", level: "warn", message: correction(c) });
+  }
+  // A dish added in place of one no menu has must be offered as that, not passed off as it.
+  if (finalText.trim()) {
+    for (const s of silentSubstitutes(finalText, toolCalls)) {
+      await logGuardrail(actor.id, "REPLY_SILENT_SUBSTITUTE", "genie", { asked: s.asked, added: s.added, text: finalText.slice(0, 300) });
+      emit({
+        type: "notice",
+        level: "warn",
+        message: `Heads up: nothing on the menu here is "${s.asked}". Genie added ${s.added}, the closest it found. Remove it from your dabba if that's not what you wanted.`,
+      });
+    }
   }
   // Prices, times and dishes in the reply must come from what the tools returned in this chat.
   if (finalText.trim() && !contradictions.length) {

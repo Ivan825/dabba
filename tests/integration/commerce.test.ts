@@ -164,6 +164,29 @@ describe("ranking by the person's usual budget", () => {
   });
 });
 
+describe("a dish no menu has is said, not swapped silently", () => {
+  it("'veg momos' and 'pizza' report the missing word, 0 exact matches, and tell the assistant to say so", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const m = await searchRestaurants(u, { query: "veg momos", limit: 5 });
+    expect(m).toMatchObject({ asked_for: "veg momos", exact_matches: 0, not_on_any_menu: ["momos"] });
+    expect(m.note).toMatch(/isn't available/);
+    const p = await searchRestaurants(u, { query: "pizza", limit: 5 });
+    expect(p).toMatchObject({ exact_matches: 0, not_on_any_menu: ["pizza"] });
+  });
+
+  it("an exact dish counts its matches; cuisine and request words never count as missing dishes", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const d = await searchRestaurants(u, { query: "south indian masala dosa", limit: 5 });
+    expect(d.asked_for).toBe("masala dosa");
+    expect(d.exact_matches).toBeGreaterThan(0);
+    expect(d.note).not.toMatch(/isn't available/);
+    for (const q of ["something spicy tonight", "kuch halka sa lunch", "anything nice for my family"]) {
+      const s = await searchRestaurants(u, { query: q, limit: 5 });
+      expect(s.not_on_any_menu).toBeUndefined();
+    }
+  });
+});
+
 describe("safe dishes instead, when diet or allergies hide every match", () => {
   const names = (s: { safe_instead?: { name: string }[] }) => (s.safe_instead ?? []).map((x) => x.name);
 

@@ -428,6 +428,26 @@ export async function mentionsFood(text: string): Promise<boolean> {
   return tokens(normaliseIndic(text)).some((t) => t.length >= 3 && words.has(stem(t)));
 }
 
+/** Every word that appears in a dish name (stemmed): what a dish is called, not its cuisine. */
+function dishNameWords(cat: Catalogue): Set<string> {
+  const g2 = globalThis as unknown as { dishWords?: { at: number; words: Set<string> } };
+  if (g2.dishWords && g2.dishWords.at === cat.loadedAt) return g2.dishWords.words;
+  const words = new Set<string>();
+  for (const d of cat.dishes.values()) tokens(d.name).forEach((t) => words.add(stem(t)));
+  g2.dishWords = { at: cat.loadedAt, words };
+  return words;
+}
+
+/** Words of a request that aren't food ("tonight", "craving", Hinglish fillers): never reported as missing dishes. */
+const REQUEST_WORDS = new Set([
+  "tonight", "today", "tomorrow", "now", "quick", "quickly", "fast", "cheap", "cheapest", "best", "tasty", "yummy", "hungry", "craving", "options", "option",
+  "show", "find", "need", "something", "anything", "else", "different", "spicy", "spice", "mild", "light", "healthy", "heavy", "filling", "hot", "cold",
+  "snack", "snacks", "lunch", "dinner", "breakfast", "meal", "meals", "order", "again", "usual", "same", "more", "less", "very", "extra", "really",
+  "office", "home", "work", "family", "friends", "people", "person", "kids", "party", "date", "evening", "morning", "night", "late", "early", "rated",
+  "kuch", "accha", "achha", "acha", "khana", "chahiye", "mujhe", "abhi", "bhai", "yaar", "jaldi", "sasta", "teekha", "halka", "bahut", "thoda", "wala", "wali", "dena",
+  "please", "thanks", "suggest", "recommend", "recommendation", "around", "nearby", "within", "under", "below", "budget", "price", "rupees",
+]);
+
 /** Every word that appears in a dish name, restaurant name or cuisine (stemmed). */
 function vocabulary(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { vocab?: { at: number; words: Set<string> } };
@@ -453,6 +473,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const vocab = vocabulary(cat);
   // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
   const corrections: Record<string, string> = { ...described.readAs };
+  // A word that names nothing on any menu ("pizza", "momos") is set aside, but not forgotten:
+  // results that ignore it must say so, or "veg momos" quietly becomes Veg Manchurian.
+  const notOnAnyMenu: string[] = [];
   const qTokens = parsed.tokens.flatMap((t) => {
     const st = stem(t);
     if ([...vocab].some((w) => w === st || (st.length >= 4 && w.startsWith(st)))) return [t];
@@ -461,6 +484,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       corrections[t] = fixed;
       return [fixed];
     }
+    if (t.length >= 4 && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
     return [];
   });
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);
@@ -663,6 +687,19 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       .map(({ d, r, eta, why }) => ({ dish_id: d.id, name: d.name, restaurant: r.name, price: d.price, eta_minutes: eta, why }));
   }
 
+  // "Paneer pakora" when no dish has both words: the results share some words, and must be
+  // offered as what they are. Cuisine words ("south indian") aren't dish words and don't count.
+  const dishWords = dishNameWords(cat);
+  const askedDishWords = qTokens.filter((q) => dishWords.has(stem(q)));
+  const askedFor = [...askedDishWords, ...notOnAnyMenu];
+  const exactMatches = notOnAnyMenu.length
+    ? 0
+    : results.reduce((n, res) => n + res.dishes.filter((d) => askedDishWords.every((q) => hits([q], tokens(d.name).map(stem)))).length, 0);
+  const substituteNote =
+    askedFor.length && exactMatches === 0 && results.length > 0
+      ? ` No dish here is "${askedFor.join(" ")}"${notOnAnyMenu.length ? ` (${notOnAnyMenu.map((w) => `"${w}"`).join(", ")} is on no menu in ${city})` : ""}; these only share some words with it. If the person named a dish, say plainly that it isn't available before offering one of these, and never add one as if it were what they asked for.`
+      : "";
+
   const unchecked = uncheckedAllergens(avoid);
   return {
     city,
@@ -684,6 +721,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...(f.max_spice != null ? { max_spice: f.max_spice } : {}),
     },
     count: results.length,
+    // What dish was asked for, and how many results are that dish (every dish word in the name).
+    ...(askedFor.length ? { asked_for: askedFor.join(" "), exact_matches: exactMatches } : {}),
+    ...(notOnAnyMenu.length ? { not_on_any_menu: notOnAnyMenu } : {}),
     ...(onlyNameMatches ? { no_dish_matches_query: true } : {}),
     restaurants: results.slice(0, limit).map(({ r, dishes, travel }) => ({
       restaurant_id: r.id,
@@ -712,7 +752,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
           : explainEmpty(excluded, diet, avoid) + (safeInstead?.length ? " safe_instead lists dishes of the same kind that do fit; offer those by name." : "")
         : onlyNameMatches
           ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
-          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart.",
+          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote,
   };
 }
 

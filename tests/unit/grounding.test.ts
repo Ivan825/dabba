@@ -34,3 +34,30 @@ describe("is the reply backed by what the tools returned?", () => {
     expect(unseenFacts("The Paneer Tikka Masala is ₹300.", { text: t, numbers: numbersIn(t), knownDishes: DISHES })).toEqual([]);
   });
 });
+
+import { silentSubstitutes } from "@/agent/grounding";
+
+describe("a substitute added without saying so", () => {
+  const search = (asked_for: string, exact_matches: number) => ({ name: "search_restaurants", ok: true, result: { asked_for, exact_matches } });
+  const add = (id: string, name: string) => ({ name: "add_to_cart", ok: true, input: { dish_id: id }, result: { items: [{ dish_id: id, name }] } });
+
+  it("flags 'paneer pakora' → Kadai Paneer when the reply passes it off", () => {
+    expect(silentSubstitutes("Added Kadai Paneer to your dabba, ₹272.", [search("paneer pakora", 0), add("D1", "Kadai Paneer")])).toEqual([{ asked: "paneer pakora", added: "Kadai Paneer" }]);
+  });
+
+  it("is fine when the reply says it's a substitute, or names what's missing", () => {
+    const calls = [search("paneer pakora", 0), add("D1", "Kadai Paneer")];
+    expect(silentSubstitutes("There's no paneer pakora here, so I added Kadai Paneer, the closest.", calls)).toEqual([]);
+    expect(silentSubstitutes("Pakora isn't on any menu; Kadai Paneer is added instead.", calls)).toEqual([]);
+  });
+
+  it("is fine when the dish was found, or the added dish has every word", () => {
+    expect(silentSubstitutes("Added.", [search("masala dosa", 15), add("D2", "Masala Dosa (Large)")])).toEqual([]);
+    expect(silentSubstitutes("Added.", [search("egg fried rice", 0), add("D3", "Egg Fried Rice")])).toEqual([]);
+    expect(silentSubstitutes("Added.", [add("D4", "Kadai Paneer")])).toEqual([]);
+  });
+
+  it("uses the latest search: a later exact search clears an earlier miss", () => {
+    expect(silentSubstitutes("Added.", [search("veg momos", 0), search("veg manchurian", 4), add("D5", "Veg Manchurian")])).toEqual([]);
+  });
+});

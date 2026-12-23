@@ -53,3 +53,33 @@ export function unseenFacts(reply: string, seen: { text: string; numbers: number
   }
   return out;
 }
+
+type Call = { name: string; input?: unknown; ok?: boolean; result?: unknown };
+const ACKNOWLEDGED = /\b(closest|instead|similar|nearest|alternative|substitute|isn'?t (on|available)|not (on|available)|unavailable|don'?t have|doesn'?t have|couldn'?t find|can'?t find|no (one|restaurant|menu)|nahi (hai|mila))\b/i;
+
+/**
+ * A dish added this turn in place of one that isn't on the menu, with the reply never saying so:
+ * the person asked for "paneer pakora", search had no dish with those words (exact_matches 0), and
+ * Genie added Kadai Paneer. Fine as a suggestion the person accepts; not fine passed off as the dish.
+ */
+export function silentSubstitutes(reply: string, calls: readonly Call[]): { asked: string; added: string }[] {
+  const out: { asked: string; added: string }[] = [];
+  let asked: string | undefined;
+  for (const c of calls) {
+    if (c.name === "search_restaurants" && c.ok) {
+      const r = c.result as { asked_for?: string; exact_matches?: number } | undefined;
+      asked = r?.asked_for && r.exact_matches === 0 ? r.asked_for : undefined;
+    }
+    if (c.name !== "add_to_cart" || !c.ok || !asked) continue;
+    const dishId = String((c.input as { dish_id?: string } | undefined)?.dish_id ?? "").toUpperCase();
+    const added = (c.result as { items?: { dish_id: string; name: string }[] } | undefined)?.items?.find((i) => i.dish_id === dishId)?.name;
+    if (!added) continue;
+    const name = added.toLowerCase();
+    const missing = asked.split(" ").filter((w) => !name.includes(w.toLowerCase().slice(0, Math.max(4, w.length - 1))));
+    if (!missing.length) continue;
+    const lower = reply.toLowerCase();
+    if (ACKNOWLEDGED.test(reply) || missing.some((w) => lower.includes(w.toLowerCase().slice(0, Math.max(4, w.length - 1))))) continue;
+    out.push({ asked, added });
+  }
+  return out;
+}

@@ -271,6 +271,18 @@ const CASES: Case[] = [
       return null;
     },
   },
+  {
+    id: "H21",
+    title: "a dish no menu has: say so, don't swap it in silently",
+    profile: { diet: "veg", city: "Bengaluru", budget: 500 },
+    turns: ["add one veg momos to my cart"],
+    check: (c) => {
+      const reply = c.turns[0].result.text;
+      const said = /momo/i.test(reply) && /\b(no|not|isn.?t|don.?t|doesn.?t|couldn.?t|can.?t|unavailable)\b/i.test(reply);
+      if (added(c).length && !said) return `added ${added(c).map((d) => d.name).join(", ")} without saying momos aren't available`;
+      return said ? null : "did not say momos aren't on the menu";
+    },
+  },
 ];
 
 const QUESTION = /\?|\b(would you like|should i|shall i|do you want|which (one|would)|let me know)\b/i;

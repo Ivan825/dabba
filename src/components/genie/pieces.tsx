@@ -1,4 +1,5 @@
 "use client";
+import { forSpeech } from "@/lib/speech";
 import { useState } from "react";
 
 export type Cart = {
@@ -271,7 +272,7 @@ export function ReplyText({ text }: { text: string }) {
 const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/[*_`#]/g, "");
 
 /** Copy and read-aloud for one finished reply. */
-export function ReplyActions({ text }: { text: string }) {
+export function ReplyActions({ text, address }: { text: string; address?: string }) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -296,7 +297,7 @@ export function ReplyActions({ text }: { text: string }) {
           onClick={() => {
             window.speechSynthesis.cancel();
             if (speaking) return setSpeaking(false);
-            const u = new SpeechSynthesisUtterance(plain(text));
+            const u = new SpeechSynthesisUtterance(forSpeech(text, address));
             u.lang = "en-IN";
             u.onend = () => setSpeaking(false);
             window.speechSynthesis.speak(u);

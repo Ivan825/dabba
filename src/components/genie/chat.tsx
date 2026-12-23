@@ -1,4 +1,5 @@
 "use client";
+import { forSpeech } from "@/lib/speech";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GenieAvatar, GenieMascot, type Mood } from "@/components/genie-mascot";
 import { ASK_EVENT, ASK_KEY } from "@/components/command-palette";
@@ -190,14 +191,14 @@ export function GenieChat(props: ChatProps) {
         setBusy(false);
         setMood((m) => (m === "thinking" ? "happy" : m));
         if (speak && finalText && "speechSynthesis" in window) {
-          const u = new SpeechSynthesisUtterance(finalText.replace(/\*\*(.+?)\*\*/g, "$1").replace(/[*_`#]/g, ""));
+          const u = new SpeechSynthesisUtterance(forSpeech(finalText, props.address));
           u.lang = "en-IN";
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(u);
         }
       }
     },
-    [busy, conversationId, patchAssistant, speak],
+    [busy, conversationId, patchAssistant, speak, props.address],
   );
 
   // Reload or a recent chat: rebuild the conversation from the server (?c=…).
@@ -363,7 +364,7 @@ export function GenieChat(props: ChatProps) {
                           {it.streaming && <span className="ml-0.5 animate-blink">▍</span>}
                         </div>
                       )}
-                      {it.text && !it.streaming && <ReplyActions text={it.text} />}
+                      {it.text && !it.streaming && <ReplyActions text={it.text} address={props.address} />}
                     </div>
                   </div>
                 );

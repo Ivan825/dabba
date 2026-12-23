@@ -74,10 +74,19 @@ export async function translateStrings(langIn: string, input: unknown, translate
       .where(gte(schema.uiTranslations.createdAt, new Date(now.getTime() - 86400_000)));
     const room = Math.max(0, dailyCap - n);
     const batch = missing.slice(0, room);
-    const made = batch.length ? await translate(lang, batch).catch(() => null) : null;
-    if (made) {
-      const rows = batch.map((s, i) => ({ lang, sourceHash: sha256(s), source: s, text: made[i].trim().slice(0, MAX_CHARS * 3) })).filter((r) => r.text);
-      if (rows.length) await db.insert(schema.uiTranslations).values(rows).onConflictDoNothing();
+    // A batch that fails (a merged or dropped string breaks the count) is split and tried again,
+    // down to small pieces, so one awkward string doesn't cost the rest of the page.
+    const attempt = async (part: string[], depth: number): Promise<[string, string][]> => {
+      const made = await translate(lang, part).catch(() => null);
+      if (made) return part.map((s, i) => [s, made[i].trim().slice(0, MAX_CHARS * 3)] as [string, string]).filter(([, t]) => t);
+      if (part.length <= 4 || depth >= 3) return [];
+      const half = Math.ceil(part.length / 2);
+      return [...(await attempt(part.slice(0, half), depth + 1)), ...(await attempt(part.slice(half), depth + 1))];
+    };
+    const pairs = batch.length ? await attempt(batch, 0) : [];
+    if (pairs.length) {
+      const rows = pairs.map(([source, text]) => ({ lang, sourceHash: sha256(source), source, text }));
+      await db.insert(schema.uiTranslations).values(rows).onConflictDoNothing();
       for (const r of rows) translations[r.source] = r.text;
     }
   }

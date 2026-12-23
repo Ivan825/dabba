@@ -39,6 +39,16 @@ describe("the rest of the website in the chosen language", () => {
     expect(await db.select().from(schema.uiTranslations).where(eq(schema.uiTranslations.source, s))).toHaveLength(0);
   });
 
+  it("splits a failed batch and tries again, so one awkward string doesn't cost the rest", async () => {
+    const bad = uniq("an awkward string");
+    const strings = [...Array.from({ length: 15 }, (_, i) => uniq(`fine ${i}`)), bad];
+    // Fails any batch that contains the awkward string.
+    const picky: Translator = async (_l, xs) => (xs.includes(bad) ? null : xs.map((x) => `«${x}»`));
+    const r = await translateStrings("kn", strings, picky);
+    expect(Object.keys(r.translations).length).toBeGreaterThanOrEqual(12);
+    expect(r.translations[bad]).toBeUndefined();
+  });
+
   it("stops making new translations past the daily cap, but still serves kept ones", async () => {
     const kept = uniq("This week");
     await translateStrings("gu", [kept], fake);

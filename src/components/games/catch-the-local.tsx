@@ -88,7 +88,7 @@ function draw(ctx: CanvasRenderingContext2D, s: LocalState, t: number) {
   ctx.fillStyle = "#f3e3c3";
   ctx.fillRect(x + 4, 92, LOCAL.TRAIN_W - 8, 14);
   for (let wx = x + 40; wx < x + LOCAL.TRAIN_W - 40; wx += 80) {
-    if (Math.abs(wx + 20 - (x + LOCAL.DOOR_AT)) < 60) continue;
+    if (Math.abs(wx + 20 - (x + s.doorAt)) < 60) continue;
     sticker(ctx, wx, 54, 40, 28, "#bfe4fb", 4);
   }
   const d = doorCentre(s);
@@ -112,6 +112,13 @@ function draw(ctx: CanvasRenderingContext2D, s: LocalState, t: number) {
   ctx.stroke();
   ctx.setLineDash([]);
   drawDabbawala(ctx, LOCAL.PLAYER_X - 14, PLATFORM - 12, s.last === "caught" && s.trainX < -LOCAL.TRAIN_W + 120 ? "jump" : "stand", t);
+  if (s.wait > 0 || s.trainX + LOCAL.TRAIN_W < 0) {
+    ctx.fillStyle = INK;
+    ctx.font = "bold 14px system-ui";
+    ctx.textAlign = "right";
+    ctx.fillText("next train coming…", LOCAL.W - 14, 24);
+    ctx.textAlign = "left";
+  }
   if (s.last) {
     ctx.fillStyle = s.last === "caught" ? "#1f8f4e" : "#cc3620";
     ctx.font = "bold 16px system-ui";

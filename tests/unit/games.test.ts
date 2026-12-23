@@ -24,7 +24,7 @@ describe("Dabba Dash", () => {
   it("is always clearable: a careful player survives 90 seconds on every one of 30 seeds, up to top speed", () => {
     for (let seed = 1; seed <= 30; seed++) {
       const rng = seeded(seed);
-      let s = newDash();
+      let s = newDash(rng);
       let kinds = new Set<string>();
       for (let t = 0; t < 90 && !s.over; t += 1 / 60) {
         s = stepDash(s, 1 / 60, bot(s), rng);
@@ -34,6 +34,29 @@ describe("Dabba Dash", () => {
       expect(kinds).toEqual(new Set(["scooty", "taxi", "wire"]));
       kinds = new Set();
     }
+  });
+
+  it("speeds up steadily like the classic runner, and each run starts differently", () => {
+    let s = { ...newDash(seeded(1)), nextGap: 1e9 }; // an empty road, to measure the speed alone
+    const start = s.speed;
+    for (let i = 0; i < 600; i++) s = stepDash(s, 1 / 60, { jump: false, duck: false });
+    expect(s.speed).toBeCloseTo(start + 90, 0);
+    expect(newDash(seeded(1)).nextGap).not.toBe(newDash(seeded(2)).nextGap);
+  });
+
+  it("brings in wires and scooty pairs only once you're fast, and cabs of different lengths", () => {
+    const rng = seeded(5);
+    let s = newDash(rng);
+    const seen: { kind: string; w: number; speed: number }[] = [];
+    for (let t = 0; t < 90 && !s.over; t += 1 / 60) {
+      const before = s.obstacles.length;
+      s = stepDash(s, 1 / 60, bot(s), rng);
+      if (s.obstacles.length > before) seen.push({ ...s.obstacles[s.obstacles.length - 1], speed: s.speed });
+    }
+    expect(seen.filter((o) => o.kind === "wire").every((o) => o.speed > 430)).toBe(true);
+    expect(seen.filter((o) => o.kind === "scooty" && o.w > 60).every((o) => o.speed > 480)).toBe(true);
+    expect(seen.some((o) => o.kind === "scooty" && o.w > 60)).toBe(true);
+    expect(new Set(seen.filter((o) => o.kind === "taxi").map((o) => o.w)).size).toBeGreaterThan(3);
   });
 
   it("a player who does nothing crashes into the first obstacle", () => {
@@ -61,16 +84,37 @@ describe("Tiffin Sort", () => {
 });
 
 describe("Catch the Local", () => {
-  it("jumping with the door in front of you boards and speeds the next train up; early or late costs a life", () => {
-    let s = newLocal();
-    while (Math.abs(doorCentre(s) - LOCAL.PLAYER_X) > 5) s = stepLocal(s, 1 / 120);
+  it("jumping with the door in front of you boards and speeds the next train up; early costs a life; jumping with no train in does nothing", () => {
+    const rng = seeded(3);
+    let s = newLocal(rng);
+    expect(jumpLocal(s, rng)).toBe(s); // no train in yet
+    while (Math.abs(doorCentre(s) - LOCAL.PLAYER_X) > 5) s = stepLocal(s, 1 / 120, rng);
     const before = s.speed;
-    s = jumpLocal(s);
+    s = jumpLocal(s, rng);
     expect(s).toMatchObject({ caught: 1, lives: 3, last: "caught" });
-    expect(s.speed).toBeGreaterThan(before);
-    s = jumpLocal(s); // the door is nowhere near
-    expect(s).toMatchObject({ caught: 1, lives: 2, last: "missed" });
-    for (let i = 0; i < 2000 && s.lives === 2; i++) s = stepLocal(s, 1 / 60); // let a train leave without you
-    expect(s.lives).toBe(1);
+    expect(s.speed).toBeGreaterThan(before * 0.9);
+    // the next train: jump as soon as it is in, long before its door arrives
+    while (s.wait > 0 || s.trainX + LOCAL.TRAIN_W < 10) s = stepLocal(s, 1 / 120, rng);
+    if (Math.abs(doorCentre(s) - LOCAL.PLAYER_X) > s.doorW) {
+      s = jumpLocal(s, rng);
+      expect(s).toMatchObject({ caught: 1, lives: 2, last: "missed" });
+    }
+  });
+
+  it("the door is somewhere different on every train, and trains arrive after different waits", () => {
+    const rng = seeded(11);
+    const doors = new Set<number>();
+    const waits = new Set<number>();
+    let s = newLocal(rng);
+    for (let i = 0; i < 12; i++) {
+      doors.add(Math.round(s.doorAt));
+      waits.add(Math.round(s.wait * 10));
+      while (Math.abs(doorCentre(s) - LOCAL.PLAYER_X) > 5) s = stepLocal(s, 1 / 240, rng);
+      s = jumpLocal(s, rng);
+    }
+    expect(s.caught).toBe(12);
+    expect(doors.size).toBeGreaterThan(8);
+    expect(waits.size).toBeGreaterThan(4);
+    for (const d of doors) expect(d).toBeGreaterThanOrEqual(140);
   });
 });

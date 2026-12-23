@@ -48,9 +48,14 @@ export default async function Orders() {
           <div className="mt-10 flex flex-col items-center text-center">
             <GenieMascot mood="sleepy" size={200} />
             <p className="mt-4 font-semibold text-ink-2">No orders yet. Genie is getting bored.</p>
-            <Link href="/app" className="btn btn-primary mt-4">
-              Order something →
-            </Link>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Link href="/app" className="btn btn-primary">
+                Order something →
+              </Link>
+              <Link href="/play" className="btn btn-ghost">
+                🎮 Or play a dabbawala game
+              </Link>
+            </div>
           </div>
         )}
         {live.length > 0 && (

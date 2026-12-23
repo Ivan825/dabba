@@ -201,7 +201,10 @@ function draw(ctx: CanvasRenderingContext2D, s: DashState, t: number, crashAge: 
   }
   for (const o of s.obstacles) {
     if (o.kind === "scooty") {
-      scooty(ctx, o.x, GROUND, o.w, o.h, SCOOTY_COLOURS[(o.look ?? 0) % SCOOTY_COLOURS.length]);
+      // a wide one is two scooties parked side by side
+      const one = o.w > 60 ? (o.w - 4) / 2 : o.w;
+      scooty(ctx, o.x, GROUND, one, o.h, SCOOTY_COLOURS[(o.look ?? 0) % SCOOTY_COLOURS.length]);
+      if (o.w > 60) scooty(ctx, o.x + one + 4, GROUND, one, o.h, SCOOTY_COLOURS[((o.look ?? 0) + 2) % SCOOTY_COLOURS.length]);
     } else if (o.kind === "taxi") {
       // a kaali-peeli: black below, yellow on top
       sticker(ctx, o.x + 12, GROUND - o.h, o.w - 24, 16, HALDI, 5);
@@ -218,6 +221,15 @@ function draw(ctx: CanvasRenderingContext2D, s: DashState, t: number, crashAge: 
     } else {
       wires(ctx, o.x, o.w, o.h, GROUND);
     }
+  }
+  // Every 100 m, a flash, so you feel it speeding up (as the classic runner blinks its score).
+  const m = Math.floor(s.dist / 10);
+  if (m >= 100 && m % 100 < 12 && crashAge === null) {
+    ctx.font = "800 22px system-ui";
+    ctx.fillStyle = INK;
+    ctx.textAlign = "right";
+    ctx.fillText(`${Math.floor(m / 100) * 100} m! faster…`, W - 16, 34);
+    ctx.textAlign = "left";
   }
   const pose = crashAge !== null ? "crash" : s.y > 0 ? "jump" : s.ducking ? "duck" : "run";
   drawDabbawala(ctx, DASH.X, GROUND - s.y, pose, t, crashAge ?? 0);

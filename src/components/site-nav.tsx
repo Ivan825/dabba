@@ -16,12 +16,14 @@ export async function SiteNav({ active }: { active?: string }) {
         { href: "/connect", label: "Connect AI" },
         { href: "/safety", label: "Safety" },
         { href: "/evals", label: "Evals" },
+        { href: "/play", label: "🎮 Play" },
       ]
     : [
         { href: "/#how", label: "How it works" },
         { href: "/safety", label: "Safety" },
         { href: "/connect", label: "Connect AI" },
         { href: "/evals", label: "Evals" },
+        { href: "/play", label: "🎮 Play" },
       ];
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">

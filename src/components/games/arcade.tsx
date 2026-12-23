@@ -41,13 +41,23 @@ export function Arcade() {
   );
 }
 
-/** "Waiting for your dabba?" on a live order: the games, folded away until asked for. */
+/** "Waiting for your dabba?" on a live order: a bold invitation, the games open right there. */
 export function WaitingGames() {
   const [open, setOpen] = useState(false);
   return (
     <div className="border-t-2 border-dashed border-ink/30 px-4 py-3">
-      <button className="text-sm font-bold underline" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {open ? "Hide the games" : "🎮 Waiting for your dabba? Play a dabbawala minigame"}
+      <button
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="sticker flex w-full items-center justify-between gap-3 bg-lime px-4 py-3 text-left transition hover:-translate-y-0.5"
+      >
+        <span>
+          <span className="display block text-lg font-extrabold">{open ? "Hide the games" : "🎮 Waiting for your dabba? Play while it cooks"}</span>
+          {!open && <span className="block text-xs font-semibold text-ink-2">Dabba Dash · Tiffin Sort · Catch the Local</span>}
+        </span>
+        <span className="display text-2xl font-extrabold" aria-hidden>
+          {open ? "×" : "▶"}
+        </span>
       </button>
       {open && (
         <div className="mt-3">

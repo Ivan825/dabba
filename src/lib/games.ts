@@ -11,7 +11,16 @@ export const DASH = { W: 720, H: 250, GROUND: 220, X: 70, PW: 28, STAND: 52, DUC
 export type Obstacle = { kind: "scooty" | "taxi" | "wire"; x: number; w: number; h: number; look?: number };
 export type DashState = { y: number; vy: number; ducking: boolean; speed: number; dist: number; obstacles: Obstacle[]; nextGap: number; over: boolean };
 
-export const newDash = (): DashState => ({ y: 0, vy: 0, ducking: false, speed: 330, dist: 0, obstacles: [], nextGap: 420, over: false });
+/** A fresh run; where the first obstacle comes is random too. */
+export const newDash = (rng: () => number = Math.random): DashState => ({ y: 0, vy: 0, ducking: false, speed: DASH_START_SPEED, dist: 0, obstacles: [], nextGap: 260 + rng() * 420, over: false });
+
+// Like the classic offline runner: start steady, speed up a little every second up to a cap,
+// and only bring in the harder obstacles (wires, scooties parked in pairs) once you're quick.
+export const DASH_START_SPEED = 340;
+export const DASH_MAX_SPEED = 820;
+export const DASH_ACCEL = 9; // px/s per second
+const WIRES_FROM = 430;
+const PAIRS_FROM = 480;
 
 const SIZES: Record<Obstacle["kind"], { w: number; h: number }> = {
   scooty: { w: 40, h: 30 }, // a parked scooty
@@ -44,15 +53,19 @@ export function stepDash(s: DashState, dt: number, input: { jump: boolean; duck:
   vy -= DASH.GRAVITY * dt * (input.duck && y > 0 ? 2.2 : 1); // ducking mid-air drops you faster
   y = Math.max(0, y + vy * dt);
   if (y === 0) vy = 0;
-  const speed = Math.min(780, s.speed + 11 * dt);
+  const speed = Math.min(DASH_MAX_SPEED, s.speed + DASH_ACCEL * dt);
   const move = speed * dt;
   let obstacles = s.obstacles.map((o) => ({ ...o, x: o.x - move })).filter((o) => o.x + o.w > -10);
   let nextGap = s.nextGap - move;
   if (nextGap <= 0) {
     const r = rng();
-    // Wires only once you're moving; taxis a little less often than scooties.
-    const kind: Obstacle["kind"] = s.dist > 1200 && r < 0.3 ? "wire" : r < 0.62 ? "scooty" : "taxi";
-    obstacles = [...obstacles, { kind, x: DASH.W + 10, ...SIZES[kind], look: Math.floor(r * 1000) }];
+    const look = Math.floor(rng() * 1000);
+    let o: Obstacle;
+    if (speed > WIRES_FROM && r < 0.25) o = { kind: "wire", x: DASH.W + 10, ...SIZES.wire, look };
+    else if (speed > PAIRS_FROM && r < 0.42) o = { kind: "scooty", x: DASH.W + 10, w: SIZES.scooty.w * 2 + 4, h: SIZES.scooty.h, look }; // two parked side by side
+    else if (r < 0.7) o = { kind: "scooty", x: DASH.W + 10, ...SIZES.scooty, look };
+    else o = { kind: "taxi", x: DASH.W + 10, w: 66 + Math.floor(rng() * 30), h: SIZES.taxi.h, look }; // cabs of different lengths
+    obstacles = [...obstacles, o];
     // Gaps scale with speed so every pattern stays clearable.
     nextGap = speed * (0.95 + rng() * 0.8) + 80;
   }
@@ -108,32 +121,39 @@ export function routeSort(s: SortState, station: number): SortState {
 
 // ─── Catch the Local: board through the open door ─────────────────────────
 
-export type LocalState = { trainX: number; speed: number; doorW: number; caught: number; lives: number; over: boolean; last?: "caught" | "missed" };
-export const LOCAL = { W: 720, PLAYER_X: 360, TRAIN_W: 900, DOOR_AT: 430 } as const;
+/** doorAt: where the open door is along this train; wait: seconds before it pulls in. Both random per train. */
+export type LocalState = { trainX: number; speed: number; doorW: number; doorAt: number; wait: number; caught: number; lives: number; over: boolean; last?: "caught" | "missed" };
+export const LOCAL = { W: 720, PLAYER_X: 360, TRAIN_W: 900 } as const;
 
-export const newLocal = (): LocalState => ({ trainX: -LOCAL.TRAIN_W, speed: 240, doorW: 64, caught: 0, lives: 3, over: false });
+/** The next train: the door somewhere along it, a short random wait, and a little speed wobble. */
+function nextTrain(s: Omit<LocalState, "trainX" | "doorAt" | "wait">, rng: () => number): LocalState {
+  return { ...s, trainX: -LOCAL.TRAIN_W, doorAt: 140 + rng() * (LOCAL.TRAIN_W - 280), wait: 0.3 + rng() * 1.3, speed: s.speed * (0.92 + rng() * 0.16) };
+}
+
+export const newLocal = (rng: () => number = Math.random): LocalState => nextTrain({ speed: 240, doorW: 64, caught: 0, lives: 3, over: false }, rng);
 
 /** Where the door's centre is on screen. */
-export const doorCentre = (s: LocalState) => s.trainX + LOCAL.DOOR_AT;
+export const doorCentre = (s: LocalState) => s.trainX + s.doorAt;
 
-export function stepLocal(s: LocalState, dt: number): LocalState {
+export function stepLocal(s: LocalState, dt: number, rng: () => number = Math.random): LocalState {
   if (s.over) return s;
+  if (s.wait > 0) return { ...s, wait: s.wait - dt };
   const trainX = s.trainX + s.speed * dt;
   if (trainX > LOCAL.W) {
     // The train left without you.
     const lives = s.lives - 1;
-    return { ...s, trainX: -LOCAL.TRAIN_W, lives, last: "missed", over: lives <= 0 };
+    return { ...nextTrain({ ...s, lives }, rng), last: "missed", over: lives <= 0 };
   }
   return { ...s, trainX };
 }
 
-/** Jump: in if the door is in front of you, otherwise a miss. */
-export function jumpLocal(s: LocalState): LocalState {
-  if (s.over) return s;
+/** Jump: in if the door is in front of you, otherwise a miss. Nothing happens while no train is in. */
+export function jumpLocal(s: LocalState, rng: () => number = Math.random): LocalState {
+  if (s.over || s.wait > 0 || s.trainX + LOCAL.TRAIN_W < 0) return s;
   const off = Math.abs(doorCentre(s) - LOCAL.PLAYER_X);
   if (off <= s.doorW / 2) {
-    return { trainX: -LOCAL.TRAIN_W, speed: Math.min(620, s.speed + 28), doorW: Math.max(34, s.doorW - 2), caught: s.caught + 1, lives: s.lives, over: false, last: "caught" };
+    return { ...nextTrain({ ...s, speed: Math.min(620, s.speed + 28), doorW: Math.max(34, s.doorW - 2), caught: s.caught + 1 }, rng), last: "caught" };
   }
   const lives = s.lives - 1;
-  return { ...s, trainX: -LOCAL.TRAIN_W, lives, last: "missed", over: lives <= 0 };
+  return { ...nextTrain({ ...s, lives }, rng), last: "missed", over: lives <= 0 };
 }

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { MealPlanner } from "@/components/meal-planner";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 import { listPlans } from "@/lib/commerce/meals";
 import { listOrders } from "@/lib/commerce/orders";
 import { db, schema } from "@/db";
@@ -15,6 +16,7 @@ const requestTime = () => Date.now();
 export default async function Meals({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const actor = await currentActor();
   if (!actor) redirect("/login?next=/meals");
+  const t = await getT();
   const [{ plans, runs }, orders, cartRows, { from }] = await Promise.all([
     listPlans(actor),
     listOrders(actor, 10),
@@ -25,7 +27,7 @@ export default async function Meals({ searchParams }: { searchParams: Promise<{ 
     <>
       <SiteNav active="/meals" />
       <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-10">
-        <h1 className="display text-5xl font-extrabold">Meals ahead</h1>
+        <h1 className="display text-5xl font-extrabold">{t("meals")}</h1>
         <p className="mt-2 max-w-2xl text-ink-2">
           Book a meal for later, or repeat one every week. Each one is checked again when it&apos;s time to order: your diet and allergies as they are then, the restaurant
           open, your spend limits. An automatic meal only orders within the amount you allow; anything that changed waits for you instead.

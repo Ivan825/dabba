@@ -1,8 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { useT } from "./i18n";
 
 export function SignOutButton() {
   const router = useRouter();
+  const t = useT();
   return (
     <button
       className="btn btn-ghost btn-sm"
@@ -15,7 +17,7 @@ export function SignOutButton() {
         router.refresh();
       }}
     >
-      Sign out
+      {t("signOut")}
     </button>
   );
 }

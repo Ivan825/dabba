@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { ENGLISH_NAME, type Lang } from "@/lib/i18n/dictionary";
 import { inr } from "@/lib/money";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
@@ -197,6 +198,8 @@ export async function runGenieTurn(opts: {
   confirms?: string;
   /** No model is available (no API key): answer with code-only search. */
   basicOnly?: boolean;
+  /** The language the person picked for the website; Genie answers in it unless they write in another. */
+  lang?: Lang;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
   const started = Date.now();
@@ -306,7 +309,11 @@ export async function runGenieTurn(opts: {
   const ctxMsg: BetaMessageParam = {
     role: "system",
     clear_at: "next_user_message",
-    content: await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice),
+    content:
+      (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (opts.lang && opts.lang !== "en"
+        ? `\nThe person reads the website in ${ENGLISH_NAME[opts.lang]}. Reply in ${ENGLISH_NAME[opts.lang]}, in its own script, unless they write to you in another language; keep dish and restaurant names as they appear on the menu, and amounts as ₹ with digits.`
+        : ""),
   };
   for (const m of [userMsg, ctxMsg]) {
     messages.push(m);

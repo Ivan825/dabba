@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "./i18n";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -159,6 +160,7 @@ export function CommandPalette({ signedIn }: { signedIn: boolean }) {
 
 /** The small ⌘K button in the nav; opens the palette. */
 export function PaletteButton() {
+  const t = useT();
   return (
     <button
       type="button"
@@ -166,7 +168,7 @@ export function PaletteButton() {
       className="hidden items-center gap-1.5 rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-bold lg:inline-flex"
       aria-keyshortcuts="Control+K Meta+K"
     >
-      <span>Search</span>
+      <span>{t("search")}</span>
       <kbd aria-hidden="true" className="rounded border border-ink/30 px-1 font-mono text-[10px]">⌘K</kbd>
     </button>
   );

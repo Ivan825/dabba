@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/i18n";
 import { dishCardsFrom } from "@/lib/dish-cards";
 import { DishCards } from "./dish-cards";
 import { quickReplies } from "@/lib/quick-replies";
@@ -42,6 +43,7 @@ const uid = () => Math.random().toString(36).slice(2);
 type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; start: () => void; stop: () => void };
 
 export function GenieChat(props: ChatProps) {
+  const t = useT();
   const [items, setItems] = useState<Item[]>(props.activeOrder ? [{ kind: "order", id: "active", order: props.activeOrder }] : []);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -324,11 +326,8 @@ export function GenieChat(props: ChatProps) {
           {empty && (
             <div className="flex flex-col items-center py-6 text-center">
               <GenieMascot size={170} mood="happy" />
-              <h2 className="display mt-3 text-3xl font-extrabold">Kya khaoge, {props.name.split(" ")[0]}?</h2>
-              <p className="mt-1 max-w-md text-sm text-ink-2">
-                Tell me what you&apos;re craving, your limits, and how fast. I&apos;ll only ever show you dishes that fit your diet and allergies, and I
-                won&apos;t order without your yes.
-              </p>
+              <h2 className="display mt-3 text-3xl font-extrabold">{t("greet", { name: props.name.split(" ")[0] })}</h2>
+              <p className="mt-1 max-w-md text-sm text-ink-2">{t("intro")}</p>
               <div className="mt-5 flex max-w-xl flex-wrap justify-center gap-2">
                 {suggestions.map((s) => (
                   <button key={s} className="chip bg-white px-3 py-1.5 text-sm hover:bg-lime" onClick={() => send(s)}>
@@ -421,7 +420,7 @@ export function GenieChat(props: ChatProps) {
             void send(input);
           }}
         >
-          <button type="button" onClick={toggleMic} className={`btn btn-sm ${listening ? "btn-hot animate-pulse" : "btn-ghost"}`} aria-label="Speak your order" title="Speak (en-IN)">
+          <button type="button" onClick={toggleMic} className={`btn btn-sm ${listening ? "btn-hot animate-pulse" : "btn-ghost"}`} aria-label={t("speak")} title="Speak (en-IN)">
             {listening ? "● listening" : "🎙"}
           </button>
           <textarea
@@ -435,7 +434,7 @@ export function GenieChat(props: ChatProps) {
                 void send(input);
               }
             }}
-            placeholder={busy ? "Genie is on it…" : "Try: veg biryani under ₹300, no dairy, fast"}
+            placeholder={busy ? "Genie is on it…" : t("placeholder")}
             className="input max-h-32 min-h-[44px] flex-1 resize-none"
             aria-label="Message Genie"
           />
@@ -445,13 +444,13 @@ export function GenieChat(props: ChatProps) {
             </button>
           ) : (
             <button className="btn btn-primary" disabled={!input.trim()}>
-              Send
+              {t("send")}
             </button>
           )}
         </form>
         <div className="flex items-center justify-between gap-2 bg-paper-2 px-4 pb-2 text-[11px] text-muted">
           <label className="flex cursor-pointer items-center gap-1">
-            <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> read replies aloud
+            <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> {t("readAloud")}
           </label>
           {stats && (
             <span className="font-mono">
@@ -481,20 +480,20 @@ export function GenieChat(props: ChatProps) {
           />
         </div>
         <div className="sticker bg-paper-2 p-4 text-sm">
-          <p className="display text-lg font-extrabold">House rules 🛡</p>
+          <p className="display text-lg font-extrabold">{t("houseRules")} 🛡</p>
           <ul className="mt-2 space-y-1.5 text-ink-2">
-            <li>• Only dishes that fit your diet and allergies show up.</li>
-            <li>• Limits you mention (&ldquo;no peanuts&rdquo;, &ldquo;under ₹300&rdquo;) are enforced by code.</li>
-            <li>• Nothing is ordered until you say yes to a preview.</li>
-            <li>• Above ₹2,000 you confirm twice.</li>
+            <li>• {t("rule1")}</li>
+            <li>• {t("rule2")}</li>
+            <li>• {t("rule3")}</li>
+            <li>• {t("rule4")}</li>
           </ul>
         </div>
         {props.conversations.length > 0 && (
           <div className="sticker bg-white p-4 text-sm">
             <div className="flex items-baseline justify-between">
-              <p className="display text-lg font-extrabold">Recent chats</p>
+              <p className="display text-lg font-extrabold">{t("recent")}</p>
               <a href="/app" className="text-xs font-bold underline">
-                New chat
+                {t("newChat")}
               </a>
             </div>
             <ul className="mt-2 space-y-1">

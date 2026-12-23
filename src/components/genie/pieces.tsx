@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/i18n";
 import { utteranceFor } from "@/lib/speech";
 import { useEffect, useState } from "react";
 import { timeLeft } from "@/lib/countdown";
@@ -77,6 +78,7 @@ export function Spice({ level }: { level: number }) {
 
 /** The cart as a steel tiffin carrier: one tier per dish, the restaurant on the lid. */
 export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onClear?: () => void; onAdjust?: (dishId: string, goal: "cheaper" | "faster" | "milder" | "safe") => void }) {
+  const t = useT();
   const empty = !cart || cart.items.length === 0;
   return (
     <div className="flex flex-col items-center">
@@ -86,12 +88,12 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
       </svg>
       <div className="w-full">
         <div className="relative z-10 -mb-1 rounded-t-2xl border-[2.5px] border-ink bg-chilli px-4 py-2 text-white shadow-[4px_4px_0_0_#16120f]">
-          <p className="text-[11px] font-bold uppercase tracking-widest">Your dabba</p>
-          <p className="display truncate text-lg font-extrabold">{empty ? "Empty, for now" : cart!.restaurant?.name}</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest">{t("yourDabba")}</p>
+          <p className="display truncate text-lg font-extrabold">{empty ? t("empty") : cart!.restaurant?.name}</p>
         </div>
         {empty ? (
           <div className="rounded-b-2xl border-[2.5px] border-ink bg-steel px-4 py-8 text-center text-sm font-semibold text-ink-2 shadow-[4px_4px_0_0_#16120f]">
-            Ask Genie for something and it lands here.
+            {t("emptyHint")}
           </div>
         ) : (
           <div className="shadow-[4px_4px_0_0_#16120f]">
@@ -156,7 +158,7 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
           ))}
           {onClear && (
             <button className="text-xs font-bold underline" onClick={onClear}>
-              Empty the dabba
+              {t("emptyCart")}
             </button>
           )}
         </div>
@@ -183,6 +185,7 @@ export function LimitChips({ diet, allergens, maxTotal, budget, maxEtaMinutes, m
 }
 
 export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: { p: Preview; yesesNeeded: number; onYes: () => void; onChange: () => void; onAgain?: () => void; live: boolean }) {
+  const t = useT();
   const high = p.required_acknowledgements.includes("HIGH_VALUE");
   const over = p.required_acknowledgements.includes("OVER_BUDGET");
   // A preview lasts 10 minutes, so the price and cart can't drift: count it down, and once it's
@@ -197,7 +200,7 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
   return (
     <div className="sticker max-w-md overflow-hidden bg-white animate-pop">
       <div className="flex items-center justify-between border-b-[2.5px] border-ink bg-lime px-4 py-2">
-        <span className="display font-extrabold">Order preview</span>
+        <span className="display font-extrabold">{t("preview")}</span>
         <span className="font-mono text-[11px]">{p.confirmation_id.slice(0, 12)}…</span>
       </div>
       <div className="space-y-1 px-4 py-3 text-sm">
@@ -218,7 +221,7 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
         </div>
         {p.checks_passed?.length ? (
           <details className="rounded-lg border-2 border-ink/20 px-2 py-1 text-xs">
-            <summary className="cursor-pointer font-bold">✓ {p.checks_passed.length} checks passed, in code</summary>
+            <summary className="cursor-pointer font-bold">✓ {p.checks_passed.length} {t("checksPassed")}</summary>
             <ul className="mt-1 space-y-0.5 text-ink-2">
               {p.checks_passed.map((c) => (
                 <li key={c}>✓ {c}</li>
@@ -233,14 +236,14 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
         <div className="border-t-[2.5px] border-ink bg-paper-2 px-4 py-3">
           <div className="flex gap-2">
             <button className="btn btn-primary btn-sm flex-1" onClick={onYes}>
-              {yesesNeeded > 1 ? `Yes, ₹${p.total.toLocaleString("en-IN")} is fine` : "Yes, place it"}
+              {yesesNeeded > 1 ? `Yes, ₹${p.total.toLocaleString("en-IN")} is fine` : t("placeIt")}
             </button>
             <button className="btn btn-ghost btn-sm" onClick={onChange}>
-              Change
+              {t("change")}
             </button>
           </div>
           <p className={`mt-1.5 text-center text-[11px] font-semibold ${left.urgent ? "text-chilli" : "text-muted"}`} aria-live={left.urgent ? "polite" : "off"}>
-            This preview holds for {left.label}
+            {t("holdsFor")} {left.label}
           </p>
         </div>
       )}

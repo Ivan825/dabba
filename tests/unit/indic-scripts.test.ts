@@ -47,3 +47,10 @@ describe("every major script of India, read by code", () => {
     expect(limitsFromMessage("ಏನಾದರೂ ರುಚಿಯಾದದ್ದು")).toEqual({});
   });
 });
+
+import { speechLang } from "@/lib/speech";
+describe("read-aloud picks the reply's script", () => {
+  it.each([["అవును, మీ ఆర్డర్ వచ్చింది", "te-IN"], ["ಹೌದು, ಆರ್ಡರ್ ಆಯಿತು", "kn-IN"], ["ശരി, ഓർഡർ ചെയ്തു", "ml-IN"], ["હા, ઓર્ડર થઈ ગયો", "gu-IN"], ["ਹਾਂ, ਆਰਡਰ ਹੋ ਗਿਆ", "pa-IN"], ["ହଁ, ଅର୍ଡର ହେଲା", "or-IN"], ["جی ہاں، آرڈر ہو گیا", "ur-IN"], ["हाँ, ऑर्डर हो गया", "hi-IN"], ["Yes, your Masala Dosa is placed", "en-IN"]])("%s → %s", (text, lang) => {
+    expect(speechLang(text)).toBe(lang);
+  });
+});

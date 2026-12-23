@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/i18n";
 import type { DishCard } from "@/lib/dish-cards";
 
 /** Up to three dishes from Genie's search, each one tap from the cart (through the same server checks). */
 export function DishCards({ cards, onCart }: { cards: DishCard[]; onCart: (cart: unknown) => void }) {
+  const t = useT();
   const [state, setState] = useState<Record<string, { busy?: boolean; added?: boolean; error?: string; otherRestaurant?: boolean }>>({});
 
   async function add(c: DishCard, replace = false) {
@@ -30,17 +32,17 @@ export function DishCards({ cards, onCart }: { cards: DishCard[]; onCart: (cart:
             <p className="mt-1 font-mono text-xs">
               ₹{c.price.toLocaleString("en-IN")} · ~{c.eta} min{c.rating ? ` · ★${c.rating}` : ""}
             </p>
-            {c.why && <p className="mt-1 text-[11px] text-ink-2">Why it fits: {c.why}</p>}
+            {c.why && <p className="mt-1 text-[11px] text-ink-2">{t("whyFits")}: {c.why}</p>}
             <div className="mt-auto pt-2">
               {st.added ? (
-                <span className="chip bg-lime text-xs">Added ✓</span>
+                <span className="chip bg-lime text-xs">{t("added")} ✓</span>
               ) : st.otherRestaurant ? (
                 <button className="btn btn-ghost btn-sm w-full" onClick={() => add(c, true)}>
                   Start a new cart with this
                 </button>
               ) : (
                 <button className="btn btn-primary btn-sm w-full" disabled={st.busy} onClick={() => add(c)}>
-                  {st.busy ? "Adding…" : "Add"}
+                  {st.busy ? "…" : t("add")}
                 </button>
               )}
               {st.error && !st.otherRestaurant && <p className="mt-1 text-[11px] font-semibold text-chilli">{st.error}</p>}

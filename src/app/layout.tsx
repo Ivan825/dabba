@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import "./globals.css";
+import { LangProvider } from "@/components/i18n";
+import { dictionaryFor, isRtl, type Lang } from "@/lib/i18n/dictionary";
+import { currentLang } from "@/lib/i18n/server";
 
 const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["400", "600", "700", "800"] });
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
@@ -21,10 +24,26 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#fff7e8" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** Scripts most devices have no font for: loaded only when that language is picked. */
+const EXTRA_FONT: Partial<Record<Lang, string>> = {
+  sat: "https://fonts.googleapis.com/css2?family=Noto+Sans+Ol+Chiki&display=swap",
+  mni: "https://fonts.googleapis.com/css2?family=Noto+Sans+Meetei+Mayek&display=swap",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await currentLang();
   return (
-    <html lang="en" className={`${bricolage.variable} ${jakarta.variable} ${spaceMono.variable} h-full`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} className={`${bricolage.variable} ${jakarta.variable} ${spaceMono.variable} h-full`}>
+      {EXTRA_FONT[lang] && (
+        <head>
+          <link rel="stylesheet" href={EXTRA_FONT[lang]} />
+        </head>
+      )}
+      <body className="min-h-full flex flex-col">
+        <LangProvider lang={lang} dict={dictionaryFor(lang)}>
+          {children}
+        </LangProvider>
+      </body>
     </html>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useT } from "./i18n";
 
 type Plan = {
   id: string;
@@ -45,6 +46,7 @@ const STATUS: Record<Run["status"], { label: string; cls: string }> = {
 
 export function MealPlanner({ plans, runs, orders, hasCart, from, nowMs }: { plans: Plan[]; runs: Run[]; orders: OrderOption[]; hasCart: boolean; from?: string; nowMs: number }) {
   const router = useRouter();
+  const t = useT();
   const today = istDate(new Date(nowMs));
   const week = Array.from({ length: 7 }, (_, i) => istDate(new Date(nowMs + i * 86400_000)));
 
@@ -124,7 +126,7 @@ export function MealPlanner({ plans, runs, orders, hasCart, from, nowMs }: { pla
       )}
 
       <section aria-label="This week">
-        <h2 className="display text-2xl font-extrabold">This week</h2>
+        <h2 className="display text-2xl font-extrabold">{t("thisWeek")}</h2>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-7">
           {week.map((d) => {
             const day = new Date(`${d}T00:00:00Z`);
@@ -163,7 +165,7 @@ export function MealPlanner({ plans, runs, orders, hasCart, from, nowMs }: { pla
 
       <section className="grid gap-6 md:grid-cols-2">
         <form onSubmit={submit} className="sticker space-y-4 bg-white p-5" aria-label="Plan a meal">
-          <h2 className="display text-2xl font-extrabold">Plan a meal</h2>
+          <h2 className="display text-2xl font-extrabold">{t("planMeal")}</h2>
           <label className="block text-sm font-bold">
             What
             <select className="mt-1 w-full rounded-lg border-2 border-ink bg-white px-2 py-2 text-sm font-normal" value={source} onChange={(e) => setSource(e.target.value)}>
@@ -237,13 +239,13 @@ export function MealPlanner({ plans, runs, orders, hasCart, from, nowMs }: { pla
           </fieldset>
 
           <button className="btn btn-primary w-full" disabled={busy === "create"}>
-            {busy === "create" ? "Planning…" : "Plan it"}
+            {busy === "create" ? "…" : t("planIt")}
           </button>
           <p className="text-xs text-ink-2">Meals over ₹2,000 can&apos;t be booked ahead: those are always confirmed twice, live.</p>
         </form>
 
         <div className="space-y-3">
-          <h2 className="display text-2xl font-extrabold">Your plans</h2>
+          <h2 className="display text-2xl font-extrabold">{t("yourPlans")}</h2>
           {plans.length === 0 && <p className="text-sm text-ink-2">No plans yet. Your weekday lunch, a Sunday treat: plan it once and it&apos;s on the calendar.</p>}
           {plans.map((p) => (
             <div key={p.id} className={`sticker bg-white p-4 text-sm ${p.paused ? "opacity-70" : ""}`}>

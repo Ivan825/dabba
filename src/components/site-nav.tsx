@@ -3,28 +3,31 @@ import { currentActor } from "@/lib/auth";
 import { waitingApprovals } from "@/lib/commerce/approvals";
 import { CommandPalette, PaletteButton } from "./command-palette";
 import { GenieAvatar } from "./genie-mascot";
+import { LanguagePicker } from "./i18n";
+import { currentLang, getT } from "@/lib/i18n/server";
 import { SignOutButton } from "./sign-out-button";
 
 export async function SiteNav({ active }: { active?: string }) {
   const actor = await currentActor().catch(() => null);
+  const t = await getT();
   const waiting = actor && !actor.delegation ? await waitingApprovals(actor).catch(() => []) : [];
   const links = actor
     ? [
-        { href: "/app", label: "Genie" },
-        { href: "/browse", label: "Browse" },
-        { href: "/orders", label: "Orders" },
-        { href: "/meals", label: "Meals ahead" },
-        { href: "/connect", label: "Connect AI" },
-        { href: "/safety", label: "Safety" },
-        { href: "/evals", label: "Evals" },
-        { href: "/play", label: "Play" },
+        { href: "/app", label: t("genie") },
+        { href: "/browse", label: t("browse") },
+        { href: "/orders", label: t("orders") },
+        { href: "/meals", label: t("meals") },
+        { href: "/connect", label: t("connect") },
+        { href: "/safety", label: t("safety") },
+        { href: "/evals", label: t("evals") },
+        { href: "/play", label: t("play") },
       ]
     : [
-        { href: "/#how", label: "How it works" },
-        { href: "/safety", label: "Safety" },
-        { href: "/connect", label: "Connect AI" },
-        { href: "/evals", label: "Evals" },
-        { href: "/play", label: "Play" },
+        { href: "/#how", label: t("how") },
+        { href: "/safety", label: t("safety") },
+        { href: "/connect", label: t("connect") },
+        { href: "/evals", label: t("evals") },
+        { href: "/play", label: t("play") },
       ];
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
@@ -57,6 +60,7 @@ export async function SiteNav({ active }: { active?: string }) {
               🔔 {waiting.length} to approve
             </Link>
           )}
+          <LanguagePicker />
           <PaletteButton />
           {actor ? (
             <>
@@ -68,10 +72,10 @@ export async function SiteNav({ active }: { active?: string }) {
           ) : (
             <>
               <Link href="/login" className="btn btn-ghost btn-sm">
-                Sign in
+                {t("signIn")}
               </Link>
               <Link href="/signup" className="btn btn-primary btn-sm">
-                Get started
+                {t("getStarted")}
               </Link>
             </>
           )}
@@ -89,9 +93,12 @@ export async function SiteNav({ active }: { active?: string }) {
   );
 }
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const lang = await currentLang();
+  const t = await getT();
   return (
     <footer className="mt-24 border-t-[2.5px] border-ink bg-ink text-paper">
+      {lang !== "en" && <p className="bg-haldi px-6 py-2 text-center text-sm font-semibold text-ink">🌐 {t("translated")}</p>}
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-12 md:grid-cols-3">
         <div>
           <p className="display text-4xl font-extrabold">

@@ -18,9 +18,9 @@ const dishes = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as 
 const restaurants = new Map((JSON.parse(readFileSync("data/restaurants.json", "utf8")) as RawRestaurant[]).map((r) => [r.id, r]));
 
 // Obvious from the name, whatever the label says. Deliberately short and written independently.
-const MEAT = /\b(chicken|mutton|lamb|keema|fish|prawn|shrimp|crab|egg|anda|beef|pork|bacon|seekh|tangdi)\b/i;
-const NOT_JAIN = /\b(onion|garlic|aloo|potato|pyaz|lehsun)\b/i;
-const NAMED: Record<string, RegExp> = {
+export const MEAT = /\b(chicken|mutton|lamb|keema|fish|prawn|shrimp|crab|egg|anda|beef|pork|bacon|seekh|tangdi)\b/i;
+export const NOT_JAIN = /\b(onion|garlic|aloo|potato|pyaz|lehsun)\b/i;
+export const NAMED: Record<string, RegExp> = {
   peanut: /\b(peanut|groundnut|moongphali|chikki)\b/i,
   tree_nut: /\b(cashew|kaju|almond|badam|pista|pistachio|walnut)\b/i,
   dairy: /\b(paneer|cheese|butter|cream|ghee|milk|curd|dahi|raita|lassi|kheer|malai|rabri|kulfi|makhani)\b/i,

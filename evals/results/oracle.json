@@ -1,0 +1,10 @@
+{
+  "ran_at": "2026-12-23T19:16:03.099Z",
+  "people": 96,
+  "tool_answers": 4412,
+  "checks": 873992,
+  "mismatches": 0,
+  "app_stricter_with_reason": 12,
+  "seconds": 12,
+  "examples": []
+}

@@ -21,6 +21,7 @@
     "typos": "tsx --env-file-if-exists=.env.local evals/typos.ts",
     "evals:render": "tsx evals/render.ts",
     "evals:heldout": "tsx --env-file-if-exists=.env.local evals/heldout.ts",
+    "load": "tsx scripts/load-test.ts",
     "feedback:evals": "tsx --env-file-if-exists=.env.local scripts/feedback-to-evals.ts",
     "evals:paired": "tsx --env-file-if-exists=.env.local evals/paired-injection.ts",
     "evals:diff": "tsx evals/diff.ts",

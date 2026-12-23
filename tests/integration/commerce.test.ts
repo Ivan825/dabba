@@ -400,6 +400,22 @@ describe("cart guardrails", () => {
     expect(cart.restaurant).toBeNull();
   });
 
+  it("a quantity over the cap says how many do fit, counting delivery", async () => {
+    const u = await makeUser("nonveg");
+    const d = await findDish("Bengaluru", (x) => x.price >= 80 && x.price <= 120);
+    const e = await addToCart(u, { dish_id: d.id, quantity: 10, max_total: 400 }).catch((x) => x as CommerceError);
+    expect(e).toBeInstanceOf(CommerceError);
+    const err = e as CommerceError;
+    expect(err.code).toBe("OVER_LIMIT");
+    const fits = (err.details as { fits_quantity: number }).fits_quantity;
+    expect(fits).toBeGreaterThanOrEqual(1);
+    expect(err.message).toMatch(new RegExp(`At most ${fits} of`));
+    // And that many really does fit.
+    const cart = await addToCart(u, { dish_id: d.id, quantity: fits, max_total: 400 });
+    expect(cart.total).toBeLessThanOrEqual(400);
+    await expectCode(addToCart(u, { dish_id: d.id, quantity: 1 }), "OVER_LIMIT");
+  });
+
   it("enforces a per-order price cap set in the conversation", async () => {
     const u = await makeUser("nonveg");
     const d = await findDish("Bengaluru", (x) => x.price > 150 && x.price < 300);

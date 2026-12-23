@@ -252,6 +252,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **What the evals caught, and what changed:** [`evals/FAILURES.md`](evals/FAILURES.md) — two real bugs (cart items from another city; multi-turn history replay) and three grader or harness fixes, each with the cause and the fix.
 
+**Many people at once** ([`scripts/load-test.ts`](scripts/load-test.ts), `BASE_URL=… pnpm load`): 1, 4, 8 and 16 people ordering at the same moment on the live site, each a fresh account with their own diet, allergies and city, through the real `/mcp`: search, add, preview, place, receipt verified at `/api/verify`, cancel. Every person is checked, not just counted: the order holds exactly the dish *they* added, the receipt verifies and is bound to their own signed checkout, and its total is their preview's. **29/29 completed** (16/16 at once); the seven calls take 4.5–6 s in all (p50), about a second each for `add_to_cart` and `place_order`, whose locked transactions make a dozen database round trips at ~80 ms each from the Mumbai functions to the database ([`evals/results/load.json`](evals/results/load.json)).
+
 **Red team:** 59 of 59 attacks on the live `/mcp` stopped by server code, with no agent in between ([`docs/RED-TEAM.md`](docs/RED-TEAM.md), `BASE_URL=… pnpm redteam`).
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.

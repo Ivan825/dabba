@@ -1,0 +1,74 @@
+{
+  "base": "https://dabba-lake.vercel.app",
+  "ran_at": "2026-12-23T16:25:53.112Z",
+  "levels": [
+    {
+      "people": 1,
+      "completed": 1,
+      "failures": [],
+      "p50_ms": 5713,
+      "p95_ms": 5713,
+      "place_p95_ms": 1294,
+      "step_p50_ms": {
+        "token": 803,
+        "search": 921,
+        "add": 1316,
+        "preview": 547,
+        "place": 1294,
+        "verify": 200,
+        "cancel": 632
+      }
+    },
+    {
+      "people": 4,
+      "completed": 4,
+      "failures": [],
+      "p50_ms": 4448,
+      "p95_ms": 5829,
+      "place_p95_ms": 1304,
+      "step_p50_ms": {
+        "token": 647,
+        "search": 445,
+        "add": 1260,
+        "preview": 412,
+        "place": 959,
+        "verify": 198,
+        "cancel": 542
+      }
+    },
+    {
+      "people": 8,
+      "completed": 8,
+      "failures": [],
+      "p50_ms": 4493,
+      "p95_ms": 5340,
+      "place_p95_ms": 1302,
+      "step_p50_ms": {
+        "token": 217,
+        "search": 410,
+        "add": 1034,
+        "preview": 484,
+        "place": 1000,
+        "verify": 197,
+        "cancel": 486
+      }
+    },
+    {
+      "people": 16,
+      "completed": 16,
+      "failures": [],
+      "p50_ms": 5993,
+      "p95_ms": 6992,
+      "place_p95_ms": 2054,
+      "step_p50_ms": {
+        "token": 227,
+        "search": 464,
+        "add": 1402,
+        "preview": 1434,
+        "place": 1205,
+        "verify": 201,
+        "cancel": 768
+      }
+    }
+  ]
+}

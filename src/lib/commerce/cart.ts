@@ -347,11 +347,20 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
     }
     if (constraints.maxTotal != null && t.total > constraints.maxTotal) {
       await logGuardrail(actor.id, "BUDGET_BLOCKED", tool, { total: t.total, max_total: constraints.maxTotal });
+      // How many of this dish would fit, with everything else in the cart and the delivery fee.
+      const others = t.total - dish.price * newQty;
+      const fits = Math.max(0, Math.floor((constraints.maxTotal - others) / dish.price));
+      const fitText =
+        newQty > 1 && fits >= 1
+          ? ` At most ${fits} of ${dish.name} fit (${inr(dish.price)} each${others > 0 ? `, with ${inr(others)} for the rest and delivery` : ""}).`
+          : fits === 0
+            ? ` Even one ${dish.name} doesn't fit with what else is in the cart.`
+            : "";
       throw new CommerceError(
         "OVER_LIMIT",
-        `Not added: the total would be ${inr(t.total)}, over the limit of ${inr(constraints.maxTotal)} set for this order.`,
-        "Pick a cheaper dish or a smaller quantity, or ask the person to raise the limit.",
-        { would_be_total: t.total, max_total: constraints.maxTotal },
+        `Not added: the total would be ${inr(t.total)}, over the limit of ${inr(constraints.maxTotal)} set for this order.${fitText}`,
+        fits >= 1 && newQty > 1 ? `Offer ${fits}, or ask the person to raise the limit.` : "Pick a cheaper dish or a smaller quantity, or ask the person to raise the limit.",
+        { would_be_total: t.total, max_total: constraints.maxTotal, ...(newQty > 1 ? { fits_quantity: fits } : {}) },
       );
     }
 

@@ -24,8 +24,8 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly } from "./gates";
-import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits } from "./gates";
+import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -364,6 +364,18 @@ export async function runGenieTurn(opts: {
     emit({ type: "notice", level: "info", message: translate(lang, "nAlready", { what: repeated.join(", ").replace(/_/g, " ") }) });
   }
   let pending: PendingConfirmation | null = conv.pending ?? null;
+  // "Oh, I have a peanut allergy", "make it veg", "keep it under ₹200": stricter rules said now bind
+  // the cart at once (so the server's last check before placing sees them), and a preview shown
+  // under the old rules is void, even if this same message also says yes.
+  const tightened = tightenedLimits(conv.limits ?? {}, limits, { diet: actor.diet as Diet, allergens: actor.allergens });
+  const madeStricter = tightened.allergens.length > 0 || !!tightened.diet || tightened.lowerTotal != null;
+  if (tightened.allergens.length || tightened.diet) await rememberSearchLimits(actor, { avoid_allergens: tightened.allergens, diet: tightened.diet });
+  if (tightened.lowerTotal != null) await setCartPriceCap(actor, tightened.lowerTotal);
+  if (pending && madeStricter) {
+    await logGuardrail(actor.id, "GENIE_PREVIEW_VOID_STRICTER", "genie", { ...tightened });
+    pending = null;
+    emit({ type: "notice", level: "info", message: translate(lang, "nFreshPreview") });
+  }
   if (pending && saidYes) pending = { ...pending, yeses: pending.yeses + 1 };
   if (pending && !saidYes && isEditAttempt(userText)) {
     // The person is changing the order: the old preview no longer describes what they want,

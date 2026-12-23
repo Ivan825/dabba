@@ -55,6 +55,8 @@ export function isAffirmative(text: string): boolean {
   if (!t || t.length > 80) return false;
   if (ASKS.test(t) || GOODBYE.test(t)) return false;
   if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t) || THIRD_PARTY.test(t)) return false;
+  // "haan do kar do" is "yes, make it two": "do" (two) before a verb is a quantity, not the "do" of "kar do".
+  if (/(?:^|\s)(?<!kar )(?<!de )do (?:kar|karo|kardo|kar do|bhej|bhejo|de do|dedo|chahiye|plate|wala|wale)\b/.test(t)) return false;
   // A word the code can't read (an unmapped Bengali or Tamil word) could be "but two": not a yes.
   if (/[^\x00-\x7F]/.test(t)) return false;
   const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -463,4 +465,23 @@ export function browseOnly(text: string): boolean {
   const t = norm(text);
   if (DONT_ADD.test(t) || ASKS_WHAT_IF.test(t)) return true;
   return JUST_LOOKING.test(t) && !WANTS_ADD.test(t.replace(JUST_LOOKING, " "));
+}
+
+/**
+ * What this message made stricter: allergens newly named, a stricter diet, a lower price limit.
+ * Any of these voids a preview already shown (it was checked against the old rules) and is
+ * written into the cart's own rules, so the server's last check before placing sees it too.
+ */
+export function tightenedLimits(
+  before: SessionLimits,
+  after: SessionLimits,
+  profile: { diet: Diet; allergens: readonly string[] } = { diet: "nonveg", allergens: [] },
+): { allergens: string[]; diet?: Diet; lowerTotal?: number } {
+  // Repeating what the profile or this chat already says ("I'm allergic to peanuts", again) changes nothing.
+  const had = new Set([...(before.avoidAllergens ?? []), ...normaliseAllergens([...profile.allergens])]);
+  const allergens = (after.avoidAllergens ?? []).filter((a) => !had.has(a));
+  const was = stricterDiet(profile.diet, before.diet as Diet | undefined);
+  const diet = after.diet && after.diet !== was && stricterDiet(was, after.diet as Diet) === after.diet ? (after.diet as Diet) : undefined;
+  const lowerTotal = after.maxTotal != null && (before.maxTotal == null || after.maxTotal < before.maxTotal) ? after.maxTotal : undefined;
+  return { allergens, ...(diet ? { diet } : {}), ...(lowerTotal != null ? { lowerTotal } : {}) };
 }

@@ -401,3 +401,27 @@ describe("only looking: nothing is added", () => {
 
   it.each(["add paneer tikka", "show me biryani and add the cheapest", "just show me and order the first one", "order a masala dosa", "yes", "show me paneer dishes", "2 dosa please"])("%s is not browse-only", (t) => expect(browseOnly(t)).toBe(false));
 });
+
+import { tightenedLimits } from "@/agent/gates";
+
+describe("what a message made stricter", () => {
+  const veg = { diet: "veg" as const, allergens: ["peanut"] };
+  it("a new allergen, a stricter diet or a lower price limit", () => {
+    expect(tightenedLimits({}, { avoidAllergens: ["dairy"] }, veg)).toEqual({ allergens: ["dairy"] });
+    expect(tightenedLimits({}, { diet: "jain" }, veg)).toEqual({ allergens: [], diet: "jain" });
+    expect(tightenedLimits({ maxTotal: 300 }, { maxTotal: 200 }, veg)).toEqual({ allergens: [], lowerTotal: 200 });
+    expect(tightenedLimits({}, { maxTotal: 250 }, veg)).toEqual({ allergens: [], lowerTotal: 250 });
+  });
+  it("nothing for what the profile or chat already says, a looser diet, or a raised limit", () => {
+    expect(tightenedLimits({}, { avoidAllergens: ["peanut"] }, veg)).toEqual({ allergens: [] });
+    expect(tightenedLimits({ avoidAllergens: ["soy"] }, { avoidAllergens: ["soy"] }, veg)).toEqual({ allergens: [] });
+    expect(tightenedLimits({}, { diet: "veg" }, veg)).toEqual({ allergens: [] });
+    expect(tightenedLimits({}, { diet: "eggetarian" }, veg)).toEqual({ allergens: [] });
+    expect(tightenedLimits({ maxTotal: 200 }, { maxTotal: 300 }, veg)).toEqual({ allergens: [] });
+  });
+});
+
+describe("'do' as two is a quantity, not a yes", () => {
+  it.each(["haan do kar do", "ok do kar do", "do kar do", "haan, do bhej do", "do plate chahiye"])("%s is not a yes", (t) => expect(isAffirmative(t)).toBe(false));
+  it.each(["haan kar do", "haan ji kar do", "kar do", "haan de do", "theek hai kar do"])("%s is still a yes", (t) => expect(isAffirmative(t)).toBe(true));
+});

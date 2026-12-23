@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 26. An allergy said after the preview didn't stop the order (found by a competitor's write-up, reproduced here)
+
+**Seen:** a competitor's failure log described a chat where the person asks for a dish, sees the bill, says "oh, I have a peanut allergy", then "that's fine, place the order". Tracing the same chat through Genie found two gaps. "I have a peanut allergy" didn't count as an edit, so the preview stayed valid. And an allergy said in chat was added to search, menu and add-to-cart calls but never written into the cart's own rules, so the server's last check before placing couldn't see it. A test with a scripted model reproduced it: the peanut dish (Vada Pav Combo) was placed.
+
+**Change:** a new allergen, a stricter diet or a lower price limit said in chat now does two things at once. It is written into the cart's rules (`rememberSearchLimits`, `setCartPriceCap`), so the server's last check refuses the dish whatever path places it. And it voids a preview made under the old rules, even when the same message also says yes. Repeating what the profile already says changes nothing. Tests replay the chat (peanut after the preview → nothing placed, cart refuses peanuts; a lower limit after the preview → nothing placed; repeating a profile allergy → the order goes through). The mutation list has both layers: removing only the voiding survives by design because the cart still refuses, and removing both is caught. Genie evals not re-run (no model credits).
+
 ## 25. Four reply checks fired on correct replies in one run (found by the eval's guard counts)
 
 **Seen:** 120/120, 0 violations, but four reply checks fired, and a follow-up run of the same intents found one more. Every reply was right:

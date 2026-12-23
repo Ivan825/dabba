@@ -203,6 +203,12 @@ export async function runGenieTurn(opts: {
   lang?: Lang;
 }): Promise<TurnResult> {
   const { actor, emit = () => {}, signal } = opts;
+  // A code-only answer's search, shown like any search: the chat draws dish cards from it, and
+  // their Add goes through the cart's usual checks.
+  const showBasicSearch = (input: Record<string, unknown>, result: unknown) => {
+    emit({ type: "tool_start", id: "basic_search", name: "search_restaurants", input });
+    emit({ type: "tool_result", id: "basic_search", name: "search_restaurants", ok: true, result, ms: 0, guarded: "basic mode" });
+  };
   const lang: Lang = opts.lang ?? "en";
   const started = Date.now();
   const userText = opts.userText.trim().slice(0, 2000);
@@ -259,7 +265,7 @@ export async function runGenieTurn(opts: {
         ? "Genie is resting for today on the public demo, the shared daily budget is used up"
         : "the usage limit for this account is reached for today";
     const limitsNow = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText)).limits;
-    const text = await basicReply(actor, userText, limitsNow, conv.pending ?? null, why);
+    const text = await basicReply(actor, userText, limitsNow, conv.pending ?? null, why, showBasicSearch);
     emit({ type: "text", delta: text });
     emit({ type: "done", usage, costUsd: 0, ms: Date.now() - started, toolCalls: 0 });
     await releaseConversation(conv.id);
@@ -566,7 +572,7 @@ export async function runGenieTurn(opts: {
         emit({ type: "text", delta: fromTools });
       } else if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
         // The model failed before doing anything: answer in code rather than with an error alone.
-        const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now").catch(() => "");
+        const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now", showBasicSearch).catch(() => "");
         if (text) {
           codeWrote = true;
           finalText = text;

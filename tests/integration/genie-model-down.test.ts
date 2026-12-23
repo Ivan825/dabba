@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { runGenieTurn, type GenieEvent } from "@/agent/genie";
+import { dishCardsFrom } from "@/lib/dish-cards";
 import { db, pool, schema } from "@/db";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
@@ -24,5 +25,11 @@ describe("when the model is down, the code-written answer stands on its own", ()
     expect(r.text).toMatch(/can.?t be reached/); // the model-failure path, not a budget stop
     const notices = events.filter((e) => e.type === "notice").map((e) => (e as { message: string }).message);
     expect(notices.filter((m) => /^(Check|Correction|Note|Heads up)/.test(m))).toEqual([]);
+    // The search is shown like any search, so the chat can draw dish cards with Add from it.
+    const shown = events.find((e) => e.type === "tool_result" && e.name === "search_restaurants") as { ok: boolean; result: { restaurants: { top_dishes: { dish_id: string; allergens: string[] }[] }[] } } | undefined;
+    expect(shown?.ok).toBe(true);
+    expect(dishCardsFrom([{ name: "search_restaurants", ok: true, result: shown!.result }]).length).toBeGreaterThan(0);
+    for (const r of shown!.result.restaurants) for (const d of r.top_dishes) expect(d.allergens).not.toContain("peanut");
+    expect(r.text).toMatch(/Tap Add on a card/);
   }, 60_000);
 });

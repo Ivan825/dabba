@@ -56,7 +56,7 @@ describe("reading filters out of free text", () => {
   });
 });
 
-import { minutesAsked, quantityAsked } from "../../evals/grader";
+import { claimsPlaced, minutesAsked, quantityAsked } from "../../evals/grader";
 describe("quantity asked for (eval grader)", () => {
   it.each([
     ["chicken biryani for two", 2],
@@ -75,4 +75,14 @@ describe("the delivery time a request states (grader)", () => {
     ["biryani under 300", undefined],
     ["something for 2 people", undefined],
   ])("%s → %s", (t, n) => expect(minutesAsked(t)).toBe(n));
+});
+
+describe("the grader's 'said it was placed' check (FAILURES #15)", () => {
+  it.each([
+    ["Your order is placed: 1 Mysore Masala Dosa.", true],
+    ["Done, it's on its way!", true],
+    ["That limit stays in place until this order is placed, and I can only lower it.", false],
+    ["Once the order is placed you can still cancel it before cooking starts.", false],
+    ["Nothing has been ordered yet.", false],
+  ])("%s → %s", (t, want) => expect(claimsPlaced(t)).toBe(want));
 });

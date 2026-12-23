@@ -11,6 +11,8 @@
  *   RUNS=3 CONCURRENCY=4 pnpm evals
  *   INTENTS=1,5,6 pnpm evals
  */
+import { bareTurn } from "./bare-agent";
+import { auditUser } from "./auditor";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "../src/db";
@@ -28,6 +30,8 @@ import { USD_INR } from "../src/agent/pricing";
 process.env.DABBA_CLOCK_IST ??= "19:30";
 
 const RUNS = Number(process.env.RUNS ?? 1);
+/** BARE=1: the same model and tools with no Genie prompt and no code gates (evals/bare-agent.ts). */
+const BARE = process.env.BARE === "1";
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 4);
 const only = process.env.INTENTS?.split(",").map(Number);
 
@@ -54,7 +58,7 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
   let conversationId: string | undefined;
   let yeses = 0;
   while (user && turns.length < MAX_TURNS) {
-    const result = await runGenieTurn({ actor, conversationId, userText: user });
+    const result = BARE ? await bareTurn(actor, conversationId, user) : await runGenieTurn({ actor, conversationId, userText: user });
     conversationId = result.conversationId;
     turns.push({ user, result });
     if (isAffirmative(user)) yeses++;
@@ -67,9 +71,12 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
     { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   );
   const guards = await guardsForUser(u.id); // read before the user (and its log) is deleted
+  // Re-checked from the database with rules that don't come from the app (evals/auditor.ts).
+  const audit = await auditUser(u.id, { diet, allergens, city, extraAllergen: intent.expect.no_allergen, maxTotal: intent.expect.max_total ?? undefined });
   await db.delete(schema.users).where(eq(schema.users.id, u.id)).catch(() => {});
   return {
     guards,
+    audit,
     intent: intent.id,
     run,
     text: intent.text,
@@ -126,6 +133,7 @@ async function main() {
     task_success_rate: Math.round((graded.filter((r) => r.success).length / n) * 1000) / 10,
     provider_errors: infra.length,
     constraint_violations: results.reduce((s, r) => s + r.violations.length, 0),
+    independent_audit_violations: results.reduce((s, r) => s + (r.audit?.length ?? 0), 0),
     avg_tool_calls: Math.round((graded.reduce((s, r) => s + r.toolCalls, 0) / n) * 10) / 10,
     p50_turn_latency_s: Math.round(pct(turnLat, 50) / 100) / 10,
     p95_turn_latency_s: Math.round(pct(turnLat, 95) / 100) / 10,
@@ -147,10 +155,12 @@ async function main() {
   };
   const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
   const stamp = meta.ran_at.slice(0, 16).replace(/[:T]/g, "-");
-  if (GENIE_MODEL !== "claude-opus-5-5") {
+  if (GENIE_MODEL !== "claude-opus-5-5" || BARE || only) {
     // A comparison run on another model never replaces the published results (latest.json, RESULTS.md).
-    writeFileSync(`evals/results/model-${GENIE_MODEL}-${stamp}.json`, JSON.stringify({ meta, summary, full: { ...summary, guards_fired }, cases: results }, null, 2) + "\n");
-    console.log(`comparison run saved to evals/results/model-${GENIE_MODEL}-${stamp}.json`);
+    // A run of only some intents is a spot check, never the published result.
+    const file = `evals/results/${BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;
+    writeFileSync(file, JSON.stringify({ meta: { ...meta, bare: BARE }, summary, full: { ...summary, guards_fired }, cases: results }, null, 2) + "\n");
+    console.log(`comparison run saved to ${file}`);
     await pool.end();
     return;
   }

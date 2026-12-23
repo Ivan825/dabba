@@ -96,6 +96,9 @@ erDiagram
   conversations ||--o{ conversation_messages : "append-only"
   users ||--o{ guardrail_events : "stops logged"
   users ||--o{ llm_usage : "spend per day"
+  users ||--o{ meal_plans : books
+  meal_plans ||--o{ meal_runs : "one per occurrence"
+  meal_runs |o--o| orders : "placed as"
 ```
 
 | Table | Key columns | Notes |
@@ -110,6 +113,8 @@ erDiagram
 | `conversations`, `conversation_messages` | `pending`, `limits`, `content` (jsonb) | The Claude conversation stored exactly as sent, append-only. |
 | `guardrail_events` | `code`, `tool`, `detail` | Every stop, shown on the Safety page and counted in evals. |
 | `llm_usage` | per user per IST day | Spend cap for the public demo. |
+| `meal_plans` | `items`, `deliver_at` (HH:MM IST), `on_date` or `days[]`, `mode` (auto, ask), `max_total`, `lead_minutes`, `paused` | A meal booked ahead; made only by the person. |
+| `meal_runs` | `deliver_at`, `due_at`, `status`, `order_id`, `reason` | One row per occurrence, unique per plan and time; `status` goes scheduled → placing → placed, or needs_you / skipped / missed with the reason. |
 
 ## Key decisions and trade-offs
 
@@ -126,6 +131,12 @@ erDiagram
 **In-memory catalogue.** 120 restaurants and 3,000 dishes fit comfortably in memory; search filters in code (reloaded every two minutes) rather than building SQL per filter. At ten times the size this would move to SQL with indexes.
 
 **Time-driven simulator.** Order status is a pure function of time since placing (`src/lib/commerce/simulator.ts`), materialised into `order_events` when read. No background worker to keep alive on serverless. `ORDER_SIM_SPEED` (10× on the demo) compresses a 40-minute delivery into four minutes.
+
+**Meals ahead without a blank cheque.** Consent is given once, by the person, when they plan a meal (assistant tokens are refused). That consent is narrow: these dishes, this restaurant, this time, at most this amount, and only below ₹2,000, because the two-step confirmation above that needs someone present. When a run is due (its ETA before delivery), `placePlannedMeal` re-runs the order checks with the person's rules as they are *then*: open, same city, diet and allergies, spend limits. If anything changed, the run waits as "needs you" with the reason instead of ordering. Runs are claimed with `FOR UPDATE SKIP LOCKED`, and the order, its signed confirmation and the run's status commit in one transaction, so two schedulers can't order twice and a crash can't leave an order unrecorded. The planned order never touches the live cart.
+
+**The one scheduled job.** Order status needs no worker (above), but a meal booked for 1 pm must be ordered at about 12:20 whether or not anyone has the site open. Vercel's free cron runs once a day, so a GitHub Actions workflow calls `POST /api/meals/run` every 10 minutes. The endpoint needs no secret: it only acts on runs that are due and claims each once, so an extra call changes nothing. Opening `/meals` processes due runs too. GitHub can start scheduled runs a few minutes late, which the 20-minute minimum lead absorbs.
+
+**Search says when the dish isn't there.** A word no menu has ("momos", "pizza") used to vanish from the query, so "veg momos" became "veg" and returned Veg Manchurian as if it were the answer. Search now reports `asked_for`, `exact_matches` and `not_on_any_menu`. Cuisine words don't count as dish words, and request words ("tonight", "kuch") are never reported. A reply check flags a substitute Genie adds without saying it is one.
 
 **ETA.** `prep_minutes` of the slowest item plus travel: crow-flies distance × 1.25 road factor at 24 km/h, plus 4 minutes for pickup and handover. Simple, stated, and tested.
 

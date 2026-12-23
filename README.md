@@ -326,3 +326,5 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent, but it cannot detect one the data does not list.
 - Rate limits are per server instance (in memory), a speed bump rather than a quota.
 - Open hours are shown but only `is_open` decides whether a restaurant takes orders (see trade-offs in ARCHITECTURE.md).
+- Meals ahead are processed by a GitHub Actions job every 10 minutes, which GitHub may start late; each meal is ordered at least 20 minutes before delivery to absorb that. A meal waiting for you shows on `/meals` and in the week calendar only: there are no push, SMS or email notifications.
+- Search can only say a dish isn't on any menu when the word itself is unknown to the catalogue; a request phrased entirely in describing words ("something nice") is left to the assistant to interpret.

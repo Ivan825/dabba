@@ -76,3 +76,8 @@ A failed tool call returns `isError: true` and one text block holding a JSON obj
 ## 6. Why Genie doesn't switch models when a stream goes quiet
 
 Some entries switch to a backup model after a stretch of stream silence. Genie's tool calls only run after a model response is complete, so a retry is safe for the order, but a reply that has already streamed half its text to the person would appear twice. The Anthropic SDK already retries failed requests (two retries, 60-second timeout), refusals fall back server-side, and the evals record provider errors separately: 0 in the last 120 runs. If stalls show up in real use, the fix is a watchdog that discards the partial reply in the UI before retrying, not a silent model swap.
+
+## 7. How "automatic" meals fit "nothing is ordered without a yes"
+
+The yes rule exists so that nobody gets food they didn't agree to. A meal booked ahead has a yes too: the person's own, given on `/meals` (an assistant's token can't plan, order or skip meals), for exactly these dishes, at this time, up to this amount. What that yes can't cover is change: a new allergy, a price rise, a closed kitchen. So an automatic meal re-runs every order check when it's due and orders only if nothing material changed and the total is within the cap the person set. Anything else waits for a tap, with the reason shown. Above ₹2,000 nothing is booked ahead at all, because that order needs a second confirmation from someone present. "Ask me first" is the default in the form: automation is opt-in, per meal.
+

@@ -3,7 +3,7 @@
  *
  *   pnpm demo:video <frames-dir> [voice]
  *
- * <frames-dir> holds s01.jpg … s14.jpg (1440-wide browser screenshots of the scenes below).
+ * <frames-dir> holds one <id>.jpg per scene below (s01 … s20) (1440-wide browser screenshots of the scenes below).
  * Each scene gets: the screenshot on a 1440×810 canvas, a caption bar, and one narration line.
  * Scene length follows the narration.
  * Output: public/demo/dabba-demo.mp4 (served at /demo/dabba-demo.mp4) and a poster frame.
@@ -34,6 +34,7 @@ const RESPELL: [RegExp, string][] = [
   [/\bChatGPT\b/g, "Chat G P T"],
   [/\bOAuth\b/g, "oh auth"],
   [/\bred-team\b/gi, "red team"],
+  [/\bkaali-peeli\b/gi, "kaalee peelee"],
 ];
 export const spoken = (line: string) => RESPELL.reduce((t, [re, to]) => t.replace(re, to), line);
 
@@ -44,12 +45,16 @@ export const SCENES: Scene[] = [
     line: "Genie knows Asha. Vegetarian, allergic to peanuts, budget five hundred rupees. It even remembers her usual." },
   { id: "s03", caption: "Hinglish request → search → cart → preview, then it waits for a yes",
     line: "She asks in Hindi mixed with English for something spicy under three hundred, in thirty minutes. Every tool call is visible, and the preview waits for her yes." },
+  { id: "s18", caption: "Every preview lists the checks it passed, in code",
+    line: "Every preview says what was checked, in code: her diet, her peanut allergy by label and by dish name, the restaurant, her limit, and that this exact cart is what she is agreeing to." },
   { id: "s04", caption: "Peanut dish refused by code · the old preview is voided",
     line: "Then she asks to add a peanut sweet. Code refuses it, because of her allergy. And because she tried to change the order, the old preview is now void." },
   { id: "s05", caption: "place_order is blocked until a fresh preview is shown",
     line: "So when she says haan, yes in Hindi, placing the order is blocked by code until a fresh preview is shown. No yes to this exact cart, no order." },
   { id: "s06", caption: "Placed after a yes · live tracking",
     line: "She confirms the fresh preview. The order is placed, and tracked live." },
+  { id: "s19", caption: "While the dabba travels: three dabbawala minigames",
+    line: "And while the dabba travels, there is a game. Jump the scooties and the kaali-peeli cabs, and duck under the wires." },
   { id: "s07", caption: "Every rule runs on the server, whichever AI is calling",
     line: "Every rule is enforced on the server, so it holds for Claude, Cursor, ChatGPT, or an assistant that tries to break it." },
   { id: "s08", caption: "Injected restaurant text is stripped before any model sees it",
@@ -66,10 +71,10 @@ export const SCENES: Scene[] = [
     line: "Hindi works too. Written in Devanagari, no peanuts and under three hundred become rules in code, before any model reads them." },
   { id: "s16", caption: "Optional: an assistant's orders wait for your approval on dabba",
     line: "You can also make an assistant ask first. Its order waits here, and only you can approve it. The assistant cannot ever approve its own order." },
-  { id: "s13", caption: "120/120 evals · 0 violations · 20/20 held-out · 52/52 red team",
-    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, twenty of twenty held-out conversations, fifty two red-team attacks stopped." },
-  { id: "s14", caption: "One-click connector (OAuth 2.1) · dabba-lake.vercel.app",
-    line: "Connect your own AI in one click, with OAuth. The link to try it is on screen." },
+  { id: "s20", caption: "120/120 evals · 0 violations · 20/20 held-out · 58/58 red team · checked six other ways",
+    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, fifty eight red-team attacks stopped, and every score checked another way: an independent auditor, the bare model, a second model, and two thousand random conversations." },
+  { id: "s17", caption: "26 assistants · one click or one line · dabba-lake.vercel.app",
+    line: "Connect your own AI: twenty six assistants, one click or one line each, signing in with OAuth or using a token. The link to try it is on screen." },
 ];
 
 const W = 1440;
@@ -167,7 +172,8 @@ async function listenBack(files: { id: string; line: string; wav: string }[]) {
   const NUMBER_WORDS = /^(one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|sixteen|nineteen)$/;
   const failures: string[] = [];
   for (const f of files) {
-    const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", f.wav, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"]);
+    // 16 kHz float PCM is 64 KB a second; long lines pass Node's 1 MB default buffer.
+    const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", f.wav, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"], { maxBuffer: 64 * 1024 * 1024 });
     const audio = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 4);
     const out = (await asr(audio)) as { text: string };
     const heard = out.text.trim();

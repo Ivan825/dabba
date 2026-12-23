@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { currentActor } from "@/lib/auth";
+import { waitingApprovals } from "@/lib/commerce/approvals";
 import { CommandPalette, PaletteButton } from "./command-palette";
 import { GenieAvatar } from "./genie-mascot";
 import { SignOutButton } from "./sign-out-button";
 
 export async function SiteNav({ active }: { active?: string }) {
   const actor = await currentActor().catch(() => null);
+  const waiting = actor && !actor.delegation ? await waitingApprovals(actor).catch(() => []) : [];
   const links = actor
     ? [
         { href: "/app", label: "Genie" },
@@ -36,13 +38,22 @@ export async function SiteNav({ active }: { active?: string }) {
             <Link
               key={l.href}
               href={l.href}
-              className={`rounded-full px-3 py-1.5 text-sm font-bold transition hover:bg-ink hover:text-paper ${active === l.href ? "bg-ink text-paper" : ""}`}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold transition hover:bg-ink hover:text-paper ${active === l.href ? "bg-ink text-paper" : ""}`}
             >
               {l.label}
             </Link>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {waiting.length > 0 && (
+            <Link
+              href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}
+              className="chip animate-pulse whitespace-nowrap bg-chilli text-paper"
+              title={`Waiting for you to approve: ${waiting.map((w) => `${w.assistant}, ₹${w.total}`).join("; ")}`}
+            >
+              🔔 {waiting.length} to approve
+            </Link>
+          )}
           <PaletteButton />
           {actor ? (
             <>

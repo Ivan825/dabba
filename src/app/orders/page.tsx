@@ -4,6 +4,7 @@ import { GenieMascot } from "@/components/genie-mascot";
 import { OrderTracker } from "@/components/order-tracker";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
+import { waitingApprovals } from "@/lib/commerce/approvals";
 import { listOrders } from "@/lib/commerce/orders";
 import { dabbaCode } from "@/lib/dabba-code";
 
@@ -12,7 +13,7 @@ export const metadata = { title: "Your orders" };
 export default async function Orders() {
   const actor = await currentActor();
   if (!actor) redirect("/login?next=/orders");
-  const orders = await listOrders(actor, 20);
+  const [orders, waiting] = await Promise.all([listOrders(actor, 20), waitingApprovals(actor)]);
   const live = orders.filter((o) => !["DELIVERED", "CANCELLED"].includes(o.status));
   const past = orders.filter((o) => ["DELIVERED", "CANCELLED"].includes(o.status));
 
@@ -21,6 +22,27 @@ export default async function Orders() {
       <SiteNav active="/orders" />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10">
         <h1 className="display text-5xl font-extrabold">Your dabbas</h1>
+        {waiting.length > 0 && (
+          <section id="waiting" className="mt-6 sticker bg-haldi/40 p-5">
+            <h2 className="display text-2xl font-extrabold">Waiting for your OK</h2>
+            <p className="mt-1 text-sm text-ink-2">An assistant previewed these and can&apos;t place them until you approve here. Nothing happens if you ignore them; each preview expires on its own.</p>
+            <ul className="mt-3 space-y-2">
+              {waiting.map((w) => (
+                <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-ink bg-white px-4 py-3">
+                  <span>
+                    <b>{w.assistant}</b> · {w.restaurant} · <b>₹{w.total.toLocaleString("en-IN")}</b>
+                    <span className="block text-xs text-muted">
+                      expires {w.expiresAt.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST
+                    </span>
+                  </span>
+                  <Link href={`/approve/${w.id}`} className="btn btn-primary btn-sm">
+                    Review →
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {orders.length === 0 && (
           <div className="mt-10 flex flex-col items-center text-center">
             <GenieMascot mood="sleepy" size={200} />

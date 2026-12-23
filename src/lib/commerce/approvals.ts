@@ -7,7 +7,7 @@
  * Only the person can decide: calls made through an assistant's token are refused, so an
  * assistant can never approve its own order.
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { HIGH_VALUE_THRESHOLD } from "@/lib/safety";
 import { CommerceError } from "./errors";
@@ -76,3 +76,33 @@ export async function requestPageApproval(actor: Actor, confirmationId: string) 
     .where(and(eq(schema.confirmations.id, confirmationId), eq(schema.confirmations.userId, actor.id)));
 }
 
+/**
+ * Orders an assistant asked the person to approve that are still waiting, soonest to expire
+ * first. Shown in the header and on Orders, so an approval is reachable on dabba itself even if
+ * the assistant never passes the link on.
+ */
+export async function waitingApprovals(actor: Actor) {
+  const rows = await db
+    .select({
+      id: schema.confirmations.id,
+      assistant: schema.confirmations.approvalRequestedBy,
+      total: schema.confirmations.total,
+      expiresAt: schema.confirmations.expiresAt,
+      restaurant: schema.restaurants.name,
+    })
+    .from(schema.confirmations)
+    .innerJoin(schema.restaurants, eq(schema.confirmations.restaurantId, schema.restaurants.id))
+    .where(
+      and(
+        eq(schema.confirmations.userId, actor.id),
+        isNotNull(schema.confirmations.approvalRequestedBy),
+        isNull(schema.confirmations.usedAt),
+        isNull(schema.confirmations.approvedAt),
+        isNull(schema.confirmations.declinedAt),
+        gt(schema.confirmations.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(asc(schema.confirmations.expiresAt))
+    .limit(10);
+  return rows.map((r) => ({ ...r, assistant: r.assistant ?? "An assistant" }));
+}

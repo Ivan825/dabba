@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
 import { actorFromBearer, createApiToken } from "@/lib/auth";
-import { approvalView, decideApproval } from "@/lib/commerce/approvals";
+import { approvalView, decideApproval, waitingApprovals } from "@/lib/commerce/approvals";
 import { addToCart } from "@/lib/commerce/cart";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
@@ -53,6 +53,25 @@ describe("approve each order on dabba", () => {
     const o = await placeOrder(assistant, { confirmation_id: p.confirmation_id });
     expect(o.status).toBe("PLACED");
     expect((await approvalView(person, p.confirmation_id)).status).toBe("placed");
+  });
+
+  it("a waiting approval is listed on dabba itself until it is decided or expires, and only for its owner", async () => {
+    const { assistant, person } = await setup();
+    expect(await waitingApprovals(person)).toEqual([]);
+    const p = await previewFor(assistant);
+    expect(await waitingApprovals(person)).toEqual([]); // a preview alone is not a request
+    await code(placeOrder(assistant, { confirmation_id: p.confirmation_id })); // NEEDS_APPROVAL
+    const [w] = await waitingApprovals(person);
+    expect(w).toMatchObject({ id: p.confirmation_id, assistant: "Cursor", total: p.total });
+    expect(await waitingApprovals((await setup()).person)).toEqual([]); // someone else sees nothing
+
+    await decideApproval(person, p.confirmation_id, "decline");
+    expect(await waitingApprovals(person)).toEqual([]);
+
+    const q = await previewFor(assistant);
+    await code(placeOrder(assistant, { confirmation_id: q.confirmation_id }));
+    await db.update(schema.confirmations).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.confirmations.id, q.confirmation_id));
+    expect(await waitingApprovals(person)).toEqual([]); // expired ones drop off
   });
 
   it("a declined order can't be placed", async () => {

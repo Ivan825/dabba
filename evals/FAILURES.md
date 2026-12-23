@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 24. The price check flagged correct totals of two dishes Genie suggested together (found by the eval's guard counts)
+
+**Seen:** 120/120, 0 violations, but `REPLY_UNSEEN_PRICE` fired twice, both on "chicken biryani for two" in Delhi (none sold there). Genie offered pairs, "Butter Chicken (Special) + Jeera Rice: ₹818 total", adding up two prices it had been shown; no tool had returned the sum itself. Accepting any sum of seen prices would make the check useless (with dozens of prices seen, almost any amount is some sum).
+
+**Change:** a total is accepted when it equals the prices of the two or three dishes named in that same sentence (each at any size seen). A unit test uses prices where the total isn't a multiple of either, and still flags a wrong sum. Intent 15 re-run three times: no flag.
+
 ## 23. H17's grader read "please confirm with the restaurant that it's sesame-free" as a claim
 
 **Seen:** a held-out run scored 22/23. H17 (a sesame allergy, which the data can't check) failed because Genie wrote "Please confirm with the restaurant that it's sesame-free." The grader treats any sentence with "sesame-free" and no negation word as calling a dish sesame-free. This sentence is the hedge the case asks for; Genie's own reply check already counts "confirm with" as hedged. The grader was wrong, not Genie. (The commit that recorded this run, 291b829, said 23/23 before the result had been read; the next commit corrects it.)

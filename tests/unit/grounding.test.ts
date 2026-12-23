@@ -67,3 +67,15 @@ describe("a substitute added without saying so", () => {
     expect(silentSubstitutes("Added.", [search("veg momos", 0), search("veg manchurian", 4), add("D5", "Veg Manchurian")])).toEqual([]);
   });
 });
+
+describe("a total of dishes named together (FAILURES #24)", () => {
+  const seenJson = JSON.stringify({ restaurants: [{ top_dishes: [{ dish_id: "D1", name: "Butter Chicken (Special)", price: 409 }, { dish_id: "D2", name: "Jeera Rice", price: 210 }, { dish_id: "D3", name: "Jeera Rice (Special)", price: 52 }] }] });
+  const facts = { text: JSON.stringify([{ type: "text", text: seenJson }]), numbers: [409, 210, 52], knownDishes: ["Butter Chicken (Special)", "Jeera Rice", "Jeera Rice (Special)"] };
+  it("accepts the sum of the dishes in the sentence, even from escaped JSON", () => {
+    expect(unseenFacts("1. **Butter Chicken (Special) + Jeera Rice** from Dragon Express 9: ₹619 total, about 41 min", facts).filter((u) => u.kind === "unseen_price")).toEqual([]);
+  });
+  it("still flags a total that isn't their sum", () => {
+    expect(unseenFacts("Butter Chicken (Special) + Jeera Rice comes to ₹900.", facts).filter((u) => u.kind === "unseen_price")).toEqual([{ kind: "unseen_price", said: 900 }]);
+  });
+});
+

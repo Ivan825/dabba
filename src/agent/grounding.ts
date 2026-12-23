@@ -16,15 +16,52 @@ export function numbersIn(text: string): number[] {
 
 const base = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim();
 
+/** Every dish name and price the tools returned ("name":"…","price":N, escaped or not). */
+function pricesByName(text: string): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>();
+  for (const m of text.matchAll(/\\?"name\\?":\\?"(.{3,80}?)\\?",\\?"price\\?":(\d+)/g)) {
+    for (const key of [m[1].toLowerCase(), base(m[1]).toLowerCase()]) {
+      if (!out.has(key)) out.set(key, new Set());
+      out.get(key)!.add(Number(m[2]));
+    }
+  }
+  return out;
+}
+
+const sentenceAt = (text: string, at: number) => {
+  const start = Math.max(text.lastIndexOf("\n", at), text.lastIndexOf(". ", at)) + 1;
+  const ends = [text.indexOf("\n", at), text.indexOf(". ", at)].filter((i) => i >= 0);
+  return text.slice(start, ends.length ? Math.min(...ends) : text.length).toLowerCase();
+};
+
+/** The possible totals of two or three dishes named in one sentence (each at any size it was seen at). */
+function sumOfNamed(sentence: string, priced: Map<string, Set<number>>): Set<number> {
+  const named: string[] = [];
+  for (const n of [...priced.keys()].sort((a, b) => b.length - a.length)) {
+    if (n.length >= 4 && sentence.includes(n) && !named.some((x) => x.includes(n))) named.push(n);
+  }
+  if (named.length < 2 || named.length > 3) return new Set();
+  let sums = new Set<number>([0]);
+  for (const n of named) {
+    const next = new Set<number>();
+    for (const s of sums) for (const p of priced.get(n)!) if (next.size < 200) next.add(s + p);
+    sums = next;
+  }
+  return sums;
+}
+
 /** `seen.text` is everything the tools returned in this chat, plus the person's own messages. */
 export function unseenFacts(reply: string, seen: { text: string; numbers: number[]; knownDishes: readonly string[] }): Unseen[] {
   const out: Unseen[] = [];
   const nums = new Set(seen.numbers);
   const priceOk = (n: number) => nums.has(n) || [...nums].some((p) => p >= 20 && n % p === 0 && n / p <= 20);
+  const priced = pricesByName(seen.text);
   for (const m of reply.matchAll(/₹\s?(\d[\d,]*)/g)) {
     const said = Number(m[1].replace(/,/g, ""));
     const around = reply.slice(Math.max(0, m.index! - 30), m.index! + m[0].length + 25);
     if (COMPARE.test(around) || priceOk(said)) continue;
+    // "Butter Chicken (Special) + Jeera Rice: ₹818 total": the dishes named in that sentence, added up.
+    if (sumOfNamed(sentenceAt(reply, m.index!), priced).has(said)) continue;
     if (!out.some((u) => u.kind === "unseen_price" && u.said === said)) out.push({ kind: "unseen_price", said });
   }
   for (const m of reply.matchAll(/\b(\d{1,3})(?:\s?-\s?(\d{1,3}))?\s?(?:min|mins|minutes)\b/gi)) {

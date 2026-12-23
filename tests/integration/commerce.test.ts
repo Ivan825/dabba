@@ -164,6 +164,31 @@ describe("ranking by the person's usual budget", () => {
   });
 });
 
+describe("dishes the person doesn't want", () => {
+  it("'no chicken' leaves chicken out instead of searching for it", async () => {
+    const s = await searchRestaurants(await makeUser("nonveg", [], "Hyderabad"), { query: "biryani, no chicken", limit: 20 });
+    expect(s.applied.excluding).toEqual(["chicken"]);
+    const names = s.restaurants.flatMap((r) => r.top_dishes.map((d) => d.name));
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.some((n) => /chicken/i.test(n))).toBe(false);
+  });
+
+  it("'anything but biryani' and 'except dosa' work too; a non-food word excludes nothing", async () => {
+    const u = await makeUser("veg", [], "Bengaluru");
+    const a = await searchRestaurants(u, { query: "anything but biryani", limit: 20 });
+    expect(a.restaurants.flatMap((r) => r.top_dishes.map((d) => d.name)).some((n) => /biryani/i.test(n))).toBe(false);
+    const b = await searchRestaurants(u, { query: "south indian except dosa", limit: 20 });
+    expect(b.applied.excluding).toEqual(["dosa"]);
+    expect(b.restaurants.flatMap((r) => r.top_dishes.map((d) => d.name)).some((n) => /dosa/i.test(n))).toBe(false);
+    const c = await searchRestaurants(u, { query: "paneer, no rush", limit: 5 });
+    expect(c.applied.excluding).toBeUndefined();
+    // an allergen is still an allergen, not an exclusion
+    const d = await searchRestaurants(u, { query: "dessert, no peanuts", limit: 5 });
+    expect(d.applied.avoid_allergens).toContain("peanut");
+    expect(d.applied.excluding).toBeUndefined();
+  });
+});
+
 describe("dishes described instead of named", () => {
   it("only rewrites to dish words the catalogue has", () => {
     expect(readDescriptions("crepes with potatoes", new Set(["dosa", "aloo"]))).toEqual({ text: "dosa with aloo", readAs: { crepes: "dosa", potatoes: "aloo" } });

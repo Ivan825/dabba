@@ -159,7 +159,7 @@ function stem(t: string) {
  * "veg", "quick") as filters, so a client that passes the person's words straight through
  * still gets the right results. Explicit filters always win over what is read from text.
  */
-export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean } {
+export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean; exclude: string[] } {
   const filters = { ...f };
   let text = normaliseIndic(query ?? "");
   let boostHealthy = false;
@@ -214,6 +214,13 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:light|healthy|halka)\b/, () => {
     boostHealthy = true;
   });
+  // "anything but biryani", "except dosa", "not chicken": dishes to leave out, not to look for.
+  const exclude: string[] = [];
+  text = text.replace(/\b(?:anything but|anything except|except|apart from|other than|not)\s+([a-z]{3,20})\b/g, (_m, word: string) => {
+    if (normaliseAllergens([word]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) return _m;
+    exclude.push(word);
+    return " ";
+  });
   // "no peanuts", "without dairy", "allergic to soy", "gluten free", "nut-free" → allergens to avoid.
   const avoid: string[] = [];
   for (const re of [
@@ -228,11 +235,18 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       // Only words that name an allergen count ("teekha nahi" is a spice preference, not an allergy).
       const known = normaliseAllergens([word.trim()]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
       avoid.push(...known);
-      return known.length ? " " : _m;
+      if (known.length) return " ";
+      // "no chicken", "without paneer": not an allergen, but still not what they want (a negated
+      // word must never be searched for). Search keeps only exclusions that name food.
+      if (/^(no|without|avoid|skip|minus|bina)\b/.test(_m.trim())) {
+        exclude.push(...word.trim().split(/\s+/).filter((w) => w.length >= 3));
+        return " ";
+      }
+      return _m;
     });
   }
   if (avoid.length) filters.avoid_allergens = [...(filters.avoid_allergens ?? []), ...avoid];
-  return { tokens: tokens(text), filters, boostHealthy };
+  return { tokens: tokens(text), filters, boostHealthy, exclude };
 }
 
 const hits = (qTokens: string[], words: string[]) =>
@@ -430,6 +444,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const described = input.query ? readDescriptions(input.query, foodWords(cat)) : { text: input.query, readAs: {} };
   const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
+  // Only exclusions that name food count ("no rush" excludes nothing).
+  const excluding = [...new Set(parsed.exclude.filter((w) => foodWords(cat).has(stem(w))))];
+  const isExcluded = (d: Dish) => excluding.length > 0 && hits(excluding, tokens(d.name).map(stem));
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
   // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
@@ -468,6 +485,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     const travel = travelMinutes(r, user.address);
     const matches: (DishView & { _score: number })[] = [];
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
+      if (isExcluded(d)) continue;
       const base = matchScore(qTokens, d, r);
       if (base === 0) continue;
       // Within the person's usual budget ranks a little higher when no price was asked for: less
@@ -539,13 +557,18 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // "dosa" is food: when real dosas are found, a "Dosa Cafe" that sells none is padding, not a match.
   // A restaurant's own name ("Dosa Point 32", "Meghana") still finds it.
   const foodQuery = qTokens.length > 0 && qTokens.every((q) => foodWords(cat).has(stem(q)));
-  if (!onlyNameMatches && foodQuery) {
+  if (!onlyNameMatches) {
     for (let i = results.length - 1; i >= 0; i--) {
       const res = results[i];
       const kind = matchedOn(qTokens, res.dishes.map((d) => d.name), res.r);
-      if (kind === "restaurant_name") results.splice(i, 1);
+      // A place that only shares a word of the request with its name ("Sweet Corner" for "something
+      // sweet for dessert", when real dessert places matched) is padding. One whose name holds every
+      // word ("Sweet Corner", "Dosa Point 32") is what was asked for, and stays.
+      const nameWords = tokens(res.r.name).map(stem);
+      const wholeName = qTokens.every((q) => hits([q], nameWords));
+      if (kind === "restaurant_name" && (foodQuery || !wholeName)) results.splice(i, 1);
       // Show the dishes that are what was asked for, not the rest of a "Dosa Junction" menu.
-      else if (kind === "dish") res.dishes = res.dishes.filter((d) => hits(qTokens, tokens(d.name).map(stem)));
+      else if (kind === "dish" && foodQuery) res.dishes = res.dishes.filter((d) => hits(qTokens, tokens(d.name).map(stem)));
     }
   }
   // Nothing here is what was asked for, only places with the word in their name: list none of
@@ -574,6 +597,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       if (r.city !== city || !isOpen(r) || (cuisine && !r.cuisine.toLowerCase().includes(cuisine))) continue;
       const travel = travelMinutes(r, user.address);
       for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
+        if (isExcluded(d)) continue;
         if (matchScore(qTokens, d, r) === 0 || dishViolations(d, profile).length) continue;
         if (f.min_spice != null && d.spiceLevel < f.min_spice) continue;
         if (f.max_spice != null && d.spiceLevel > f.max_spice) continue;
@@ -613,6 +637,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...(Object.keys(corrections).length ? { read_as: corrections } : {}),
       ...(f.query ? { query: f.query } : {}),
       ...(f.cuisine ? { cuisine: f.cuisine } : {}),
+      ...(excluding.length ? { excluding } : {}),
       ...(f.max_price != null ? { max_price: f.max_price } : {}),
       ...(f.max_eta_minutes != null ? { max_eta_minutes: f.max_eta_minutes } : {}),
       ...(f.min_rating != null ? { min_rating: f.min_rating } : {}),

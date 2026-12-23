@@ -5,6 +5,10 @@ import heldout from "../../../evals/results/heldout.json";
 import latest from "../../../evals/results/latest.json";
 import redteam from "../../../evals/results/redteam.json";
 import typos from "../../../evals/results/typos.json";
+import bare from "../../../evals/results/bare-claude-opus-5-5-2026-12-23-05-42.json";
+import sonnet from "../../../evals/results/model-claude-sonnet-5-5-2026-12-23-03-28.json";
+import paired from "../../../evals/results/paired-injection.json";
+import search from "../../../evals/results/search-quality.json";
 
 export const metadata = { title: "Evals" };
 
@@ -112,6 +116,58 @@ export default function Evals() {
                 <p className="font-bold">{b.agent}</p>
                 <p className="display text-3xl font-extrabold">{b.success}/40</p>
                 <p className="text-xs text-ink-2">{b.describe}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-12">
+          <h2 className="display text-3xl font-extrabold">Checked another way</h2>
+          <p className="mt-2 text-ink-2">A score is only as good as what checks it. Each of these comes at the result from a different side.</p>
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {[
+              {
+                t: "Independent auditor",
+                n: `${(latest as { full: { independent_audit_violations?: number } }).full.independent_audit_violations ?? 0} found`,
+                d: "After every case, the orders in the database are re-checked against the raw dataset with rules that import no app code.",
+                f: "evals/auditor.ts",
+              },
+              {
+                t: "The same model, no Genie",
+                n: `${bare.summary.task_success} · ${bare.summary.constraint_violations} violation`,
+                d: "Opus 5.5 with only the 8 tools and no prompt or code gates. Its one miss: a ₹150 limit said only to the agent, never passed to the server. Genie reads limits in code.",
+                f: "BARE=1 pnpm evals",
+              },
+              {
+                t: "A second model",
+                n: `${sonnet.summary.task_success} · ${sonnet.summary.constraint_violations} violations`,
+                d: "Claude Sonnet 5.5 on the same 40 intents: the rules live in the tools and gates, so the model changes cost and speed, not what can be ordered.",
+                f: "GENIE_MODEL=… pnpm evals",
+              },
+              {
+                t: "Injection, cleaner switched off",
+                n: `${paired.summary.same} identical`,
+                d: "Each restaurant with injected text, ordered from twice: as deployed, and with the raw injection put back. Same dish, same address, profile untouched.",
+                f: "pnpm evals:paired",
+              },
+              {
+                t: "Search quality",
+                n: `${Math.round(search.summary.precision * 1000) / 10}% precise · ${search.summary.unsafe_shown} unsafe`,
+                d: `${search.summary.searches} labelled searches through the real search code, recall ${Math.round(search.summary.recall * 100)}%. Runs in CI.`,
+                f: "pnpm evals:search",
+              },
+              {
+                t: "Randomised conversations",
+                n: "2,000 runs",
+                d: "Random hostile tool calls refereed by rules that share no code with the server. Found one real bug (a reused idempotency key dropped a new limit), now fixed. 120 run in CI.",
+                f: "tests/integration/fuzz.test.ts",
+              },
+            ].map((c) => (
+              <div key={c.t} className="sticker bg-white p-4">
+                <p className="font-bold">{c.t}</p>
+                <p className="display text-2xl font-extrabold">{c.n}</p>
+                <p className="mt-1 text-xs text-ink-2">{c.d}</p>
+                <p className="mt-2 font-mono text-[11px] text-muted">{c.f}</p>
               </div>
             ))}
           </div>

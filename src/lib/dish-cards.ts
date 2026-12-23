@@ -18,6 +18,16 @@ function mentioned(reply: string, name: string): number {
   return base >= 0 ? base + 0.5 : Infinity;
 }
 
+/** Every place the reply names a dish (full name or base name). */
+function mentionsOf(reply: string, name: string): number[] {
+  const said = reply.toLowerCase();
+  const out: number[] = [];
+  for (const needle of [name.toLowerCase(), name.replace(/(\s*\([^)]*\))+\s*$/, "").toLowerCase()]) {
+    for (let i = said.indexOf(needle); i >= 0; i = said.indexOf(needle, i + 1)) out.push(i);
+  }
+  return out;
+}
+
 /** Cards follow the reply: the dishes it names, in the order it names them, then the search's order. */
 export function dishCardsFrom(tools: Trace[], max = 3, reply = ""): DishCard[] {
   const search = [...tools].reverse().find((t) => t.name === "search_restaurants" && t.ok);
@@ -48,9 +58,13 @@ export function dishCardsFrom(tools: Trace[], max = 3, reply = ""): DishCard[] {
     const dishes = r.top_dishes ?? [];
     if (!dishes.length) return;
     const rp = reply.toLowerCase().indexOf(r.name.toLowerCase());
+    // The mention nearest the restaurant's name, preferring one after it ("Chaat Hub 1: Idli Sambar…").
     const near = (name: string) => {
-      const m = mentioned(reply, name);
-      return rp >= 0 && m !== Infinity ? Math.abs(m - rp) : m;
+      if (rp < 0) return mentioned(reply, name);
+      const at = mentionsOf(reply, name);
+      if (!at.length) return Infinity;
+      const after = at.filter((p) => p >= rp).map((p) => p - rp);
+      return after.length ? Math.min(...after) : 1000 + Math.min(...at.map((p) => rp - p));
     };
     const d = [...dishes].sort((a, b) => near(a.name) - near(b.name) || mentioned(reply, a.name) - mentioned(reply, b.name) || 0)[0];
     const dishAt = mentioned(reply, d.name);

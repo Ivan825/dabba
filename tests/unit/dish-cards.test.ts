@@ -22,6 +22,10 @@ describe("dish cards from Genie's search", () => {
     const tools = [search([r("Chaat Hub 1", ["D1", "Rava Upma", 343], ["D2", "Idli Sambar", 286]), r("Sweet Corner 85", ["D3", "Medu Vada", 341], ["D4", "Idli Sambar", 409])])];
     const reply = "My pick is the Idli Sambar from Sweet Corner 85. Chaat Hub 1 has Rava Upma too.";
     expect(dishCardsFrom(tools, 3, reply).map((c) => `${c.name} @ ${c.restaurant}`)).toEqual(["Idli Sambar @ Sweet Corner 85", "Rava Upma @ Chaat Hub 1"]);
+    // A dish named under two restaurants goes with the restaurant it is listed under (live reply, 23 Dec).
+    const listed = [search([r("Sweet Corner 85", ["S1", "Idli Sambar", 409], ["S2", "Rava Upma", 272]), r("Chaat Hub 1", ["C1", "Rava Upma", 343], ["C2", "Idli Sambar", 286])])];
+    const listReply = "Sweet Corner 85\n- Idli Sambar: ₹409\n- Rava Upma: ₹272\n\nChaat Hub 1\n- Idli Sambar: ₹286\n- Rava Upma: ₹343\n\nThe lightest is the Idli Sambar at Sweet Corner, or the one at Chaat Hub.";
+    expect(dishCardsFrom(listed, 3, listReply).map((c) => c.dishId)).toEqual(["S1", "C2"]);
     // Without a reply, search order and each restaurant's top match.
     expect(dishCardsFrom(tools).map((c) => c.name)).toEqual(["Rava Upma", "Medu Vada"]);
     // A full name with its size wins over another size of the same dish.

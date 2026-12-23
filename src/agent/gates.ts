@@ -432,3 +432,17 @@ export function restaurantSwap(calls: readonly { name: string; ok?: boolean; res
   if (!n || n.status === "ok" || n.restaurant_id === restaurantId) return undefined;
   return { asked: n.asked, status: n.status };
 }
+
+/**
+ * The person asked only to look ("just show me the options", "don't add anything yet", "sirf
+ * dikhao"): nothing goes into the cart this turn, whatever the model decides. Saying not to add
+ * always counts; "just show / only looking" counts unless the same message also asks to add or order.
+ */
+const DONT_ADD = /\b(?:don'?t|do not|dont|no need to|without)\s+(?:add|adding|order|ordering|put|putting|place|placing)\b|\b(?:add|order)\s+(?:mat|nahi|nahin|mat karo|mat karna)\b|\bmat\s+(?:add|order|daalo|dalo)\b|\b(?:nothing|not)\s+(?:in|to)\s+(?:the\s+)?cart\b|\bnot (?:ordering|buying) (?:yet|now|anything)\b/;
+const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|checking|curious|want to see|wanna see)\b|\b(?:sirf|bas)\s+(?:dikhao|dikha do|dikhana|batao|bata do)\b|\bjust (?:the )?options\b|\bwhat are (?:my|the) options\b/;
+const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do|mangao|order karo|kar do)\b/;
+export function browseOnly(text: string): boolean {
+  const t = norm(text);
+  if (DONT_ADD.test(t)) return true;
+  return JUST_LOOKING.test(t) && !WANTS_ADD.test(t.replace(JUST_LOOKING, " "));
+}

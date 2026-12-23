@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity, restaurantSwap } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, doubledQuantity, restaurantSwap, browseOnly } from "./gates";
 import { setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -457,6 +457,15 @@ export async function runGenieTurn(opts: {
         // 3. Genie's own gates, before the MCP server's.
         let guarded: string | undefined;
         let quantityFixed = false;
+        if (use.name === "add_to_cart" && browseOnly(userText)) {
+          // "Just show me", "don't add anything": the cart doesn't change this turn.
+          await logGuardrail(actor.id, "GENIE_BROWSE_ONLY_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          const result = { error: "BROWSE_ONLY", message: "The person asked only to see options, not to add anything. Nothing was added. Show the options and ask which one they'd like." };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "only looking" });
+          continue;
+        }
         if (use.name === "add_to_cart") {
           const relaxed = decideRelaxedAdd(args.dish_id as string | undefined, relaxOffered);
           if (!relaxed.allow) {

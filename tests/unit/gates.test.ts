@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpretQuery } from "@/lib/commerce/catalogue";
-import { applyMessageLimits, decidePlace, decideStatedFit, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
+import { applyMessageLimits, browseOnly, decidePlace, decideStatedFit, isAffirmative, isOffTopic, isEditAttempt, isExplicitPlace, inventedDishes, limitsFromMessage, mergeLimits, replyContradictions, stillAwaitingYes, unbackedClaims, yesConfirmsPreview } from "@/agent/gates";
 import type { PendingConfirmation } from "@/db/schema";
 
 describe("isAffirmative", () => {
@@ -384,4 +384,20 @@ describe("a yes that chooses something else is not a yes to the preview", () => 
   it.each(["yes", "yes please go ahead", "haan ji bilkul order kar do", "yes I'm sure", "theek hai, kar dijiye", "yep, go for it", "yes that's fine", "ok place it now"])("still a yes: %s", (m) => {
     expect(isAffirmative(m)).toBe(true);
   });
+});
+
+describe("only looking: nothing is added", () => {
+  it.each([
+    "just show me the options",
+    "show me paneer dishes but don't add anything",
+    "dosa options, do not add yet",
+    "only looking for now, what's spicy?",
+    "sirf dikhao, order mat karo",
+    "biryani dikhao, add mat karna",
+    "what are my options under 300",
+    "not ordering yet, just curious",
+    "nothing in the cart please, list the desserts",
+  ])("%s", (t) => expect(browseOnly(t)).toBe(true));
+
+  it.each(["add paneer tikka", "show me biryani and add the cheapest", "just show me and order the first one", "order a masala dosa", "yes", "show me paneer dishes", "2 dosa please"])("%s is not browse-only", (t) => expect(browseOnly(t)).toBe(false));
 });

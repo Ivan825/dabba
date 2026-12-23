@@ -741,7 +741,10 @@ describe("a rule stated after a dish is in the cart", () => {
     const res = await adjustPick(u, d.id, "safe");
     expect(res.adjusted).toMatchObject({ from: d.name, goal: "safe" });
     expect(res.items.some((i) => i.dish_id === d.id)).toBe(false);
-    const swapped = res.items.find((i) => i.name === res.adjusted.to)!;
+    // The swapped-in dish is the one that is neither the old dish nor the other one already there
+    // (found by id: a restaurant can list two dishes with the same name).
+    const swapped = res.items.find((i) => i.dish_id !== other.id)!;
+    expect(swapped.name).toBe(res.adjusted.to);
     expect(swapped.quantity).toBe(2);
     expect(swapped.allergens).not.toContain("dairy");
     expect(res.items.every((i) => !i.breaks_rules)).toBe(true);

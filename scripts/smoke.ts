@@ -36,6 +36,27 @@ check("signed-in pages (demo account with past orders)", async () => {
   }
   return `${pages.length} pages 200`;
 });
+check("a revoked token stops working at once", async () => {
+  const login = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: process.env.SMOKE_EMAIL ?? "rohan@twiggy.test", password: process.env.SMOKE_PASSWORD ?? "twiggy-demo-2026" }),
+  });
+  const cookie = login.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  const mint = await fetch(`${BASE}/api/tokens`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ label: "smoke check (revoked at once)" }) });
+  ok(mint.status === 201, `mint HTTP ${mint.status}`);
+  const { id, token } = await mint.json();
+  const list = () =>
+    fetch(`${BASE}/mcp`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) });
+  const before = await list();
+  ok(before.status === 200, `before revoking: HTTP ${before.status}`);
+  const del = await fetch(`${BASE}/api/tokens/${id}`, { method: "DELETE", headers: { cookie } });
+  ok(del.ok, `revoke HTTP ${del.status}`);
+  const after = await list();
+  ok(after.status === 401, `after revoking: HTTP ${after.status}`);
+  return "200 before, 401 after";
+});
+
 check("security headers (CSP, frame-ancestors, nosniff)", async () => {
   const r = await fetch(`${BASE}/`);
   const csp = r.headers.get("content-security-policy") ?? "";

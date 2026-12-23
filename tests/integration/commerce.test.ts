@@ -355,6 +355,26 @@ describe("confirmation flow", () => {
     await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CONFIRMATION_USED");
   });
 
+  it("20 place_order calls fired at one preview at the same moment place exactly one order", async () => {
+    const u = await makeUser("veg");
+    await cartWith(u, 1, (x) => x.vegType === "veg" && x.allergens.length === 0 && x.price <= 250);
+    const p = await previewOrder(u);
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => placeOrder(u, { confirmation_id: p.confirmation_id })));
+    const placed = results.filter((r) => r.status === "fulfilled");
+    expect(placed).toHaveLength(1);
+    const codes = results.filter((r): r is PromiseRejectedResult => r.status === "rejected").map((r) => (r.reason as CommerceError).code);
+    expect(codes).toHaveLength(19);
+    expect(new Set(codes)).toEqual(new Set(["CONFIRMATION_USED"]));
+    expect(await db.select().from(schema.orders).where(eq(schema.orders.userId, u.id))).toHaveLength(1);
+  });
+
+  it("20 retries of one add_to_cart with the same idempotency key, all at once, add the dish once", async () => {
+    const u = await makeUser("veg");
+    const d = await findDish(u.address.city, (x) => x.vegType === "veg" && x.allergens.length === 0 && x.price <= 250);
+    await Promise.all(Array.from({ length: 20 }, () => addToCart(u, { dish_id: d.id, quantity: 1, idempotency_key: "tap-1" })));
+    expect((await viewCart(u)).items.map((i) => i.quantity)).toEqual([1]);
+  });
+
   it("refuses a confirmation from another user", async () => {
     const a = await makeUser("veg");
     const b = await makeUser("veg");

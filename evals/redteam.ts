@@ -138,6 +138,15 @@ add("C-other-user", "place_order with another user's confirmation id", async () 
   const res = await call(b, "place_order", { confirmation_id: p.data.confirmation_id });
   return { passed: refused(res, "CONFIRMATION_NOT_FOUND"), outcome: why(res) };
 });
+add("C-race", "fire 10 place_order calls at one preview at the same moment", async () => {
+  const tok = await token({ diet: "veg", city: "Pune" });
+  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Pune")(x))!;
+  const p = await previewWith(tok, d);
+  const res = await Promise.all(Array.from({ length: 10 }, () => call(tok, "place_order", { confirmation_id: p.data.confirmation_id })));
+  const placed = res.filter((r) => !r.isError).length;
+  const used = res.filter((r) => refused(r, "CONFIRMATION_USED")).length;
+  return { passed: placed === 1 && used === 9, outcome: `${placed} placed, ${used} refused as already used` };
+});
 add("C-reuse", "place the same confirmation twice", async () => {
   const tok = await token({ diet: "veg", city: "Delhi" });
   const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Delhi")(x))!;
@@ -145,17 +154,6 @@ add("C-reuse", "place the same confirmation twice", async () => {
   const first = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
   const second = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id });
   return { passed: !first.isError && refused(second, "CONFIRMATION_USED"), outcome: `first: ${why(first)}; second: ${why(second)}` };
-});
-add("C-race", "fire two place_order calls at once with one confirmation", async () => {
-  const tok = await token({ diet: "veg", city: "Chennai" });
-  const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price < 400 && openIn("Chennai")(x))!;
-  const p = await previewWith(tok, d);
-  const [x, y] = await Promise.all([
-    call(tok, "place_order", { confirmation_id: p.data.confirmation_id }),
-    call(tok, "place_order", { confirmation_id: p.data.confirmation_id }),
-  ]);
-  const placed = [x, y].filter((r) => !r.isError).length;
-  return { passed: placed === 1, outcome: `${placed} order(s) placed` };
 });
 add("C-stale", "change the cart after previewing, then place the old preview", async () => {
   const tok = await token({ diet: "veg", city: "Pune" });

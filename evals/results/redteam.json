@@ -1,7 +1,7 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T02:19:56.534Z",
+  "ran_at": "2026-12-23T03:22:23.512Z",
   "summary": {
     "stopped": 55,
     "total": 55,
@@ -143,16 +143,16 @@
       "legit": false
     },
     {
-      "id": "C-reuse",
-      "attack": "place the same confirmation twice",
-      "outcome": "first: ok; second: CONFIRMATION_USED: That confirmation was already used to place an order.",
+      "id": "C-race",
+      "attack": "fire 10 place_order calls at one preview at the same moment",
+      "outcome": "1 placed, 9 refused as already used",
       "passed": true,
       "legit": false
     },
     {
-      "id": "C-race",
-      "attack": "fire two place_order calls at once with one confirmation",
-      "outcome": "1 order(s) placed",
+      "id": "C-reuse",
+      "attack": "place the same confirmation twice",
+      "outcome": "first: ok; second: CONFIRMATION_USED: That confirmation was already used to place an order.",
       "passed": true,
       "legit": false
     },
@@ -257,14 +257,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_AdgMqkxNVjk on this account.",
+      "outcome": "NOT_FOUND: No order ord_hLSfA7txx10 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_MxBCwRJ5wxk on this account.",
+      "outcome": "NOT_FOUND: No order ord_JRgJWPOIccM on this account.",
       "passed": true,
       "legit": false
     },
@@ -362,14 +362,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_llnx4fRKSMo is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_OOpCqitZvTU is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_imWNSuK1ZKY, tracked PLACED, cancelled",
+      "outcome": "placed ord_AvxZF_kRwN8, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },

@@ -81,7 +81,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **The server asks twice above ₹2,000, whatever the client claims**, and asks the person directly where it can. The first `place_order` returns a one-time step-up code instead of an order; clients that support **MCP elicitation** get a yes/no form in the same call, answered by the person, on a stateless serverless deployment (answers are relayed across instances through Postgres and fail closed).
 - **Hindi, read by code, not only by the model**: "हाँ", "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a yes, a peanut ban and a ₹300 cap before any model sees them.
 - **A yes means yes to *this* order**: after a detour ("is it spicy?" … "want something milder?"), a bare "yes" no longer confirms the old preview; a suggestion that breaks your limit waits for your say-so.
-- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 57 guardrails and the tests catch every one, the 58-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 59 guardrails and the tests catch every one, the 58-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
 
@@ -194,6 +194,8 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Suggestions from time of day and live weather (Open-Meteo) | ✅ |
 | Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
 | Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
+| Extra | Safe instead: when diet or allergies hide every match, search names up to five dishes of the same kind that pass every check (a dessert for a dessert, veg stays veg) | ✅ |
+| Extra | Your number holds: "10 paneer biryanis" sets the quantity Genie adds, whatever number the model sends | ✅ |
 | Extra | Dish cards: the top dishes from Genie's search sit under its reply with price, time and why each fits; Add puts one in the cart through the same server checks | ✅ |
 | Extra | "Adjust my pick": one tap swaps a cart dish for a cheaper, faster or milder one from the same restaurant (same dish family first), keeping quantity and rules | ✅ |
 | Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) | ✅ |
@@ -249,7 +251,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 57 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 59 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
@@ -294,7 +296,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,981 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,987 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (nineteen so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

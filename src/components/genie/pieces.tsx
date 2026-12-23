@@ -24,6 +24,8 @@ export type Preview = {
   budget: number;
   required_acknowledgements: string[];
   expires_at: string;
+  /** What the server checked and passed, in words. */
+  checks_passed?: string[];
 };
 
 const LIDS = ["bg-chilli", "bg-haldi", "bg-lime", "bg-sky", "bg-mint"];
@@ -192,6 +194,16 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, live }: { p: Prev
           </span>
           <span className="display text-2xl font-extrabold">₹{p.total.toLocaleString("en-IN")}</span>
         </div>
+        {p.checks_passed?.length ? (
+          <details className="rounded-lg border-2 border-ink/20 px-2 py-1 text-xs">
+            <summary className="cursor-pointer font-bold">✓ {p.checks_passed.length} checks passed, in code</summary>
+            <ul className="mt-1 space-y-0.5 text-ink-2">
+              {p.checks_passed.map((c) => (
+                <li key={c}>✓ {c}</li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
         {high && <p className="rounded-lg border-2 border-ink bg-haldi px-2 py-1 text-xs font-bold">Above ₹2,000: you&apos;ll confirm twice. 👀</p>}
         {over && <p className="rounded-lg border-2 border-ink bg-haldi/60 px-2 py-1 text-xs font-bold">Over your ₹{p.budget} budget.</p>}
       </div>

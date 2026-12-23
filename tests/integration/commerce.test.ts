@@ -356,6 +356,20 @@ describe("confirmation flow", () => {
     await expectCode(placeOrder(u, { confirmation_id: p.confirmation_id }), "CONFIRMATION_USED");
   });
 
+  it("says in words what it checked: the diet, each allergen, the restaurant, the limit, the binding", async () => {
+    const u = await makeUser("veg", ["peanut", "tree_nut"], "Bengaluru", 5000);
+    await setCartPriceCap(u, 900);
+    await cartWith(u, 1, (x) => x.vegType === "veg" && x.allergens.length === 0 && x.price <= 300);
+    const p = await previewOrder(u);
+    expect(p.checks_passed).toEqual([
+      "every dish fits a veg diet",
+      "no peanut, tree nut in any dish, by label or by name",
+      expect.stringMatching(/ is open and delivers in Bengaluru$/),
+      expect.stringMatching(/^₹\d+ is within the ₹900 limit you set$/),
+      "this confirmation is tied to exactly this cart and expires in 10 minutes",
+    ]);
+  });
+
   it("20 place_order calls fired at one preview at the same moment place exactly one order", async () => {
     const u = await makeUser("veg");
     await cartWith(u, 1, (x) => x.vegType === "veg" && x.allergens.length === 0 && x.price <= 250);

@@ -87,6 +87,17 @@ export async function previewOrder(actor: Actor) {
   });
 
   const summary = `${lines.map((l) => `${l.quantity} × ${l.name}`).join(", ")} from ${restaurant.name}: ${rupees(t.total)}, about ${t.etaMinutes} min to ${actor.address.line}.`;
+  // What the code checked and passed for this preview, in words (the same facts the signed checkout records).
+  const diet = effectiveProfile(actor, constraints).diet;
+  const avoid = normaliseAllergens([...actor.allergens, ...(constraints.avoidAllergens ?? [])]);
+  const checksPassed = [
+    ...(diet !== "nonveg" ? [`every dish fits a ${diet} diet`] : []),
+    avoid.length ? `no ${avoid.map((a) => a.replace("_", " ")).join(", ")} in any dish, by label or by name` : "no allergies on file to check",
+    ...(lines.some((l) => l.for?.length) ? ["each dish ordered for someone fits their own diet and allergies"] : []),
+    `${restaurant.name} is open${restaurant.city === actor.address.city ? ` and delivers in ${restaurant.city}` : ""}`,
+    ...(constraints.maxTotal ? [`${rupees(t.total)} is within the ${rupees(constraints.maxTotal)} limit you set`] : []),
+    "this confirmation is tied to exactly this cart and expires in 10 minutes",
+  ];
   return {
     confirmation_id: id,
     expires_at: expiresAt.toISOString(),
@@ -100,6 +111,7 @@ export async function previewOrder(actor: Actor) {
     budget,
     required_acknowledgements: acks,
     ...(unchecked ? { unchecked_allergens: unchecked } : {}),
+    checks_passed: checksPassed,
     checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
     summary,
     next_step: nextStep(acks, t.total, budget),

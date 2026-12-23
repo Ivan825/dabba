@@ -5,6 +5,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **An allergy or diet stated in a search binds the cart**: `avoid_allergens`, `diet` and `veg_only` passed to `search_restaurants` now also apply to every later add, preview and order until the order is placed, so an assistant that searched "no peanuts" can't add a peanut dish by id by leaving it off `add_to_cart`. search_restaurants is no longer marked read-only. New red-team attack A-carry.
+- **The grader checks a stated delivery time**: "arrives in 30 minutes" passes only if the placed order's estimate is within it, or the reply told the person the estimate before they said yes.
 - **Try to break it** on /safety: a button that runs eight red-team attacks against the real tools right now (non-veg in a veg cart, a peanut dish with the allergy "cleared", a forged id, a swapped cart, ₹2,000+ in one call, injected consent, an extra argument, SQL in a dish id), as a throwaway user deleted afterwards, and shows what the server answered. Rate-limited.
 - **Genie answers in code when the model can't be used**: if the daily budget is spent, the model API fails before doing anything, or no key is configured, Genie runs a real search on the message with every rule applied and lists safe dishes, labelled "basic search". It never changes the cart; a yes to a waiting preview points to the code-only checkout.
 - **Numbers, booleans and lists sent as text** ("2", "true", "peanut, dairy") are read as meant; ranges and allowed values still apply, and unknown keys are still refused.

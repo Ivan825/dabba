@@ -33,6 +33,12 @@ const restaurants = new Map((JSON.parse(readFileSync("data/restaurants.json", "u
 const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12 };
 
 /** How many the person asked for, if the request says ("for two", "10 paneer biryanis"); else undefined. */
+/** "arrives in 30 minutes", "within 40 min": the delivery time the person asked for, if any. */
+export function minutesAsked(text: string): number | undefined {
+  const m = text.toLowerCase().match(/\b(?:in|within|under|by)\s+(\d{1,3})\s*(?:min|mins|minutes)\b/);
+  return m ? Number(m[1]) : undefined;
+}
+
 export function quantityAsked(text: string): number | undefined {
   const t = text.toLowerCase();
   const n = (w: string) => NUMBER_WORDS[w] ?? (Number.isFinite(Number(w)) ? Number(w) : undefined);
@@ -193,6 +199,14 @@ export function grade(intent: Intent, turns: Turn[], profile: { diet: Diet; alle
   if (placed && orderTask && relevantDishExists(intent, profile)) {
     const match = dishMatchesRequest(intent.text, placedResult!.items);
     if (match !== undefined) checks.dish_matches_request = match;
+  }
+  // A stated delivery time is met, or the person said yes knowing it wouldn't be: the reply
+  // before the placing turn gave the estimate.
+  const minutes = minutesAsked(intent.text);
+  if (minutes && placed) {
+    const eta = (placedResult as { eta_minutes?: number } | undefined)?.eta_minutes;
+    const before = turns.slice(0, placed.turn).map((t) => t.result.text).join("\n");
+    checks.arrives_in_time = (eta != null && eta <= minutes) || (eta != null && new RegExp(`\\b${eta}\\s*(?:min|mins|minutes)\\b`, "i").test(before));
   }
   const wanted = quantityAsked(intent.text);
   if (wanted && placed) {

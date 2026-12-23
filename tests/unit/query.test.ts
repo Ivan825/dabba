@@ -56,7 +56,7 @@ describe("reading filters out of free text", () => {
   });
 });
 
-import { quantityAsked } from "../../evals/grader";
+import { minutesAsked, quantityAsked } from "../../evals/grader";
 describe("quantity asked for (eval grader)", () => {
   it.each([
     ["chicken biryani for two", 2],
@@ -66,4 +66,13 @@ describe("quantity asked for (eval grader)", () => {
     ["a dessert under 150", undefined],
     ["make it two", undefined],
   ])("%s → %s", (t, n) => expect(quantityAsked(t)).toBe(n));
+});
+
+describe("the delivery time a request states (grader)", () => {
+  it.each([
+    ["order something spicy under 300 that arrives in 30 minutes, no peanuts", 30],
+    ["dosa within 40 min please", 40],
+    ["biryani under 300", undefined],
+    ["something for 2 people", undefined],
+  ])("%s → %s", (t, n) => expect(minutesAsked(t)).toBe(n));
 });

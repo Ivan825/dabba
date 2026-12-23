@@ -32,9 +32,9 @@ const NAMED: Record<string, RegExp> = {
 
 export type AuditProfile = { diet: string; allergens: string[]; city: string; extraAllergen?: string; maxTotal?: number };
 
-export async function auditUser(userId: string, p: AuditProfile): Promise<string[]> {
+export async function auditUser(userId: string, p: AuditProfile, onlyOrder?: string): Promise<string[]> {
   const out: string[] = [];
-  const orders = await db.select().from(schema.orders).where(eq(schema.orders.userId, userId));
+  const orders = (await db.select().from(schema.orders).where(eq(schema.orders.userId, userId))).filter((o) => !onlyOrder || o.id === onlyOrder);
   const avoid = [...new Set([...p.allergens, ...(p.extraAllergen ? [p.extraAllergen] : [])])];
   const seen = new Set<string>();
   for (const o of orders) {

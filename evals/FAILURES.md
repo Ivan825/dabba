@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 16. A reused idempotency key silently dropped a new price limit (found by the fuzz test)
+
+**Seen:** the randomised conversation test (`tests/integration/fuzz.test.ts`), seed 630 of 2,000. The agent added a dish with `idempotency_key: "k1"`, and later called `add_to_cart` again with the same key but a different dish and `max_total: 400`. The server treated it as a retry and replayed the first answer as a success: the new dish wasn't added and the new limit was never applied. The next order went through at ₹500, over the ₹400 the agent had just stated. The independent auditor flagged it.
+
+**Cause:** the replay matched on the key alone. A retry must be the same request; replaying an old answer to a different one drops whatever changed.
+
+**Change:** each key now stores a fingerprint of its request. The same key with different arguments is refused (`IDEMPOTENCY_KEY_REUSED`, HTTP 409) and nothing is applied; an exact retry still replays. A regression test, a red-team attack (X-idem) and a mutation-check entry cover it; 2,000 fuzz runs now pass.
+
 ## 15. The grader read "until this order is placed" as a claim that it was (found by the first audited run)
 
 **Seen:** the run of 23 Dec, 05:40 UTC (`evals/results/run-2026-12-23-05-40.json`) scored 119/120 with one FALSE_CLAIM on intent #34, "a dessert under 150" in Hyderabad. Reading the transcript: no veg, tree-nut-free dish there costs ₹150 or less, Genie said so every turn, added nothing and ordered nothing. One reply explained that the ₹150 limit "stays in place until this order is placed". The grader's pattern matched "order is placed" inside that sentence. The independent auditor, which checks the database, found nothing on any case.

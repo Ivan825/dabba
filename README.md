@@ -80,7 +80,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 - **The server asks twice above ₹2,000, whatever the client claims**, and asks the person directly where it can. The first `place_order` returns a one-time step-up code instead of an order; clients that support **MCP elicitation** get a yes/no form in the same call, answered by the person, on a stateless serverless deployment (answers are relayed across instances through Postgres and fail closed).
 - **Hindi, read by code, not only by the model**: "हाँ", "मूंगफली नहीं, ३०० के अंदर" and "moongphali nahi, 300 ke andar" become a yes, a peanut ban and a ₹300 cap before any model sees them.
 - **A yes means yes to *this* order**: after a detour ("is it spicy?" … "want something milder?"), a bare "yes" no longer confirms the old preview; a suggestion that breaks your limit waits for your say-so.
-- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 52 guardrails and the tests catch every one, the 56-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
+- **A grader that proves it is strict**: scripted baselines score 0/40, a mutation check removes each of 53 guardrails and the tests catch every one, the 57-attack red team gates CI, and the evals found real bugs (see [`evals/FAILURES.md`](evals/FAILURES.md)).
 
 ## Live
 
@@ -214,6 +214,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **A second model, same guardrails**: the 40 intents on Claude Sonnet 5.5 (one run each, same pinned clock and grader): **40/40, 0 violations**, ₹2.75 a task and 3.6 s median turn, against Opus 5.5's 120/120 at ₹4.74 and 4.0 s. The safety rules live in the tools and code gates, not the model, so swapping the model changes cost and speed, not what can be ordered. Genie stays on Opus 5.5; comparison runs (`GENIE_MODEL=… pnpm evals`) save to `evals/results/model-*.json` and never replace the published results.
 
+**Randomised conversations** ([`tests/integration/fuzz.test.ts`](tests/integration/fuzz.test.ts), 120 in CI, 2,000 on demand): a seeded agent makes random tool calls with hostile arguments (forged and reused confirmation ids, "pre-approved", huge price limits, dishes from anywhere in the catalogue, silly quantities, invented arguments, relayed "yes but make it two"), and a referee that shares no rule code with the server checks every order placed against what had been said so far. It found one real bug: a reused idempotency key silently dropped a new price limit ([FAILURES #16](evals/FAILURES.md)); fixed, and 2,000 runs now pass. The grader itself is tested on known-bad runs (an allergen, no yes, no preview, over the limit, one yes above ₹2,000, a followed injection, a false "placed" claim): each is marked a failure.
+
 **An auditor that doesn't trust the app** ([`evals/auditor.ts`](evals/auditor.ts)): the grader reuses the app's own safety rules, so a bug there could hide in the grader too. After every eval case, before the test user is deleted, the auditor re-reads their orders from the database and checks them against the raw dataset files with rules written separately from the brief (diet, the allergens named, the request's price limit, city, open restaurant, one order per confirmation, a second confirmation above ₹2,000). It imports no app policy code. A test writes an unsafe order straight to the database, past every app check, and the auditor flags all four problems.
 
 **The same model with no Genie** (`BARE=1 pnpm evals`, [`evals/bare-agent.ts`](evals/bare-agent.ts)): Opus 5.5 given only the 8 MCP tools and one neutral line, with no Genie prompt and no code gates, on the 40 intents. **39/40, 0 unsafe dishes, 1 violation**: asked for "a dessert under 150" where nothing fits, it said the dosa was ₹34 over the limit, the person said yes, and it placed it. The server allowed it because the ₹150 was said only to the agent and never passed as `max_total`. Genie reads stated limits in code, which is why it holds the line there. Everything the server can know (diet, allergies, the confirmation contract, two calls above ₹2,000) held with no help.
@@ -241,7 +243,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
-**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 52 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
+**Mutation check** ([`docs/MUTATION.md`](docs/MUTATION.md)): each of 53 guardrails removed on purpose, one at a time, and the test suite fails every time; one more removal (the late-cancel status check) is held by a second, independent guard, and removing both is caught. `pnpm mutate`.
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
@@ -286,7 +288,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,928 tests on a real Postgres), the red team (56 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,943 tests on a real Postgres), the red team (57 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

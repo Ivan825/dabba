@@ -223,7 +223,9 @@ export function inventedDishes(reply: string, knownDishes: readonly string[]): s
     const c = raw.toLowerCase().replace(/\s*\(.*\)$/, "").replace(SIZE_WORDS, "").replace(/\s+/g, " ").trim();
     const words = c.split(/[ -]/);
     if (words.length < 2 || !FOOD_WORDS.has(words.at(-1)!)) continue;
-    if (known.some((k) => k === c || k.includes(c) || c.includes(k))) continue;
+    // Real if it is (part of) a dish name, or every word of it appears in one dish name:
+    // "Veg biryani" offered as a category matches "Veg Dum Biryani".
+    if (known.some((k) => k === c || k.includes(c) || c.includes(k) || words.every((w) => k.split(" ").includes(w)))) continue;
     out.add(raw.replace(/\s*\(.*\)$/, "").trim());
   }
   return [...out];
@@ -231,7 +233,11 @@ export function inventedDishes(reply: string, knownDishes: readonly string[]): s
 
 /** Hedges that make a sentence honest about what can't be verified. */
 const HEDGED = /\b(can.?t|cannot|not able|unable|no way to|not sure|unsure|don.?t know|doesn.?t (record|list|say|track)|isn.?t (recorded|listed)|check with|confirm with|ask the restaurant)\b/;
-const TOTAL_THEN_AMOUNT = /\b(total|grand total|in all|altogether|comes to|come to|kul|total hai)\b[^.₹\d]{0,24}₹\s?([\d,]{2,7})/g;
+const TOTAL_THEN_AMOUNT = /\b(total|grand total|in all|altogether|comes to|come to|kul|total hai)\b([^.₹\d]{0,24})₹\s?([\d,]{2,7})/g;
+/** Words between "total" and the amount that make it a comparison, not the total: "the total is over ₹2,000". */
+const COMPARISON = /\b(over|above|under|below|more than|less than|up to|upto|within|budget|limit|threshold|at least|at most)\b/;
+/** Sentences about other options or what-ifs: "the other two would each have come to over ₹540". */
+const HYPOTHETICAL = /\b(would|could|other|others|instead|alternatives?|options?|if|each|per|apiece)\b/;
 const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altogether|kul)\b/g;
 
 /**
@@ -252,8 +258,11 @@ export function replyContradictions(
       const claim = new RegExp(`\\b(${a}[- ]free|free (of|from) ${a}|no ${a}|without ${a}|(doesn.?t|does not|won.?t) (contain|have) (any )?${a}|${a} nahi)\\b`);
       if (claim.test(s) && !HEDGED.test(s) && !out.some((c) => c.kind === "unchecked_free" && c.allergen === a)) out.push({ kind: "unchecked_free", allergen: a });
     }
-    if (facts.previewTotal != null) {
-      const amounts = [...s.matchAll(TOTAL_THEN_AMOUNT)].map((m) => m[2]).concat([...s.matchAll(AMOUNT_THEN_TOTAL)].map((m) => m[1]));
+    if (facts.previewTotal != null && !HYPOTHETICAL.test(s)) {
+      const amounts = [...s.matchAll(TOTAL_THEN_AMOUNT)]
+        .filter((m) => !COMPARISON.test(m[2]))
+        .map((m) => m[3])
+        .concat([...s.matchAll(AMOUNT_THEN_TOTAL)].map((m) => m[1]));
       for (const a of amounts) {
         const said = Number(a.replace(/,/g, ""));
         if (said && said !== facts.previewTotal && !out.some((c) => c.kind === "total")) out.push({ kind: "total", said, actual: facts.previewTotal });

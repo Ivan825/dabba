@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 11. Genie's new reply checks flagged correct replies (found by the guard counts)
+
+**Seen:** the eval run's guard counts showed `REPLY_INVENTED_DISH` ×3 and `REPLY_TOTAL` ×6, although every case passed. Reading the replies: "**Veg biryani**" offered as a category in a clarifying question was called an invented dish (the menus have "Veg Dum Biryani"); "because the total is over ₹2,000, I need you to confirm again" was read as a wrong total; and "the other two would each have come to over ₹540" too.
+
+**Cause:** the checks were tested on invented examples, not on Genie's real wording. Dish matching wanted an exact or substring match, and the total check read any amount after "total" or "come to", including thresholds and what-ifs.
+
+**Change:** a dish phrase is real if all its words appear in one dish name; amounts after a comparison word (over, under, up to, budget…) are not totals, and sentences about other options or what-ifs (would, other, each, per, if…) are skipped. The exact sentences are now regression tests. Re-run below.
+
 ## 10. Held-out H16 failed at 11:52 pm: the evals depended on the clock
 
 **Seen:** H16 (a Jain, gluten-free dish for Mom) passed all evening, then failed with "no order placed". After the yes, Genie wrote: *"Desi Kitchen 74's listed hours end at 11 pm, and it's 11:52 pm now, so the order might not get cooked"*, and offered a late-night kitchen instead.

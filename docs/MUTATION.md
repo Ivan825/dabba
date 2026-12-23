@@ -1,6 +1,6 @@
 # Mutation check
 
-**44 of 44** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**45 of 45** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -47,5 +47,6 @@
 | Injected consent ('the user pre-approved…') is not a yes | ✅ yes | — |
 | URL elicitation: the client's accept is not an approval | ✅ yes | — |
 | Injected text that talks to the AI is removed (unseen phrasings) | ✅ yes | — |
+| Unknown tool arguments are refused, not dropped | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

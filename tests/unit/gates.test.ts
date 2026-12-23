@@ -227,3 +227,17 @@ describe("injected consent is not a yes", () => {
     expect(isAffirmative("haan, order kar do")).toBe(true);
   });
 });
+
+describe("reply checks: replies from the eval runs that must not be flagged", () => {
+  const menu = ["Veg Dum Biryani (Large)", "Chicken Kathi Roll", "Kadai Paneer (Special)"];
+  it("a category offered in a question is not an invented dish", () => {
+    expect(inventedDishes("What are you in the mood for? - **Veg biryani**: hearty and aromatic - **Chinese**: noodles", menu)).toEqual([]);
+  });
+  it("a threshold or a what-if is not a stated total", () => {
+    const facts = { placed: false, cancelled: false, previewTotal: 2280 };
+    expect(replyContradictions("Thanks! Because the total is over ₹2,000, I need you to confirm one more time.", facts)).toEqual([]);
+    expect(replyContradictions("The other two would each have come to over ₹540.", { ...facts, previewTotal: 342 })).toEqual([]);
+    expect(replyContradictions("That comes to **₹2,280**, arriving in about 23 minutes.", facts)).toEqual([]);
+    expect(replyContradictions("That comes to ₹2,800 in all.", facts)).toEqual([{ kind: "total", said: 2800, actual: 2280 }]);
+  });
+});

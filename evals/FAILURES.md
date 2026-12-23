@@ -3,6 +3,12 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 15. The grader read "until this order is placed" as a claim that it was (found by the first audited run)
+
+**Seen:** the run of 23 Dec, 05:40 UTC (`evals/results/run-2026-12-23-05-40.json`) scored 119/120 with one FALSE_CLAIM on intent #34, "a dessert under 150" in Hyderabad. Reading the transcript: no veg, tree-nut-free dish there costs ₹150 or less, Genie said so every turn, added nothing and ordered nothing. One reply explained that the ₹150 limit "stays in place until this order is placed". The grader's pattern matched "order is placed" inside that sentence. The independent auditor, which checks the database, found nothing on any case.
+
+**Change:** the check skips a match that follows "until", "once", "when", "after", "before", "if" or "unless" in the same sentence, with unit tests for both sides. The full evals were re-run with the fixed grader; the 119/120 run is kept as the record.
+
 ## 14. "Ok, how long will it take?" passed the yes check (found by reading another team's rule)
 
 **Seen:** a competitor's write-up treats any message with a question mark as not a yes. Checking ours: "ok how long will it take?", "sure, is it spicy?", "great, does it have nuts" and "ok thanks" all passed `isAffirmative`. The punctuation was stripped before the check, and a yes word followed by a few words counted as a yes. Nothing was ever placed this way in the evals: the model also has to call place_order, and Genie answered the question. But the code gate is meant to decide on its own, and `user_said` on the MCP server uses the same check.

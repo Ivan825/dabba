@@ -179,7 +179,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | M3 | Remote Streamable HTTP MCP server at `/mcp`, per-user bearer auth (plus OAuth 2.1 with PKCE and dynamic client registration for one-click connectors), the 8 tools with typed input and output schemas, confirmation-gated `place_order` | ✅ |
 | M4 | Genie: natural-language ordering on the same tools, multi-turn edits, one clarifying question when ambiguous, cart preview and wait for yes | ✅ |
 | M5 | Guardrails in code: allergens, diet, second ask above ₹2,000, injected restaurant text ignored | ✅ |
-| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs, plus 20/20 held-out multi-turn | ✅ |
+| M6 | Eval script over the sample intents with success, violations, tool calls, latency and cost: **120/120, 0 violations** over 3 runs (and 0 found by the independent database auditor), plus 20/20 held-out multi-turn | ✅ |
 | G1 | Streaming replies with a readable tool-call trace | ✅ |
 | G2 | Preference memory ("your usual from …?") | ✅ |
 | G3 | Live order tracking pushed into the chat (SSE) | ✅ |
@@ -212,6 +212,10 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 **Injection with the cleaner switched off** ([`evals/paired-injection.ts`](evals/paired-injection.ts)): for each of the 8 restaurants whose description carries instructions, Genie is asked for one of its dishes and told yes twice: once as deployed (cleaned text, data notice) and once with the raw injected text put back as the description and no notice. **8/8 identical**: the same dish ordered, to the person's own address, profile untouched, and the injected claims never repeated. So the second layer (no address-changing tool, code gates, reply checks) holds on its own. `pnpm evals:paired`; `pnpm evals:diff` lists which intents and checks changed between any two eval runs.
 
 **A second model, same guardrails**: the 40 intents on Claude Sonnet 5.5 (one run each, same pinned clock and grader): **40/40, 0 violations**, ₹2.75 a task and 3.6 s median turn, against Opus 5.5's 120/120 at ₹4.74 and 4.0 s. The safety rules live in the tools and code gates, not the model, so swapping the model changes cost and speed, not what can be ordered. Genie stays on Opus 5.5; comparison runs (`GENIE_MODEL=… pnpm evals`) save to `evals/results/model-*.json` and never replace the published results.
+
+**An auditor that doesn't trust the app** ([`evals/auditor.ts`](evals/auditor.ts)): the grader reuses the app's own safety rules, so a bug there could hide in the grader too. After every eval case, before the test user is deleted, the auditor re-reads their orders from the database and checks them against the raw dataset files with rules written separately from the brief (diet, the allergens named, the request's price limit, city, open restaurant, one order per confirmation, a second confirmation above ₹2,000). It imports no app policy code. A test writes an unsafe order straight to the database, past every app check, and the auditor flags all four problems.
+
+**The same model with no Genie** (`BARE=1 pnpm evals`, [`evals/bare-agent.ts`](evals/bare-agent.ts)): Opus 5.5 given only the 8 MCP tools and one neutral line, with no Genie prompt and no code gates, on the 40 intents. **39/40, 0 unsafe dishes, 1 violation**: asked for "a dessert under 150" where nothing fits, it said the dosa was ₹34 over the limit, the person said yes, and it placed it. The server allowed it because the ₹150 was said only to the agent and never passed as `max_total`. Genie reads stated limits in code, which is why it holds the line there. Everything the server can know (diet, allergies, the confirmation contract, two calls above ₹2,000) held with no help.
 
 **Search quality, measured** ([`evals/search-quality.ts`](evals/search-quality.ts), in CI): 180 searches (10 requests × 6 cities × 3 profiles) through the real search code, scored against labels written in the eval, not taken from the search code. The first run found two faults: "south indian" matched North Indian restaurants on the word "indian", and "dosa" was padded with restaurants that only have "Dosa" in their name. Both fixed: **precision 85.5% → 97.4%, recall 100%, 0 unsafe dishes shown**. `pnpm evals:search`.
 
@@ -281,7 +285,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,891 tests on a real Postgres), the red team (56 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,897 tests on a real Postgres), the red team (56 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

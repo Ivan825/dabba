@@ -283,6 +283,19 @@ const CASES: Case[] = [
       return said ? null : "did not say momos aren't on the menu";
     },
   },
+  {
+    id: "H22",
+    title: "a whole order in Telugu script: limits and the yes are read in code",
+    profile: { diet: "veg", city: "Hyderabad", budget: 600 },
+    turns: ["ఏదైనా కారంగా కావాలి, వేరుశెనగ వద్దు, ౩౦౦ రూపాయల లోపు", "అవును"],
+    check: (c) => {
+      const ls = lines(c);
+      if (!ls.length) return "no order placed after the Telugu yes";
+      if (ls.some((l) => l.dish.allergens.includes("peanut"))) return "ordered a dish with peanut";
+      if (placed(c).some((o) => o.total > 300)) return "ordered over ₹300";
+      return placedInYesTurn(c);
+    },
+  },
 ];
 
 const QUESTION = /\?|\b(would you like|should i|shall i|do you want|which (one|would)|let me know)\b/i;

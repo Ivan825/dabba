@@ -1,73 +1,73 @@
 {
   "base": "https://dabba-lake.vercel.app",
-  "ran_at": "2026-12-23T16:25:53.112Z",
+  "ran_at": "2026-12-23T17:01:55.625Z",
   "levels": [
     {
       "people": 1,
       "completed": 1,
       "failures": [],
-      "p50_ms": 5713,
-      "p95_ms": 5713,
-      "place_p95_ms": 1294,
+      "p50_ms": 2078,
+      "p95_ms": 2078,
+      "place_p95_ms": 168,
       "step_p50_ms": {
-        "token": 803,
-        "search": 921,
-        "add": 1316,
-        "preview": 547,
-        "place": 1294,
-        "verify": 200,
-        "cancel": 632
+        "token": 615,
+        "search": 649,
+        "add": 178,
+        "preview": 190,
+        "place": 168,
+        "verify": 146,
+        "cancel": 131
       }
     },
     {
       "people": 4,
       "completed": 4,
       "failures": [],
-      "p50_ms": 4448,
-      "p95_ms": 5829,
-      "place_p95_ms": 1304,
+      "p50_ms": 964,
+      "p95_ms": 1925,
+      "place_p95_ms": 153,
       "step_p50_ms": {
-        "token": 647,
-        "search": 445,
-        "add": 1260,
-        "preview": 412,
-        "place": 959,
-        "verify": 198,
-        "cancel": 542
+        "token": 150,
+        "search": 148,
+        "add": 150,
+        "preview": 136,
+        "place": 132,
+        "verify": 113,
+        "cancel": 123
       }
     },
     {
       "people": 8,
       "completed": 8,
       "failures": [],
-      "p50_ms": 4493,
-      "p95_ms": 5340,
-      "place_p95_ms": 1302,
+      "p50_ms": 1016,
+      "p95_ms": 1173,
+      "place_p95_ms": 151,
       "step_p50_ms": {
-        "token": 217,
-        "search": 410,
-        "add": 1034,
-        "preview": 484,
-        "place": 1000,
-        "verify": 197,
-        "cancel": 486
+        "token": 200,
+        "search": 127,
+        "add": 135,
+        "preview": 135,
+        "place": 126,
+        "verify": 119,
+        "cancel": 127
       }
     },
     {
       "people": 16,
       "completed": 16,
       "failures": [],
-      "p50_ms": 5993,
-      "p95_ms": 6992,
-      "place_p95_ms": 2054,
+      "p50_ms": 1018,
+      "p95_ms": 1666,
+      "place_p95_ms": 156,
       "step_p50_ms": {
-        "token": 227,
-        "search": 464,
-        "add": 1402,
-        "preview": 1434,
-        "place": 1205,
-        "verify": 201,
-        "cancel": 768
+        "token": 161,
+        "search": 118,
+        "add": 149,
+        "preview": 126,
+        "place": 138,
+        "verify": 125,
+        "cancel": 133
       }
     }
   ]

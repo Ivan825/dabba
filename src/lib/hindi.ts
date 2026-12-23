@@ -1,3 +1,5 @@
+import { BENGALI_EXTRA, DEVANAGARI_EXTRA, fromIndianScripts, fromRomanised } from "./indic-scripts";
+
 /**
  * Hindi in Devanagari, read by the same code as Hinglish. Genie's model understands Hindi on its
  * own, but the rules that must not depend on a model (is this a yes, "मूंगफली नहीं", "३०० के अंदर")
@@ -46,7 +48,7 @@ export function fromDevanagari(s: string): string {
     .normalize("NFC")
     .replace(/[०-९]/g, (d) => DIGITS[d])
     .replace(/।/g, ".")
-    .replace(DEVANAGARI_RUN, (w) => WORDS[w] ?? w);
+    .replace(DEVANAGARI_RUN, (w) => WORDS[w] ?? DEVANAGARI_EXTRA[w] ?? w);
 }
 
 // ─── Numbers said in words, Hindi and Hinglish ─────────────────────────────
@@ -72,7 +74,8 @@ const BN_WORDS: Record<string, string> = {
   "হ্যাঁ": "haan", "হ্যা": "haan", "না": "na", "কিন্তু": "but", "তবে": "but", "ঠিক": "thik", "আছে": "ache", "অর্ডার": "order", "করো": "karo", "করুন": "karo",
   "একশো": "100", "দেড়শো": "150", "দুশো": "200", "আড়াইশো": "250", "তিনশো": "300", "চারশো": "400", "পাঁচশো": "500", "হাজার": "hazaar",
   "টাকা": "rs", "টাকার": "rs", "মধ্যে": "ke andar", "নিচে": "ke neeche",
-  "চিনাবাদাম": "moongphali", "বাদাম": "badam", "দুধ": "doodh", "ডিম": "anda", "চিংড়ি": "jhinga", "মাছ": "machhli", "নিরামিষ": "veg",
+  // বাদাম is often peanuts, so it is read as both nut kinds.
+  "চিনাবাদাম": "moongphali", "বাদাম": "nuts", "দুধ": "doodh", "ডিম": "anda", "চিংড়ি": "jhinga", "মাছ": "machhli", "নিরামিষ": "veg",
 };
 const BENGALI_RUN = /[\u0980-\u09FF]+/g;
 
@@ -81,7 +84,7 @@ export function fromBengali(s: string): string {
   return s
     .normalize("NFC")
     .replace(/[০-৯]/g, (d) => BN_DIGITS[d])
-    .replace(BENGALI_RUN, (w) => BN_WORDS[w] ?? w);
+    .replace(BENGALI_RUN, (w) => BN_WORDS[w] ?? BENGALI_EXTRA[w] ?? w);
 }
 
 // ─── Tamil ──────────────────────────────────────────────────────────────────
@@ -107,8 +110,13 @@ export function fromTamil(s: string): string {
     .replace(TAMIL_RUN, (w) => TA_WORDS[w] ?? w);
 }
 
-/** Everything Indic the code reads: Devanagari, Bengali and Tamil to Hinglish, then numbers said in words. */
+/**
+ * Everything Indic the code reads: Devanagari (Hindi, Marathi, Nepali, Konkani), Bengali script
+ * (Bengali, Assamese), Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia and Perso-Arabic
+ * (Urdu, Kashmiri, Sindhi) to Hinglish, digits of every script including Ol Chiki and Meitei Mayek,
+ * romanised words from those languages, then numbers said in words.
+ */
 export function normaliseIndic(s: string): string {
-  return readNumberWords(fromDevanagari(fromBengali(fromTamil(s))).toLowerCase());
+  return readNumberWords(fromRomanised(fromDevanagari(fromBengali(fromTamil(fromIndianScripts(s)))).toLowerCase()));
 }
 

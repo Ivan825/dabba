@@ -75,6 +75,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "A Yes button only confirms its own preview", file: "src/agent/gates.ts", find: "  if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;", replace: "" },
   { guard: "One Genie turn per conversation (a double-clicked Yes can't count twice)", file: "src/agent/genie.ts", find: "  if (rows.length) return true;", replace: "  return true;" },
   { guard: "Allergens and diet stated in a search bind the cart", file: "src/mcp/server.ts", find: "        await rememberSearchLimits(actor, { avoid_allergens: args.avoid_allergens, diet: args.diet, veg_only: args.veg_only });\n", replace: "" },
+  { guard: "Allergens stated in get_menu bind the cart", file: "src/mcp/server.ts", find: "        await rememberSearchLimits(actor, { avoid_allergens: opts.avoid_allergens });\n", replace: "" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

@@ -178,9 +178,14 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         for_member: forMember,
       }),
       outputSchema: out.menuOutput,
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      // Not read-only: allergens stated here also bind the cart, as in search_restaurants.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    ({ restaurant_id, for_member, ...opts }) => run(async () => getMenu(asMember(actor, for_member), restaurant_id, opts)),
+    ({ restaurant_id, for_member, ...opts }) =>
+      run(async () => {
+        await rememberSearchLimits(actor, { avoid_allergens: opts.avoid_allergens });
+        return getMenu(asMember(actor, for_member), restaurant_id, opts);
+      }),
   );
 
   server.registerTool(

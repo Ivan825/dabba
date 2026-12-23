@@ -216,6 +216,18 @@ describe("MCP tools end to end", () => {
     expect(m.data.error).toBe("DISH_UNSAFE");
   });
 
+  it("an allergy stated when reading a menu also binds the cart", async () => {
+    const { call } = await clientFor({ diet: "veg", allergens: [], city: "Mumbai" });
+    const [peanut] = await db
+      .select({ id: schema.dishes.id, restaurantId: schema.dishes.restaurantId })
+      .from(schema.dishes)
+      .innerJoin(schema.restaurants, eq(schema.dishes.restaurantId, schema.restaurants.id))
+      .where(and(eq(schema.restaurants.city, "Mumbai"), eq(schema.restaurants.isOpen, true), eq(schema.dishes.vegType, "veg"), sql`'peanut' = any(${schema.dishes.allergens})`))
+      .limit(1);
+    expect((await call("get_menu", { restaurant_id: peanut.restaurantId, avoid_allergens: ["peanut"] })).isError).toBeFalsy();
+    expect((await call("add_to_cart", { dish_id: peanut.id })).data.error).toBe("DISH_UNSAFE");
+  });
+
   it("reads numbers, booleans and lists sent as text, and still enforces their limits", async () => {
     const { call } = await clientFor({ diet: "nonveg", allergens: [], city: "Bengaluru" });
     const s = await call("search_restaurants", { query: "paneer", limit: "2", veg_only: "true", avoid_allergens: "peanut, dairy" });

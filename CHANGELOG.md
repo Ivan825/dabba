@@ -4,6 +4,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- **Accessibility (WCAG 2.1 AA)**: an axe-core 4.14 audit in Chrome of 10 pages (home, Genie, Browse, Checkout, Orders, Safety, Connect, Profile, Evals, login) found the brand red at 4.0:1 contrast with white, the muted text at 4.2:1 on cream, a faded label at 3.1:1, and two nav controls whose accessible names didn't match their visible text. Red is now #cc3620 (5.1:1), muted #6f6153 (5.1:1); after the fixes, **0 violations on all 10 pages**. No horizontal overflow at 1470 px; narrow widths (320–500 px) were not checked this way.
+
 ### Added
 - **Search quality eval** (`pnpm evals:search`, in CI): 180 labelled searches; precision 97.4%, recall 100%, 0 unsafe dishes shown.
 - **Read-aloud never speaks the delivery address**: it says "your saved address" instead.

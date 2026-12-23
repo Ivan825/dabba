@@ -26,7 +26,7 @@ export async function SiteNav({ active }: { active?: string }) {
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
       <nav className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
-        <Link href="/" className="flex items-center gap-2 mr-2" aria-label="dabba home">
+        <Link href="/" className="flex items-center gap-2 mr-2" title="dabba home">
           <GenieAvatar size={38} />
           <span className="display text-[1.7rem] font-extrabold leading-none">
             dabba<span className="text-chilli">.</span>

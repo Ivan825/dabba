@@ -164,10 +164,10 @@ export function PaletteButton() {
       type="button"
       onClick={() => window.dispatchEvent(new Event("dabba:palette"))}
       className="hidden items-center gap-1.5 rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-bold lg:inline-flex"
-      aria-label="Open the command palette (Ctrl or Cmd + K)"
+      aria-keyshortcuts="Control+K Meta+K"
     >
       <span>Search</span>
-      <kbd className="rounded border border-ink/30 px-1 font-mono text-[10px]">⌘K</kbd>
+      <kbd aria-hidden="true" className="rounded border border-ink/30 px-1 font-mono text-[10px]">⌘K</kbd>
     </button>
   );
 }

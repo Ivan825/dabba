@@ -9,9 +9,9 @@
   --color-paper-2: #fdecc8;
   --color-ink: #16120f;
   --color-ink-2: #4a3f36;
-  --color-muted: #7d6e60;
+  --color-muted: #6f6153; /* 5.1:1 on paper-2; was 4.2:1 */
   --color-haldi: #ffc83d;
-  --color-chilli: #e8412c;
+  --color-chilli: #cc3620; /* 5.1:1 with white (WCAG AA); was #e8412c, 4.0:1 */
   --color-lime: #c6ff3d;
   --color-steel: #d9dee3;
   --color-steel-2: #aeb6bf;

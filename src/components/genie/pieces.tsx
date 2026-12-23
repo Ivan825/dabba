@@ -83,7 +83,7 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
       </svg>
       <div className="w-full">
         <div className="relative z-10 -mb-1 rounded-t-2xl border-[2.5px] border-ink bg-chilli px-4 py-2 text-white shadow-[4px_4px_0_0_#16120f]">
-          <p className="text-[11px] font-bold uppercase tracking-widest opacity-80">Your dabba</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest">Your dabba</p>
           <p className="display truncate text-lg font-extrabold">{empty ? "Empty, for now" : cart!.restaurant?.name}</p>
         </div>
         {empty ? (

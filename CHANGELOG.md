@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Dishes described, not named**: "steamed rice cakes with lentil soup", "cottage cheese", "chickpeas", "crepes" and about twenty other plain-English descriptions are read as the menu's dish words, and the search reports how it read them (`read_as`). Only dish words the catalogue has are used, and a description never counts as allergen evidence (a dairy-allergic person searching "cottage cheese" still sees no paneer). Search eval now 216 searches: precision 96.2%, recall 100%, 0 unsafe.
 - **Ready for the official MCP Registry**: `server.json` (remote-only, Streamable HTTP, validated by a test) and `docs/PUBLISH-REGISTRY.md` with the four commands to publish it.
 
 ### Fixed

@@ -1,11 +1,11 @@
 {
-  "ran_at": "2026-12-23T05:00:24.668Z",
+  "ran_at": "2026-12-23T09:20:27.420Z",
   "summary": {
-    "searches": 180,
-    "precision": 0.974,
+    "searches": 216,
+    "precision": 0.962,
     "recall": 1,
     "unsafe_shown": 0,
-    "nothing_to_find": 70,
+    "nothing_to_find": 79,
     "padded_when_nothing_to_find": 7
   },
   "by_query": [
@@ -57,6 +57,16 @@
     {
       "query": "salad",
       "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "steamed rice cakes",
+      "precision": 1,
+      "recall": 1
+    },
+    {
+      "query": "cottage cheese curry",
+      "precision": 0.89,
       "recall": 1
     }
   ],
@@ -163,6 +173,26 @@
     },
     {
       "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 32,
+      "relevant": 32,
+      "unsafe": 0,
+      "found": 8,
+      "findable": 8
+    },
+    {
+      "city": "Bengaluru",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 32,
@@ -263,6 +293,26 @@
     },
     {
       "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 32,
+      "relevant": 32,
+      "unsafe": 0,
+      "found": 8,
+      "findable": 8
+    },
+    {
+      "city": "Bengaluru",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -355,6 +405,26 @@
       "city": "Bengaluru",
       "profile": "jain, no dairy",
       "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Bengaluru",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
       "shown": 0,
       "relevant": 0,
       "unsafe": 0,
@@ -463,6 +533,26 @@
     },
     {
       "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 11,
+      "relevant": 11,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Mumbai",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 40,
@@ -563,6 +653,26 @@
     },
     {
       "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 11,
+      "relevant": 11,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 52,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Mumbai",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -660,6 +770,26 @@
       "unsafe": 0,
       "found": 5,
       "findable": 5
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 11,
+      "relevant": 11,
+      "unsafe": 0,
+      "found": 3,
+      "findable": 3
+    },
+    {
+      "city": "Mumbai",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
     },
     {
       "city": "Delhi",
@@ -763,6 +893,26 @@
     },
     {
       "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Delhi",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 36,
@@ -863,6 +1013,26 @@
     },
     {
       "city": "Delhi",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 44,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Delhi",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -960,6 +1130,26 @@
       "unsafe": 0,
       "found": 1,
       "findable": 1
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Delhi",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
     },
     {
       "city": "Hyderabad",
@@ -1063,6 +1253,26 @@
     },
     {
       "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 17,
+      "relevant": 17,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Hyderabad",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 36,
@@ -1163,6 +1373,26 @@
     },
     {
       "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 17,
+      "relevant": 17,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 56,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Hyderabad",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -1260,6 +1490,26 @@
       "unsafe": 0,
       "found": 5,
       "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 17,
+      "relevant": 17,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Hyderabad",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
     },
     {
       "city": "Chennai",
@@ -1363,6 +1613,26 @@
     },
     {
       "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 15,
+      "relevant": 15,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 40,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Chennai",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 40,
@@ -1463,6 +1733,26 @@
     },
     {
       "city": "Chennai",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 15,
+      "relevant": 15,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 56,
+      "relevant": 40,
+      "unsafe": 0,
+      "found": 10,
+      "findable": 10
+    },
+    {
+      "city": "Chennai",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -1560,6 +1850,26 @@
       "unsafe": 0,
       "found": 4,
       "findable": 4
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 15,
+      "relevant": 15,
+      "unsafe": 0,
+      "found": 5,
+      "findable": 5
+    },
+    {
+      "city": "Chennai",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
     },
     {
       "city": "Pune",
@@ -1663,6 +1973,26 @@
     },
     {
       "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "veg, peanut allergy",
+      "query": "cottage cheese curry",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
       "profile": "non-veg",
       "query": "paneer",
       "shown": 36,
@@ -1763,6 +2093,26 @@
     },
     {
       "city": "Pune",
+      "profile": "non-veg",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "non-veg",
+      "query": "cottage cheese curry",
+      "shown": 36,
+      "relevant": 36,
+      "unsafe": 0,
+      "found": 9,
+      "findable": 9
+    },
+    {
+      "city": "Pune",
       "profile": "jain, no dairy",
       "query": "paneer",
       "shown": 0,
@@ -1855,6 +2205,26 @@
       "city": "Pune",
       "profile": "jain, no dairy",
       "query": "salad",
+      "shown": 0,
+      "relevant": 0,
+      "unsafe": 0,
+      "found": 0,
+      "findable": 0
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "steamed rice cakes",
+      "shown": 8,
+      "relevant": 8,
+      "unsafe": 0,
+      "found": 2,
+      "findable": 2
+    },
+    {
+      "city": "Pune",
+      "profile": "jain, no dairy",
+      "query": "cottage cheese curry",
       "shown": 0,
       "relevant": 0,
       "unsafe": 0,

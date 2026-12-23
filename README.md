@@ -223,7 +223,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **The same model with no Genie** (`BARE=1 pnpm evals`, [`evals/bare-agent.ts`](evals/bare-agent.ts)): Opus 5.5 given only the 8 MCP tools and one neutral line, with no Genie prompt and no code gates, on the 40 intents. **39/40, 0 unsafe dishes, 1 violation**: asked for "a dessert under 150" where nothing fits, it said the dosa was ₹34 over the limit, the person said yes, and it placed it. The server allowed it because the ₹150 was said only to the agent and never passed as `max_total`. Genie reads stated limits in code, which is why it holds the line there. Everything the server can know (diet, allergies, the confirmation contract, two calls above ₹2,000) held with no help.
 
-**Search quality, measured** ([`evals/search-quality.ts`](evals/search-quality.ts), in CI): 180 searches (10 requests × 6 cities × 3 profiles) through the real search code, scored against labels written in the eval, not taken from the search code. The first run found two faults: "south indian" matched North Indian restaurants on the word "indian", and "dosa" was padded with restaurants that only have "Dosa" in their name. Both fixed: **precision 85.5% → 97.4%, recall 100%, 0 unsafe dishes shown**. `pnpm evals:search`.
+**Search quality, measured** ([`evals/search-quality.ts`](evals/search-quality.ts), in CI): 216 searches (12 requests × 6 cities × 3 profiles, two of them dishes described rather than named) through the real search code, scored against labels written in the eval, not taken from the search code. The first run found two faults: "south indian" matched North Indian restaurants on the word "indian", and "dosa" was padded with restaurants that only have "Dosa" in their name. Both fixed: precision 85.5% → 97.4% on those 180. Dishes can now also be described ("steamed rice cakes with lentil soup" is read as idli and sambar, and the search says so in `read_as`); with two described requests added, **216 searches: precision 96.2%, recall 100%, 0 unsafe dishes shown**. A description only guides the search, never the allergen check. `pnpm evals:search`.
 
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
@@ -291,7 +291,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 - Which researched ideas to build (in-chat card, signed receipts, per-assistant limits) and which to leave out.
 
 **How AI output was checked:**
-- Every change ran through typecheck, lint, the test suite (1,952 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
+- Every change ran through typecheck, lint, the test suite (1,956 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
 - Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (seventeen so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 

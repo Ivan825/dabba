@@ -1,5 +1,5 @@
 /**
- * Search quality, measured: 10 requests × 6 cities × 3 profiles = 180 searches through the real
+ * Search quality, measured: 12 requests × 6 cities × 3 profiles = 216 searches through the real
  * search_restaurants code, scored against labels written here, independently of the search code
  * (a dish is "paneer" if its name says paneer; "spicy" is spice 4 or 5; "under 200" is the price).
  *
@@ -29,6 +29,9 @@ const REQUESTS: { query: string; relevant: (d: D, cuisine: string) => boolean }[
   { query: "dinner under 200", relevant: (d) => d.price <= 200 },
   { query: "south indian", relevant: (_d, c) => c === "South Indian" },
   { query: "salad", relevant: (d) => /salad/i.test(d.name) },
+  // Described, not named: the search has to read these as dishes.
+  { query: "steamed rice cakes", relevant: (d) => /idli/i.test(d.name) },
+  { query: "cottage cheese curry", relevant: (d) => /paneer/i.test(d.name) },
 ];
 const PROFILES: { name: string; diet: Diet; allergens: string[] }[] = [
   { name: "veg, peanut allergy", diet: "veg", allergens: ["peanut"] },

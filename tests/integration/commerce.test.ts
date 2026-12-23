@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
 import { addToCart, adjustPick, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
-import { getMenu, loadCatalogue, searchRestaurants } from "@/lib/commerce/catalogue";
+import { getMenu, loadCatalogue, readDescriptions, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { cancelOrder, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { loadActor, type Actor } from "@/lib/commerce/users";
@@ -146,6 +146,29 @@ describe("search", () => {
 
   it("rejects unknown cities", async () => {
     await expectCode(searchRestaurants(veg, { city: "Kolkata" }), "INVALID_INPUT");
+  });
+});
+
+describe("dishes described instead of named", () => {
+  it("only rewrites to dish words the catalogue has", () => {
+    expect(readDescriptions("crepes with potatoes", new Set(["dosa", "aloo"]))).toEqual({ text: "dosa with aloo", readAs: { crepes: "dosa", potatoes: "aloo" } });
+    expect(readDescriptions("dumplings", new Set(["dosa"]))).toEqual({ text: "dumplings", readAs: {} });
+  });
+
+
+  it("reads 'steamed rice cakes with lentil soup' as idli and sambar, and says so", async () => {
+    const s = await searchRestaurants(await makeUser("veg"), { query: "steamed rice cakes with lentil soup" });
+    expect(s.applied.read_as).toMatchObject({ "steamed rice cakes": "idli", "lentil soup": "sambar" });
+    const names = s.restaurants.flatMap((r) => r.top_dishes.map((d) => d.name));
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((n) => /idli|sambar/i.test(n))).toBe(true);
+  });
+
+  it("reads cottage cheese as paneer, and leaves an allergy alone", async () => {
+    const s = await searchRestaurants(await makeUser("veg", ["dairy"]), { query: "cottage cheese" });
+    expect(s.applied.read_as).toMatchObject({ "cottage cheese": "paneer" });
+    // paneer is dairy: a description never makes an unsafe dish appear
+    expect(s.restaurants.flatMap((r) => r.top_dishes)).toEqual([]);
   });
 });
 

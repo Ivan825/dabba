@@ -348,6 +348,51 @@ function whyThisDish(d: DishView, r: Restaurant, q: string[], f: SearchFilters, 
   return parts.join(" · ");
 }
 
+/**
+ * Dishes described in plain English rather than named ("steamed rice cakes with lentil soup").
+ * Each phrase becomes the dish word the menus use, and the search says how it read it (read_as).
+ * Only guides the search: a description is never evidence about allergens, which always come
+ * from the dish's own labels and name.
+ */
+const DESCRIBED: [RegExp, string][] = [
+  [/\b(steamed )?rice cakes?\b/, "idli"],
+  [/\blentil soup\b/, "sambar"],
+  [/\blentils?( curry| stew)?\b/, "dal"],
+  [/\b(grilled )?cottage cheese\b/, "paneer"],
+  [/\bstuffed flatbreads?\b/, "paratha"],
+  [/\bflatbreads?\b/, "roti"],
+  [/\b(chickpeas?|garbanzo( beans)?)\b/, "chole"],
+  [/\bkidney beans?\b/, "rajma"],
+  [/\b(rice )?crepes?\b/, "dosa"],
+  [/\bdumplings?\b/, "momo"],
+  [/\bfritters?\b/, "pakora"],
+  [/\bspinach\b/, "palak"],
+  [/\b(okra|lady'?s? fingers?)\b/, "bhindi"],
+  [/\b(eggplant|aubergine|brinjal)\b/, "baingan"],
+  [/\bcauliflower\b/, "gobi"],
+  [/\bpotato(es)?\b/, "aloo"],
+  [/\brice pudding\b/, "kheer"],
+  [/\b(puffed|fried) bread\b/, "puri"],
+  [/\bspiced rice\b/, "biryani"],
+  [/\byogh?urt drink\b/, "lassi"],
+  [/\byogh?urt (dip|side)\b/, "raita"],
+  [/\bskewers?\b/, "kebab"],
+];
+
+/** Rewrite described dishes into menu words; returns the new text and what each phrase was read as. */
+export function readDescriptions(text: string, known: Set<string>): { text: string; readAs: Record<string, string> } {
+  let out = text.toLowerCase();
+  const readAs: Record<string, string> = {};
+  for (const [re, word] of DESCRIBED) {
+    if (!known.has(stem(word))) continue;
+    const m = out.match(re);
+    if (!m) continue;
+    readAs[m[0]] = word;
+    out = out.replace(re, ` ${word} `);
+  }
+  return { text: out.replace(/\s+/g, " ").trim(), readAs };
+}
+
 /** Words that name food: in a dish name or a cuisine, not only in a restaurant's name (stemmed). */
 function foodWords(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { food?: { at: number; words: Set<string> } };
@@ -378,12 +423,13 @@ function vocabulary(cat: Catalogue): Set<string> {
 
 export async function searchRestaurants(user: SearchUser, input: SearchFilters) {
   const cat = await loadCatalogue();
-  const parsed = interpretQuery(input.query, input);
+  const described = input.query ? readDescriptions(input.query, foodWords(cat)) : { text: input.query, readAs: {} };
+  const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
   // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
-  const corrections: Record<string, string> = {};
+  const corrections: Record<string, string> = { ...described.readAs };
   const qTokens = parsed.tokens.flatMap((t) => {
     const st = stem(t);
     if ([...vocab].some((w) => w === st || (st.length >= 4 && w.startsWith(st)))) return [t];

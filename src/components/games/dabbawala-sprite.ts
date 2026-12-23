@@ -189,10 +189,11 @@ export function drawDabbawala(ctx: CanvasRenderingContext2D, x: number, feetY: n
     shoe(ctx, x + 27, y - 1, 0.1);
     limb(ctx, [[x + 9, y - 10], [x + 14, y - 3], [x + 22, y - 1]]);
     shoe(ctx, x + 22, y + 1);
-    kurta(ctx, x + 1, y - 22, 18, 13);
-    tiffin(ctx, x + 17, y - 19, 0.2);
-    limb(ctx, [[x + 12, y - 18], [x + 19, y - 13]], SKIN, 3.2);
-    head(ctx, x + 7, y - 25, "focus", -0.35);
+    // kept under 30 px tall (the ducking height), so it visibly clears the wires
+    kurta(ctx, x + 1, y - 18, 18, 10);
+    tiffin(ctx, x + 18, y - 15, 0.2);
+    limb(ctx, [[x + 12, y - 15], [x + 19, y - 11]], SKIN, 3.2);
+    head(ctx, x + 6, y - 17, "focus", -0.45);
     return;
   }
   if (pose === "crash") {

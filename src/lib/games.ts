@@ -5,7 +5,7 @@
 
 // ─── Dabba Dash: an endless run through Mumbai (scooties, kaali-peeli cabs, overhead wires) ───
 
-export const DASH = { W: 720, H: 250, GROUND: 220, X: 70, PW: 28, STAND: 52, DUCK: 30, GRAVITY: 2300, JUMP: 780, WIRE_CLEAR: 38 } as const;
+export const DASH = { W: 720, H: 250, GROUND: 220, X: 70, PW: 28, STAND: 52, DUCK: 30, GRAVITY: 2300, JUMP: 780, WIRE_CLEAR: 40 } as const;
 
 /** `look` picks a colour or variant for drawing; it never changes the rules. */
 export type Obstacle = { kind: "scooty" | "taxi" | "wire"; x: number; w: number; h: number; look?: number };
@@ -16,7 +16,7 @@ export const newDash = (): DashState => ({ y: 0, vy: 0, ducking: false, speed: 3
 const SIZES: Record<Obstacle["kind"], { w: number; h: number }> = {
   scooty: { w: 40, h: 30 }, // a parked scooty
   taxi: { w: 78, h: 36 }, // a kaali-peeli cab
-  wire: { w: 16, h: DASH.GROUND - DASH.WIRE_CLEAR }, // overhead wires hanging down to just above a ducking head
+  wire: { w: 36, h: DASH.GROUND - DASH.WIRE_CLEAR }, // cables sagging to just above a ducking head
 };
 
 /** The player's box: y is height above the ground (0 = standing on it). */

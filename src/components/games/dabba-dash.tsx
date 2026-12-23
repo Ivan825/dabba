@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { DASH, dashScore, newDash, stepDash, type DashState } from "@/lib/games";
 import { drawDabbawala } from "./dabbawala-sprite";
-import { CHILLI, HALDI, INK, PAPER, SKY, bestScore, sticker, useCanvasLoop } from "./use-canvas-loop";
+import { HALDI, INK, PAPER, SKY, bestScore, sticker, useCanvasLoop } from "./use-canvas-loop";
 
 /** Dabba Dash: an endless run. Jump parked scooties and kaali-peeli cabs, duck under the wires. */
 export function DabbaDash() {
@@ -99,6 +99,40 @@ export function DabbaDash() {
   );
 }
 
+/**
+ * Low-hanging Mumbai cables strung between two electric poles. The lowest cable sags to exactly
+ * `low` (the height that hits a standing or jumping runner), so what you see is what you hit.
+ */
+function wires(ctx: CanvasRenderingContext2D, x: number, w: number, low: number, ground: number) {
+  const cx = x + w / 2;
+  const half = 64;
+  const top = ground - 118;
+  // the poles, drawn as background scenery the runner passes in front of
+  for (const px of [cx - half, cx + half]) {
+    ctx.fillStyle = "#8a7a68";
+    ctx.fillRect(px - 2.5, top - 6, 5, ground - top + 6);
+    ctx.fillRect(px - 9, top - 2, 18, 3.5);
+  }
+  // four cables; a quadratic curve's lowest point is halfway between its ends and its control point
+  ctx.lineCap = "round";
+  for (let k = 0; k < 4; k++) {
+    const lowest = low - k * 5;
+    const end = top + k * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - half, end);
+    ctx.quadraticCurveTo(cx, 2 * lowest - end, cx + half, end);
+    ctx.lineWidth = k === 0 ? 2.6 : 1.8;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+  }
+  // a tangle hanging off the lowest cable, the way Mumbai wires do
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(cx - 6, low + 1, 5, 2.5, 0.3, 0, Math.PI * 2);
+  ctx.ellipse(cx + 3, low + 2, 4, 2, -0.4, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
 const SCOOTY_COLOURS = ["#2fbf71", "#8ed1fc", "#cc3620", "#ffc83d", "#c6ff3d"];
 
 function scooty(ctx: CanvasRenderingContext2D, x: number, ground: number, w: number, h: number, colour: string) {
@@ -182,17 +216,7 @@ function draw(ctx: CanvasRenderingContext2D, s: DashState, t: number, crashAge: 
         ctx.fill();
       }
     } else {
-      // overhead wires: a pole's cables sagging down to just above a ducking head
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      for (let k = 0; k < 3; k++) {
-        ctx.beginPath();
-        ctx.moveTo(o.x - 30, 8 + k * 6);
-        ctx.quadraticCurveTo(o.x + o.w / 2, o.h + k * 3 - 6, o.x + o.w + 30, 8 + k * 6);
-        ctx.stroke();
-      }
-      ctx.fillStyle = CHILLI;
-      ctx.fillRect(o.x + o.w / 2 - 3, o.h - 10, 6, 6);
+      wires(ctx, o.x, o.w, o.h, GROUND);
     }
   }
   const pose = crashAge !== null ? "crash" : s.y > 0 ? "jump" : s.ducking ? "duck" : "run";

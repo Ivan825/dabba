@@ -309,3 +309,18 @@ describe("time and spice said in chat hold for the whole order", () => {
     expect(decideStatedFit({ ...dish, etaMinutes: 25, spiceLevel: 4 }, { maxEtaMinutes: 30, minSpice: 4 }).allow).toBe(true);
   });
 });
+
+describe("Genie can't say it added something when nothing was added", () => {
+  it("flags 'added to your cart' in English, Hinglish and Hindi when no add happened and the cart is empty", () => {
+    for (const r of ["I've added the Masala Dosa to your cart.", "Done! It's now in your dabba.", "Maine aapke cart mein daal diya.", "मैंने आपके कार्ट में डाल दिया है।"]) {
+      expect(replyContradictions(r, { placed: false, cancelled: false, added: false }), r).toEqual([{ kind: "added" }]);
+    }
+  });
+  it("is fine when something was added, when it's a question or a promise, or when the fact isn't known", () => {
+    expect(replyContradictions("I've added the Masala Dosa to your cart.", { placed: false, cancelled: false, added: true })).toEqual([]);
+    expect(replyContradictions("Shall I add it to your cart?", { placed: false, cancelled: false, added: false })).toEqual([]);
+    expect(replyContradictions("I'll add it to your cart once you say yes.", { placed: false, cancelled: false, added: false })).toEqual([]);
+    expect(replyContradictions("Nothing has been added to your cart yet.", { placed: false, cancelled: false, added: false })).toEqual([]);
+    expect(replyContradictions("I've added the Masala Dosa to your cart.", { placed: false, cancelled: false })).toEqual([]);
+  });
+});

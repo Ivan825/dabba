@@ -16,6 +16,13 @@ for (const path of ["/", "/login", "/connect", "/safety", "/verify"]) {
     return "200";
   });
 }
+// Genie's model answers (one tiny call, cached 30 minutes by the server).
+check("Genie's model answers", async () => {
+  const h = await (await fetch(`${BASE}/api/health?model=1`)).json();
+  if (!h.genie) return "skipped: no model configured";
+  ok(h.model_ok, `model did not answer: ${h.model_error ?? "unknown"}`);
+  return `ok${h.cached ? " (cached)" : ` in ${h.model_ms} ms`}`;
+});
 // The link-preview image the pages point at (a missing one shows a blank card when the link is shared).
 check("link preview image", async () => {
   const page = await (await fetch(BASE + "/")).text();

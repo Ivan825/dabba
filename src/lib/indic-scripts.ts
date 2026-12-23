@@ -122,6 +122,7 @@ export const DEVANAGARI_EXTRA: Record<string, string> = {
   "शेंगदाणे": "moongphali", "शेंगदाणा": "moongphali", "बदाम": "nuts", "अंडी": "ande", "कोळंबी": "jhinga", "मासे": "machhli",
   "करा": "karo", "द्या": "do", "गर्नुहोस्": "karo",
   "गुना": "guna", "दुगना": "dugna", "दुगुना": "dugna", "दोगुना": "do guna",
+  "डाल": "daal", "जोड़": "jod", "कार्ट": "cart", "डब्बा": "dabba", "डब्बे": "dabba",
 };
 
 /** The words added to Bengali script for Assamese. */

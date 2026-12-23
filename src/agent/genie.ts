@@ -588,9 +588,12 @@ export async function runGenieTurn(opts: {
   // 5. Check the reply against what actually happened: no claim of an order placed or cancelled
   // unless code did it this turn.
   const unchecked = uncheckedAllergens([...actor.allergens, ...(limits.avoidAllergens ?? []), ...actor.household.flatMap((m) => m.allergens)])?.allergens ?? [];
+  // "Added to your cart" is backed by an add this turn, or by anything already in the cart.
+  const added = toolCalls.some((c) => c.name === "add_to_cart" && c.ok) || (await viewCart(actor)).items.length > 0;
   const contradictions = replyContradictions(finalText, {
     placed: !!placedOrderId,
     cancelled: cancelledThisTurn,
+    added,
     unchecked,
     ...(pending && !placedOrderId ? { previewTotal: pending.total } : {}),
     knownDishes: await knownDishNames(),
@@ -688,6 +691,8 @@ function correction(c: Contradiction): string {
       return "Correction: no order has been placed. Orders are only placed after you confirm the preview.";
     case "cancelled":
       return "Correction: nothing was cancelled. Ask Genie to cancel, or use Cancel on the order.";
+    case "added":
+      return "Correction: nothing was added. Your dabba is empty; ask Genie to add the dish, or tap Add on a card.";
     case "unchecked_free":
       return `Correction: Twiggy's menu data doesn't record ${c.allergen}, so no dish can be called ${c.allergen}-free here. Please check with the restaurant.`;
     case "total":

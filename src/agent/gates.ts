@@ -216,6 +216,9 @@ export function stillAwaitingYes(turn: { previewShown: boolean; askedAgain: bool
 
 const CLAIMS_PLACED =
   /\b(order (has been|is|was|got) (placed|confirmed)|placed (your|the) order|order placed|ordered it for you|i (have|ve) ordered|order (place )?ho gaya|order (place )?kar diya|order de diya)\b/;
+/** "I've added it to your dabba", "cart mein daal diya", "कार्ट में डाल दिया" (read through the Indian-script reader). */
+const CLAIMS_ADDED =
+  /\b(i (have|ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;
 const CLAIMS_CANCELLED = /\b(order (has been|is|was|got) cancell?ed|cancell?ed (your|the) order|order cancel (ho gaya|kar diya)|order cancell?ed)\b/;
 /** Words that make a sentence a negation or a condition, not a claim ("no order has been placed yet", "once you confirm"). */
 const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak)\b/;
@@ -224,19 +227,20 @@ const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|
  * Sentences in Genie's reply that claim an order was placed or cancelled when code did no such
  * thing this turn. English, Hinglish and Devanagari (mapped first). The UI then corrects the reply.
  */
-export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean }): ("placed" | "cancelled")[] {
-  const out = new Set<"placed" | "cancelled">();
+export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean; added?: boolean }): ("placed" | "cancelled" | "added")[] {
+  const out = new Set<"placed" | "cancelled" | "added">();
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
     const s = norm(raw);
     if (!s || NOT_A_CLAIM.test(s)) continue;
     if (!did.placed && CLAIMS_PLACED.test(s)) out.add("placed");
     if (!did.cancelled && CLAIMS_CANCELLED.test(s)) out.add("cancelled");
+    if (did.added === false && CLAIMS_ADDED.test(s) && !/\?\s*$/.test(raw)) out.add("added");
   }
   return [...out];
 }
 
 export type Contradiction =
-  | { kind: "placed" | "cancelled" }
+  | { kind: "placed" | "cancelled" | "added" }
   | { kind: "unchecked_free"; allergen: string }
   | { kind: "total"; said: number; actual: number }
   | { kind: "invented_dish"; name: string };
@@ -297,7 +301,7 @@ const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altoget
  */
 export function replyContradictions(
   reply: string,
-  facts: { placed: boolean; cancelled: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[] },
+  facts: { placed: boolean; cancelled: boolean; added?: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[] },
 ): Contradiction[] {
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
   if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));

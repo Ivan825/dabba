@@ -148,6 +148,13 @@
       "when": 1798044216931,
       "tag": "0020_narrow_spiral",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798045811411,
+      "tag": "0021_stale_callisto",
+      "breakpoints": true
     }
   ]
 }

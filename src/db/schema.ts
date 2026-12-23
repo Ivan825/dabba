@@ -628,3 +628,11 @@ export const uiTranslations = pgTable(
   },
   (t) => [primaryKey({ columns: [t.lang, t.sourceHash] }), index("ui_translations_created_idx").on(t.createdAt)],
 );
+
+/** Wrong passwords per email (sha256 of the address, never the address): five in 15 minutes lock it for 15. */
+export const loginFailures = pgTable("login_failures", {
+  emailHash: text("email_hash").primaryKey(),
+  failures: integer("failures").notNull().default(0),
+  firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});

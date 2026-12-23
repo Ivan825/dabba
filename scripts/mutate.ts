@@ -96,6 +96,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "\"Double it\" doubles the line in the cart, never a bare \"double\"", file: "src/agent/gates.ts", find: "  if (!(current >= 1) || !DOUBLING.test(message)) return undefined;", replace: "  if (!(current >= 1)) return undefined;" },
   { guard: "A dish from another kitchen waits when the named restaurant can't take the order", file: "src/agent/gates.ts", find: '  if (!n || n.status === "ok" || n.restaurant_id === restaurantId) return undefined;', replace: "  if (true) return undefined;" },
   { guard: "Search says when a named restaurant can't take the order", file: "src/lib/commerce/catalogue.ts", find: '    named && namedStatus !== "ok"', replace: "    false" },
+  { guard: "A false \"added to your cart\" is corrected", file: "src/agent/gates.ts", find: '    if (did.added === false && CLAIMS_ADDED.test(s) && !/\\?\\s*$/.test(raw)) out.add("added");', replace: "    void 0;" },
+  { guard: "Five wrong passwords lock the email, across instances", file: "src/lib/login-guard.ts", find: "  const lockedUntil = failures >= MAX_FAILURES ? new Date(now.getTime() + WINDOW_MS) : null;", replace: "  const lockedUntil = null;" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

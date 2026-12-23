@@ -1,4 +1,6 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { count } from "drizzle-orm";
+import { GENIE_MODEL } from "@/agent/genie";
 import { db, schema } from "@/db";
 import { json } from "@/lib/http";
 
@@ -9,7 +11,9 @@ import { json } from "@/lib/http";
  */
 export async function GET(req: Request) {
   const base = { ok: true, genie: !!process.env.ANTHROPIC_API_KEY, version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev" };
-  if (new URL(req.url).searchParams.get("deep") !== "1") return json(base);
+  const params = new URL(req.url).searchParams;
+  if (params.get("model") === "1") return json({ ...base, ...(await modelProbe()) });
+  if (params.get("deep") !== "1") return json(base);
   const started = Date.now();
   try {
     const [[r], [d]] = await Promise.all([db.select({ n: count() }).from(schema.restaurants), db.select({ n: count() }).from(schema.dishes)]);
@@ -27,5 +31,32 @@ function dbPlace() {
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "";
   const db_region = url.match(/\.((?:[a-z]+-)?[a-z]{2}-[a-z]+-\d)\.aws\.neon\.tech/)?.[1] ?? (/localhost|127\.0\.0\.1/.test(url) ? "local" : "unknown");
   return { db_region, function_region: process.env.VERCEL_REGION ?? "local" };
+}
+
+/**
+ * `?model=1`: does Genie's model answer right now? One tiny call, kept for 30 minutes per
+ * instance, so the daily live check (and anyone polling) learns of an outage before a visitor does,
+ * without running up cost.
+ */
+const PROBE_TTL_MS = 30 * 60_000;
+const g = globalThis as unknown as { modelProbe?: { at: number; result: { model_ok: boolean; model_ms?: number; model_error?: string } } };
+async function modelProbe() {
+  if (!process.env.ANTHROPIC_API_KEY) return { model_ok: false, model_error: "no API key" };
+  if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };
+  const started = Date.now();
+  let result: { model_ok: boolean; model_ms?: number; model_error?: string };
+  try {
+    const msg = await new Anthropic({ timeout: 20_000, maxRetries: 0 }).messages.create({
+      model: GENIE_MODEL,
+      max_tokens: 64,
+      output_config: { effort: "low" },
+      messages: [{ role: "user", content: "Reply with the single word: ok" }],
+    });
+    result = { model_ok: msg.stop_reason !== "refusal" && msg.content.some((b) => b.type === "text"), model_ms: Date.now() - started };
+  } catch (e) {
+    result = { model_ok: false, model_error: (e as Error).name };
+  }
+  g.modelProbe = { at: Date.now(), result };
+  return { ...result, cached: false, checked_at: new Date(g.modelProbe.at).toISOString() };
 }
 

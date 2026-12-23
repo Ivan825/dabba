@@ -378,6 +378,7 @@ export function GenieChat(props: ChatProps) {
                       live={livePreview === it.id && !busy}
                       onYes={() => send("Yes, place it", { confirms: it.preview.confirmation_id })}
                       onChange={() => inputRef.current?.focus()}
+                      onAgain={() => send("Please preview my order again")}
                     />
                   </div>
                 );

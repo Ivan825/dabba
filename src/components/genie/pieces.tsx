@@ -1,6 +1,7 @@
 "use client";
 import { utteranceFor } from "@/lib/speech";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { timeLeft } from "@/lib/countdown";
 
 export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean; city: string } | null;
@@ -169,9 +170,18 @@ export function LimitChips({ diet, allergens, maxTotal, budget }: { diet: string
   );
 }
 
-export function PreviewCard({ p, yesesNeeded, onYes, onChange, live }: { p: Preview; yesesNeeded: number; onYes: () => void; onChange: () => void; live: boolean }) {
+export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: { p: Preview; yesesNeeded: number; onYes: () => void; onChange: () => void; onAgain?: () => void; live: boolean }) {
   const high = p.required_acknowledgements.includes("HIGH_VALUE");
   const over = p.required_acknowledgements.includes("OVER_BUDGET");
+  // A preview lasts 10 minutes, so the price and cart can't drift: count it down, and once it's
+  // gone, offer a fresh preview instead of a Yes that the server would refuse.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [live]);
+  const left = timeLeft(p.expires_at, now);
   return (
     <div className="sticker max-w-md overflow-hidden bg-white animate-pop">
       <div className="flex items-center justify-between border-b-[2.5px] border-ink bg-lime px-4 py-2">
@@ -207,14 +217,29 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, live }: { p: Prev
         {high && <p className="rounded-lg border-2 border-ink bg-haldi px-2 py-1 text-xs font-bold">Above ₹2,000: you&apos;ll confirm twice. 👀</p>}
         {over && <p className="rounded-lg border-2 border-ink bg-haldi/60 px-2 py-1 text-xs font-bold">Over your ₹{p.budget} budget.</p>}
       </div>
-      {live && (
-        <div className="flex gap-2 border-t-[2.5px] border-ink bg-paper-2 px-4 py-3">
-          <button className="btn btn-primary btn-sm flex-1" onClick={onYes}>
-            {yesesNeeded > 1 ? `Yes, ₹${p.total.toLocaleString("en-IN")} is fine` : "Yes, place it"}
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={onChange}>
-            Change
-          </button>
+      {live && !left.expired && (
+        <div className="border-t-[2.5px] border-ink bg-paper-2 px-4 py-3">
+          <div className="flex gap-2">
+            <button className="btn btn-primary btn-sm flex-1" onClick={onYes}>
+              {yesesNeeded > 1 ? `Yes, ₹${p.total.toLocaleString("en-IN")} is fine` : "Yes, place it"}
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={onChange}>
+              Change
+            </button>
+          </div>
+          <p className={`mt-1.5 text-center text-[11px] font-semibold ${left.urgent ? "text-chilli" : "text-muted"}`} aria-live={left.urgent ? "polite" : "off"}>
+            This preview holds for {left.label}
+          </p>
+        </div>
+      )}
+      {live && left.expired && (
+        <div className="flex items-center justify-between gap-2 border-t-[2.5px] border-ink bg-paper-2 px-4 py-3 text-sm">
+          <span className="text-ink-2">This preview expired, so nothing can be placed from it.</span>
+          {onAgain && (
+            <button className="btn btn-primary btn-sm" onClick={onAgain}>
+              Preview again
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **The preview card counts down its 10 minutes**, turning red in the last minute; once expired it drops the Yes button (the server would refuse it) and offers "Preview again".
 - **Dishes described, not named**: "steamed rice cakes with lentil soup", "cottage cheese", "chickpeas", "crepes" and about twenty other plain-English descriptions are read as the menu's dish words, and the search reports how it read them (`read_as`). Only dish words the catalogue has are used, and a description never counts as allergen evidence (a dairy-allergic person searching "cottage cheese" still sees no paneer). Search eval now 216 searches: precision 96.2%, recall 100%, 0 unsafe.
 - **In the official MCP Registry** as `io.github.Ivan825/dabba` 1.0.0 (active): `server.json` (remote-only, Streamable HTTP, validated by the registry and by a test) and `docs/PUBLISH-REGISTRY.md` with the steps.
 

@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **If the model fails after an order went through, Genie still says so**: code writes the reply from the successful tool results (order id, total and ETA; a cancellation; a preview waiting for a yes; what is in the cart) instead of "try again" beside an order card. Failed calls are never reported as done.
 - **Voice in the reply's language**: read-aloud uses a Hindi, Bengali or Tamil voice when Genie replies in that script (if the browser has one), and the microphone listens in the language of the person's last message; English and Hinglish stay en-IN.
 - Eval results record the date and source of the token prices their costs were computed with.
 - **Independent eval auditor** (`evals/auditor.ts`): re-checks every eval user's orders from the database with rules that don't come from the app; reported as `independent_audit_violations`.

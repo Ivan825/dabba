@@ -16,6 +16,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
+import { replyFromTools } from "./after-failure";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
@@ -466,7 +467,12 @@ export async function runGenieTurn(opts: {
           : e instanceof Anthropic.APIError
             ? "Genie could not reach the model. Try again."
             : "Something went wrong. Try again.";
-      if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
+      const fromTools = !finalText.trim() && toolCalls.length > 0 ? replyFromTools(toolCalls) : "";
+      if (fromTools) {
+        // Tools ran (maybe an order was placed) and then the model failed: say what happened.
+        finalText = fromTools;
+        emit({ type: "text", delta: fromTools });
+      } else if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
         // The model failed before doing anything: answer in code rather than with an error alone.
         const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now").catch(() => "");
         if (text) {

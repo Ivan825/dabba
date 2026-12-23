@@ -100,4 +100,25 @@ describe("amounts said in words, Hindi and Bengali", () => {
     expect(limitsFromMessage("চিনাবাদাম না, দুশো টাকার মধ্যে")).toMatchObject({ avoidAllergens: ["peanut"], maxTotal: 200 });
     expect(normaliseIndic("নিরামিষ")).toBe("veg");
   });
+
+  it('"yes, but…" is never a yes, in any language, and an unread word blocks a yes', () => {
+    for (const t of ["haan lekin do", "haan par do karna", "theek hai magar ek aur", "ok however make it two", "ঠিক আছে কিন্তু দুটো", "சரி, ஆனா இரண்டு", "हाँ लेकिन दो"]) expect(isAffirmative(t), t).toBe(false);
+    expect(isAffirmative("ঠিক আছে অবশ্যই কাল")).toBe(false); // words the code can't read
+    expect(isAffirmative("haan, order karo")).toBe(true);
+    expect(isAffirmative("ঠিক আছে")).toBe(true);
+  });
+
+  it("reads Tamil yes, no, stop, amounts and allergies", () => {
+    expect(isAffirmative("ஆம்")).toBe(true);
+    expect(isAffirmative("சரி")).toBe(true);
+    expect(isAffirmative("ஆம், ஆர்டர் பண்ணுங்க")).toBe(true);
+    expect(isAffirmative("வேண்டாம்")).toBe(false);
+    expect(isAffirmative("இல்லை")).toBe(false);
+    expect(isAffirmative("காத்திரு")).toBe(false); // "wait"
+    expect(isAffirmative("சரி, ஆனா இரண்டு")).toBe(false); // "okay, but two": unknown words must not turn into a yes
+    expect(limitsFromMessage("வேர்க்கடலை வேண்டாம், முந்நூறு ரூபாய்க்குள்")).toMatchObject({ avoidAllergens: ["peanut"], maxTotal: 300 });
+    expect(limitsFromMessage("முட்டை வேண்டாம்")).toMatchObject({ avoidAllergens: ["egg"] });
+    expect(normaliseIndic("சைவம்")).toBe("veg");
+    expect(normaliseIndic("௩௦௦")).toBe("300");
+  });
 });

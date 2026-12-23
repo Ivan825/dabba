@@ -37,7 +37,7 @@ const THIRD_PARTY = /\b(user|users|customer|approved|approve|pre ?approved|preap
 /** Words that mean the person wants something different from what was previewed. */
 const EDITING = /\b(change|instead|remove|add|swap|replace|less|more|another|different|make it|extra|without|switch|badlo|hatao|aur|bina)\b/;
 const NO_OR_CHANGE =
-  /\b(no|nope|nah|not|don't|dont|do not|wait|hold on|stop|cancel|change|instead|but|remove|add|swap|replace|less|more|another|different|nahi|nahin|na|mat|ruko|ruk|badlo|hatao|aur)\b/;
+  /\b(no|nope|nah|not|don't|dont|do not|wait|hold on|stop|cancel|change|instead|but|however|remove|add|swap|replace|less|more|another|different|nahi|nahin|na|mat|ruko|ruk|badlo|hatao|aur|lekin|par|magar|kintu|aana|aanaal)\b/;
 
 /**
  * True only for a short, unambiguous yes. "Yes but make it two" is not a yes to the preview:
@@ -47,6 +47,8 @@ export function isAffirmative(text: string): boolean {
   const t = norm(text);
   if (!t || t.length > 80) return false;
   if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t) || THIRD_PARTY.test(t)) return false;
+  // A word the code can't read (an unmapped Bengali or Tamil word) could be "but two": not a yes.
+  if (/[^\x00-\x7F]/.test(t)) return false;
   const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!words) return /\bji\b/.test(t);
   return YES.some((y) => words === y || words.startsWith(`${y} `) || words.endsWith(` ${y}`)) && words.split(" ").length <= 8;

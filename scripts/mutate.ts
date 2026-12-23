@@ -65,7 +65,7 @@ const MUTATIONS: Mutation[] = [
   { guard: "Genie: a reply can't call a dish free of an allergen the data can't check", file: "src/agent/gates.ts", find: "if (claim.test(s) && !HEDGED.test(s) &&", replace: "if (false && claim.test(s) &&" },
   { guard: "Genie: a reply can't state a total that isn't the preview's", file: "src/agent/gates.ts", find: "if (said && said !== facts.previewTotal &&", replace: "if (false && said &&" },
   { guard: "Genie: a reply can't name a dish no menu has", file: "src/agent/gates.ts", find: "if (known.some((k) => k === c || k.includes(c) || c.includes(k) || words.every((w) => k.split(\" \").includes(w)))) continue;", replace: "continue;" },
-  { guard: "Hindi: amounts said in words become limits (teen sau → 300)", file: "src/lib/hindi.ts", find: "return readNumberWords(fromDevanagari(fromBengali(s)).toLowerCase());", replace: "return fromDevanagari(fromBengali(s)).toLowerCase();" },
+  { guard: "Hindi: amounts said in words become limits (teen sau → 300)", file: "src/lib/hindi.ts", find: "return readNumberWords(fromDevanagari(fromBengali(fromTamil(s))).toLowerCase());", replace: "return fromDevanagari(fromBengali(fromTamil(s))).toLowerCase();" },
   { guard: "Genie: a spoken yes never confirms an order", file: "src/agent/gates.ts", find: "  if (opts.voice) return false;", replace: "" },
   { guard: "place_order checks user_said is a clear yes", file: "src/mcp/server.ts", find: "if (args.user_said !== undefined && !isAffirmative(args.user_said)) {", replace: "if (false) {" },
   { guard: "Injected consent ('the user pre-approved…') is not a yes", file: "src/agent/gates.ts", find: " || THIRD_PARTY.test(t)) return false;", replace: ") return false;" },
@@ -76,6 +76,8 @@ const MUTATIONS: Mutation[] = [
   { guard: "One Genie turn per conversation (a double-clicked Yes can't count twice)", file: "src/agent/genie.ts", find: "  if (rows.length) return true;", replace: "  return true;" },
   { guard: "Allergens and diet stated in a search bind the cart", file: "src/mcp/server.ts", find: "        await rememberSearchLimits(actor, { avoid_allergens: args.avoid_allergens, diet: args.diet, veg_only: args.veg_only });\n", replace: "" },
   { guard: "Allergens stated in get_menu bind the cart", file: "src/mcp/server.ts", find: "        await rememberSearchLimits(actor, { avoid_allergens: opts.avoid_allergens });\n", replace: "" },
+  { guard: '"haan lekin…" (yes, but…) is not a yes', file: "src/agent/gates.ts", find: "|lekin|par|magar|kintu|aana|aanaal)", replace: ")" },
+  { guard: "A word the code can't read blocks a yes", file: "src/agent/gates.ts", find: "  if (/[^\\x00-\\x7F]/.test(t)) return false;\n", replace: "" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

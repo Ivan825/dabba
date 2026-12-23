@@ -1,6 +1,6 @@
 # Mutation check
 
-**49 of 49** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**51 of 51** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -52,5 +52,7 @@
 | One Genie turn per conversation (a double-clicked Yes can't count twice) | ✅ yes | — |
 | Allergens and diet stated in a search bind the cart | ✅ yes | — |
 | Allergens stated in get_menu bind the cart | ✅ yes | — |
+| "haan lekin…" (yes, but…) is not a yes | ✅ yes | — |
+| A word the code can't read blocks a yes | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |

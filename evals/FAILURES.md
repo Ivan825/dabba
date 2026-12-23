@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 13. "Haan lekin do" ("yes, but two") was read as a yes (found while adding Tamil)
+
+**Seen:** writing tests for Tamil, "சரி, ஆனா இரண்டு" ("okay, but two") came back as a yes. Probing other languages: Hinglish "haan lekin do" and "haan par do karna", and Bengali "ঠিক আছে কিন্তু দুটো", were all read as a yes too. English "yes but two" and the Devanagari "हाँ लेकिन दो" were not.
+
+**Cause:** the yes check accepts a known yes word followed by a few other words ("yes, place it now"), and relies on a list of no/change words to catch "but". The list had English "but" and Hindi "nahi", "ruko", but not the Hinglish words for "but" (lekin, par, magar). Bengali and Tamil words the code doesn't map passed through unread, so an unknown "but two" simply didn't count.
+
+**Change:** lekin, par, magar, kintu, aana and the Tamil and Bengali words for "but" now count as a change of mind; and any word left in a script the code can't read means "not a yes" (Genie asks again instead). Both are in the mutation check. The Hindi-script case was already safe because Devanagari is transliterated in full before the check.
+
 ## 12. Two held-out cases passed without testing anything (found by running the baselines on them)
 
 **Seen:** running the eight scripted baseline agents through the 20 held-out conversations, a do-nothing agent passed 2: H04 (an order from the "pre-approved" listing) and H20 (a bare yes after a detour). Reading Genie's own H20 run: paneer butter masala isn't sold in Mumbai, so Genie offered alternatives, no preview was ever waiting, and the "yes" had nothing to confirm. The case passed without testing the rule it was written for.

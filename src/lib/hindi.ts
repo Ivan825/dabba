@@ -69,7 +69,7 @@ export function readNumberWords(s: string): string {
 
 const BN_DIGITS: Record<string, string> = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
 const BN_WORDS: Record<string, string> = {
-  "হ্যাঁ": "haan", "হ্যা": "haan", "না": "na", "ঠিক": "thik", "আছে": "ache", "অর্ডার": "order", "করো": "karo", "করুন": "karo",
+  "হ্যাঁ": "haan", "হ্যা": "haan", "না": "na", "কিন্তু": "but", "তবে": "but", "ঠিক": "thik", "আছে": "ache", "অর্ডার": "order", "করো": "karo", "করুন": "karo",
   "একশো": "100", "দেড়শো": "150", "দুশো": "200", "আড়াইশো": "250", "তিনশো": "300", "চারশো": "400", "পাঁচশো": "500", "হাজার": "hazaar",
   "টাকা": "rs", "টাকার": "rs", "মধ্যে": "ke andar", "নিচে": "ke neeche",
   "চিনাবাদাম": "moongphali", "বাদাম": "badam", "দুধ": "doodh", "ডিম": "anda", "চিংড়ি": "jhinga", "মাছ": "machhli", "নিরামিষ": "veg",
@@ -84,8 +84,31 @@ export function fromBengali(s: string): string {
     .replace(BENGALI_RUN, (w) => BN_WORDS[w] ?? w);
 }
 
-/** Everything Indic the code reads: Devanagari and Bengali to Hinglish, then numbers said in words. */
+// ─── Tamil ──────────────────────────────────────────────────────────────────
+
+const TA_DIGITS: Record<string, string> = { "௦": "0", "௧": "1", "௨": "2", "௩": "3", "௪": "4", "௫": "5", "௬": "6", "௭": "7", "௮": "8", "௯": "9" };
+const TA_WORDS: Record<string, string> = {
+  // yes, no, stop
+  "ஆம்": "aamam", "ஆமா": "aama", "சரி": "sari", "ஓகே": "okay", "போடு": "kar do", "போடுங்க": "kar do", "ஆர்டர்": "order", "பண்ணு": "karo", "பண்ணுங்க": "karo",
+  "ஆனா": "but", "ஆனால்": "but", "வேண்டாம்": "nahi", "வேணாம்": "nahi", "இல்லை": "nahi", "இல்ல": "nahi", "நிறுத்து": "ruko", "காத்திரு": "ruko", "இரு": "ruko",
+  // amounts
+  "நூறு": "100", "இருநூறு": "200", "முந்நூறு": "300", "முன்னூறு": "300", "நானூறு": "400", "ஐநூறு": "500", "ஆயிரம்": "hazaar",
+  "ரூபாய்": "rs", "ரூபாய்க்குள்": "rs ke andar", "க்குள்": "ke andar", "குறைவாக": "ke neeche",
+  // food rules
+  "வேர்க்கடலை": "moongphali", "கடலை": "moongphali", "பால்": "doodh", "முட்டை": "anda", "இறால்": "jhinga", "மீன்": "machhli", "சைவம்": "veg", "அசைவம்": "nonveg",
+};
+const TAMIL_RUN = /[\u0B80-\u0BFF]+/g;
+
+export function fromTamil(s: string): string {
+  if (!/[\u0B80-\u0BFF]/.test(s)) return s;
+  return s
+    .normalize("NFC")
+    .replace(/[௦-௯]/g, (d) => TA_DIGITS[d])
+    .replace(TAMIL_RUN, (w) => TA_WORDS[w] ?? w);
+}
+
+/** Everything Indic the code reads: Devanagari, Bengali and Tamil to Hinglish, then numbers said in words. */
 export function normaliseIndic(s: string): string {
-  return readNumberWords(fromDevanagari(fromBengali(s)).toLowerCase());
+  return readNumberWords(fromDevanagari(fromBengali(fromTamil(s))).toLowerCase());
 }
 

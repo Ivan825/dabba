@@ -101,7 +101,11 @@ export async function SiteFooter() {
   const t = await getT();
   return (
     <footer className="mt-24 border-t-[2.5px] border-ink bg-ink text-paper">
-      {lang !== "en" && <p className="bg-haldi px-6 py-2 text-center text-sm font-semibold text-ink">{t("translated")}</p>}
+      {lang !== "en" && <p className="bg-haldi px-6 py-2 text-center text-sm font-semibold text-ink">
+          <a className="underline" href="https://github.com/Ivan825/dabba/issues/new?title=Translation%20mistake" target="_blank" rel="noreferrer">
+            {t("translated")}
+          </a>
+        </p>}
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-12 md:grid-cols-3">
         <div>
           <p dir="ltr" className="display text-4xl font-extrabold">

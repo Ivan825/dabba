@@ -4,6 +4,7 @@
  * non-sensitive fields are summarised (a search query, a dish id, a total), never the address or
  * free text, and entries are kept for 7 days.
  */
+import { inr } from "@/lib/money";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Actor } from "./users";
@@ -23,9 +24,9 @@ export function summarise(tool: string, args: Args, result: Args | undefined): s
       return [str(args.dish_id), args.quantity ? `×${Number(args.quantity)}` : "", args.for_member ? `for ${str(args.for_member, 20)}` : ""].filter(Boolean).join(" ");
     case "preview_order":
     case "view_cart":
-      return typeof r.total === "number" ? `₹${r.total}` : "";
+      return typeof r.total === "number" ? `${inr(r.total)}` : "";
     case "place_order":
-      return [typeof r.order_id === "string" ? r.order_id : "", typeof r.total === "number" ? `₹${r.total}` : ""].filter(Boolean).join(" ");
+      return [typeof r.order_id === "string" ? r.order_id : "", typeof r.total === "number" ? `${inr(r.total)}` : ""].filter(Boolean).join(" ");
     case "track_order":
     case "cancel_order":
       return str(args.order_id) ?? str(r.order_id) ?? "";
@@ -34,13 +35,13 @@ export function summarise(tool: string, args: Args, result: Args | undefined): s
   }
 }
 
-export async function logToolCall(actor: Actor, tool: string, args: Args, outcome: { ok: boolean; result?: Args; errorCode?: string; ms: number }) {
+export async function logToolCall(actor: Actor, tool: string, args: Args, outcome: { ok: boolean; result?: Args; errorCode?: string; ms: number; note?: string }) {
   try {
     await db.insert(schema.toolCalls).values({
       userId: actor.id,
       via: actor.delegation?.label ?? "Genie",
       tool,
-      summary: summarise(tool, args, outcome.result).slice(0, 120),
+      summary: (outcome.note ?? summarise(tool, args, outcome.result)).slice(0, 120),
       ok: outcome.ok,
       errorCode: outcome.errorCode?.slice(0, 40) ?? null,
       ms: Math.round(outcome.ms),

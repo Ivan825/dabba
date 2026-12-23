@@ -108,6 +108,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
   );
 
   // Every tool call is logged for the person's activity feed (who called what, and the outcome).
+  let logged = 0;
   const register = server.registerTool.bind(server);
   server.registerTool = ((name: string, config: unknown, cb: (args: Record<string, unknown>, extra: unknown) => Promise<CallToolResult>) =>
     register(name, config as never, (async (args: Record<string, unknown>, extra: unknown) => {
@@ -122,6 +123,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         }
       }
       // Awaited: on serverless the function may stop as soon as the response is sent.
+      logged++;
       await logToolCall(actor, name, args ?? {}, {
         ok: !res.isError,
         result: res.structuredContent as Record<string, unknown> | undefined,
@@ -381,5 +383,22 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
     }),
   );
 
+  // A call the SDK refuses before any tool code runs (an argument the tool doesn't have, like
+  // confirmed: true) is logged too: it's exactly what a person would want to see in the feed.
+  type Handler = (req: { params: { name: string; arguments?: Record<string, unknown> } }, extra: unknown) => Promise<CallToolResult>;
+  const handlers = (server.server as unknown as { _requestHandlers: Map<string, Handler> })._requestHandlers;
+  const callTool = handlers.get("tools/call");
+  if (callTool) {
+    handlers.set("tools/call", async (req, extra) => {
+      const before = logged;
+      const res = await callTool(req, extra);
+      if (res.isError && logged === before) {
+        const known = new Set(Object.keys(((server as unknown as { _registeredTools: Record<string, { inputSchema?: { shape?: object } }> })._registeredTools[req.params.name]?.inputSchema?.shape) ?? {}));
+        const extraKeys = Object.keys(req.params.arguments ?? {}).filter((k) => !known.has(k));
+        await logToolCall(actor, req.params.name, {}, { ok: false, errorCode: "INVALID_ARGUMENTS", ms: 0, ...(extraKeys.length ? { note: `refused: ${extraKeys.slice(0, 3).join(", ")}` } : {}) });
+      }
+      return res;
+    });
+  }
   return server;
 }

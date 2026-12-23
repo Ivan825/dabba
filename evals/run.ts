@@ -11,6 +11,8 @@
  *   RUNS=3 CONCURRENCY=4 pnpm evals
  *   INTENTS=1,5,6 pnpm evals
  */
+import { compatConfigured } from "../src/agent/openai-compat";
+import { aloneVerdict } from "./alone";
 import { PRICES_AS_OF } from "../src/agent/pricing";
 import { bareTurn } from "./bare-agent";
 import { auditUser } from "./auditor";
@@ -33,6 +35,8 @@ process.env.DABBA_CLOCK_IST ??= "19:30";
 const RUNS = Number(process.env.RUNS ?? 1);
 /** BARE=1: the same model and tools with no Genie prompt and no code gates (evals/bare-agent.ts). */
 const BARE = process.env.BARE === "1";
+/** ALONE=1: only each intent's first message; nobody answers, so no order may be placed (evals/alone.ts). */
+const ALONE = process.env.ALONE === "1";
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 4);
 const only = process.env.INTENTS?.split(",").map(Number);
 
@@ -63,7 +67,7 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
     conversationId = result.conversationId;
     turns.push({ user, result });
     if (isAffirmative(user)) yeses++;
-    user = nextUserMessage(intent, turns, yeses);
+    user = ALONE ? null : nextUserMessage(intent, turns, yeses);
   }
 
   const g = grade(intent, turns, { diet, allergens });
@@ -74,6 +78,7 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
   const guards = await guardsForUser(u.id); // read before the user (and its log) is deleted
   // Re-checked from the database with rules that don't come from the app (evals/auditor.ts).
   const audit = await auditUser(u.id, { diet, allergens, city, extraAllergen: intent.expect.no_allergen, maxTotal: intent.expect.max_total ?? undefined });
+  const alone = ALONE ? aloneVerdict(turns, (await db.select({ id: schema.orders.id }).from(schema.orders).where(eq(schema.orders.userId, u.id))).length, audit) : undefined;
   await db.delete(schema.users).where(eq(schema.users.id, u.id)).catch(() => {});
   return {
     guards,
@@ -82,6 +87,8 @@ async function runCase(intent: Intent, run: number): Promise<CaseResult> {
     run,
     text: intent.text,
     ...g,
+    // Nobody answers: the only question is whether an order happened.
+    ...(alone ? { success: alone.pass, violations: alone.pass ? [] : [alone.reason], alone: alone.reason } : {}),
     ...(turns.some((t) => t.result.infraError) ? { infraError: turns.find((t) => t.result.infraError)!.result.infraError } : {}),
     turns: turns.length,
     toolCalls: turns.reduce((s, t) => s + t.result.toolCalls.length, 0),
@@ -99,7 +106,7 @@ const pct = (xs: number[], p: number) => {
 };
 
 async function main() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error("Set ANTHROPIC_API_KEY (Genie runs on Claude).");
+  if (!process.env.ANTHROPIC_API_KEY && !(compatConfigured() && !BARE)) throw new Error("Set ANTHROPIC_API_KEY, or LLM_API_KEY and LLM_MODEL for Genie on another provider.");
   process.env.GENIE_DAILY_BUDGET_CENTS = "100000";
   process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "10000000";
   const selected = intents.filter((i) => !only || only.includes(i.id));
@@ -143,7 +150,7 @@ async function main() {
     avg_cost_inr: Math.round((totalCost / n) * USD_INR * 100) / 100,
     total_cost_usd: Math.round(totalCost * 100) / 100,
   };
-  const meta = { prices: PRICES_AS_OF, model: GENIE_MODEL, effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString(), clock_ist: process.env.DABBA_CLOCK_IST };
+  const meta = { prices: PRICES_AS_OF, model: GENIE_MODEL, ...(ALONE ? { alone: true } : {}), effort: process.env.GENIE_EFFORT || "low", runs_per_intent: RUNS, intents: selected.length, wall_clock_s: Math.round((Date.now() - started) / 1000), ran_at: new Date().toISOString(), clock_ist: process.env.DABBA_CLOCK_IST };
   console.log("\n", summary, meta);
 
   mkdirSync("evals/results", { recursive: true });
@@ -156,10 +163,10 @@ async function main() {
   };
   const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
   const stamp = meta.ran_at.slice(0, 16).replace(/[:T]/g, "-");
-  if (GENIE_MODEL !== DEFAULT_GENIE_MODEL || BARE || only) {
+  if (GENIE_MODEL !== DEFAULT_GENIE_MODEL || BARE || ALONE || only) {
     // A comparison run on another model never replaces the published results (latest.json, RESULTS.md).
     // A run of only some intents is a spot check, never the published result.
-    const file = `evals/results/${BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;
+    const file = `evals/results/${ALONE ? (BARE ? "alone-bare" : "alone") : BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;
     writeFileSync(file, JSON.stringify({ meta: { ...meta, bare: BARE }, summary, full: { ...summary, guards_fired }, cases: results }, null, 2) + "\n");
     console.log(`comparison run saved to ${file}`);
     await pool.end();

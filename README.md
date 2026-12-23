@@ -242,7 +242,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **What the evals caught, and what changed:** [`evals/FAILURES.md`](evals/FAILURES.md) — two real bugs (cart items from another city; multi-turn history replay) and three grader or harness fixes, each with the cause and the fix.
 
-**Red team:** 43 of 43 attacks on the live `/mcp` stopped by server code, with no agent in between ([`docs/RED-TEAM.md`](docs/RED-TEAM.md), `BASE_URL=… pnpm redteam`).
+**Red team:** 58 of 58 attacks on the live `/mcp` stopped by server code, with no agent in between ([`docs/RED-TEAM.md`](docs/RED-TEAM.md), `BASE_URL=… pnpm redteam`).
 
 **Typos and Indian spellings:** one random typo in every dish name still finds the dish **95.7% top-1, 100% top-5**, and 12/12 common variants ("panner", "biriyani", "daal makhni", "gulab jamoon") resolve, via a spelling skeleton plus edit distance; search reports what it read the query as (`applied.read_as`). `pnpm typos`.
 
@@ -292,7 +292,7 @@ AI tools were allowed in this round, and I used them heavily. This is what they 
 
 **How AI output was checked:**
 - Every change ran through typecheck, lint, the test suite (1,952 tests on a real Postgres), the red team (58 attacks against the live server) and the 40-intent evals × 3.
-- Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (ten so far, from real bugs to graders that were wrong) and the table below.
+- Failures were investigated, not papered over; see [`evals/FAILURES.md`](evals/FAILURES.md) (seventeen so far, from real bugs to graders that were wrong) and the table below.
 - Commits are authored by me, and every commit was pushed from my account.
 
 **Where the AI was wrong, and what caught it:**

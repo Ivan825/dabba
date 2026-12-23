@@ -77,12 +77,11 @@ export function ConnectPicker({ url, signedIn }: { url: string; signedIn: boolea
               </button>
             ))}
           </div>
-          <ul className="mt-3 max-h-[26rem] space-y-1 overflow-y-auto pr-1" role="listbox" aria-label="Assistants">
+          <ul className="mt-3 max-h-[26rem] space-y-1 overflow-y-auto pr-1" aria-label="Assistants">
             {shown.map((c) => (
               <li key={c.id}>
                 <button
-                  role="option"
-                  aria-selected={c.id === picked}
+                  aria-pressed={c.id === picked}
                   onClick={() => setPicked(c.id)}
                   className={`w-full rounded-lg border-2 px-3 py-1.5 text-left text-sm font-semibold ${c.id === picked ? "border-ink bg-lime" : "border-transparent hover:border-ink/30"}`}
                 >

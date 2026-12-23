@@ -32,3 +32,14 @@ export async function rateSpice(actor: Actor, orderId: string, verdict: SpiceVer
   await db.update(schema.orders).set({ spiceRating: verdict }).where(eq(schema.orders.id, o.id));
   return { order_id: o.id, hottest_spice: hottest, verdict, spice_comfort: updated.spiceComfort, ratings: updated.spiceRatings };
 }
+
+/**
+ * "Forget what Genie learned": clears the learned spice comfort. Past orders and their ratings
+ * stay (they are the person's records), but nothing learned from them is used any more until
+ * they rate again. Only the person can do this; an assistant token can't.
+ */
+export async function forgetPreferences(actor: Actor) {
+  if (actor.delegation) throw new CommerceError("DELEGATION_LIMIT", "An assistant can't change what Genie has learned. Do it on the Profile page.");
+  await db.update(schema.users).set({ preferences: {} }).where(eq(schema.users.id, actor.id));
+  return { forgotten: true };
+}

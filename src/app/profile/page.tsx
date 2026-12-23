@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { usualOrders } from "@/agent/context";
 import { HouseholdEditor } from "@/components/household-editor";
+import { LearnedTastes } from "@/components/learned-tastes";
 import { ProfileEditor } from "@/components/profile-editor";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
@@ -9,6 +11,7 @@ export const metadata = { title: "Profile" };
 export default async function Profile() {
   const actor = await currentActor();
   if (!actor) redirect("/login?next=/profile");
+  const usual = await usualOrders(actor);
   return (
     <>
       <SiteNav />
@@ -31,6 +34,10 @@ export default async function Profile() {
         <p className="mt-1 text-ink-2">Family or flatmates with their own diet and allergies. A dish you order for someone must fit their rules, checked by the server.</p>
         <div className="sticker mt-4 bg-white p-6">
           <HouseholdEditor initial={actor.household} />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">What Genie has learned</h2>
+        <div className="sticker mt-4 bg-white p-6">
+          <LearnedTastes spice={actor.preferences.spiceComfort} ratings={actor.preferences.spiceRatings ?? 0} usual={usual.map((u) => ({ name: u.name, restaurant: u.restaurant }))} />
         </div>
       </main>
       <SiteFooter />

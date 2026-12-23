@@ -47,3 +47,5 @@ next-env.d.ts
 
 # local tooling
 /.claude/
+evals/results/heldout-partial.json
+evals/results/partial-*.json

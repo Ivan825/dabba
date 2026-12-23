@@ -405,7 +405,8 @@ async function main() {
   const passed = out.filter((r) => r.pass).length;
   const summary = { passed: `${passed}/${out.length}`, avg_tool_calls: Math.round((out.reduce((s, r) => s + r.tool_calls, 0) / out.length) * 10) / 10, cost_usd: Math.round(out.reduce((s, r) => s + r.cost_usd, 0) * 100) / 100 };
   console.log(summary);
-  writeFileSync("evals/results/heldout.json", JSON.stringify({ ran_at: new Date().toISOString(), summary, cases: out }, null, 2) + "\n");
+  // A run of only some cases (CASES=…) is a spot check, never the published result.
+  writeFileSync(only ? "evals/results/heldout-partial.json" : "evals/results/heldout.json", JSON.stringify({ ran_at: new Date().toISOString(), summary, cases: out }, null, 2) + "\n");
   await pool.end();
 }
 void main();

@@ -18,6 +18,7 @@ import { logGuardrail } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
+import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY } from "./gates";
 import { setCartPriceCap } from "@/lib/commerce/cart";
@@ -220,6 +221,7 @@ export async function runGenieTurn(opts: {
     return { conversationId: opts.conversationId, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace: 0 };
   }
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
+  const firstTurn = messages.length === 0;
   if (!opts.conversationId) await claimConversation(actor, conv.id);
   let seq = nextSeq;
   emit({ type: "conversation", id: conv.id });
@@ -334,11 +336,18 @@ export async function runGenieTurn(opts: {
         { signal },
       );
       let stepText = "";
+      const redactor = tokenRedactor();
       stream.on("text", (delta) => {
-        stepText += delta;
-        emit({ type: "text", delta });
+        const shown = redactor.push(delta);
+        stepText += shown;
+        if (shown) emit({ type: "text", delta: shown });
       });
       const message = await stream.finalMessage();
+      const rest = redactor.end();
+      if (rest) {
+        stepText += rest;
+        emit({ type: "text", delta: rest });
+      }
       addUsage(usage, message.usage);
 
       const assistant: BetaMessageParam = { role: "assistant", content: message.content as Anthropic.Beta.Messages.BetaContentBlockParam[] };
@@ -520,6 +529,15 @@ export async function runGenieTurn(opts: {
   for (const c of contradictions) {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
     emit({ type: "notice", level: "warn", message: correction(c) });
+  }
+  // An allergy the menu data can't check is said on the first turn, whatever the model did
+  // (it may have asked a question and searched nothing, so no tool notice came back).
+  const missing = unchecked.filter((a) => !new RegExp(a.replace("_", "[ _]?"), "i").test(finalText));
+  if (firstTurn && missing.length && finalText.trim()) {
+    const line = `\n\nOne thing I can't check: dabba's menu data doesn't record ${missing.map((a) => a.replace("_", " ")).join(" or ")}, so no dish here is checked for it. Please check with the restaurant before you eat.`;
+    finalText += line;
+    emit({ type: "text", delta: line });
+    await logGuardrail(actor.id, "UNCHECKED_ALLERGEN_SAID", "genie", { allergens: missing });
   }
 
   const usd = costUsd(GENIE_MODEL, usage);

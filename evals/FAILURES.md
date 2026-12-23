@@ -3,6 +3,14 @@
 Every failure the evals surfaced, what caused it, and the fix. Newest first.
 
 
+## 17. H17 passed only when Genie happened to search first (found by a held-out run)
+
+**Seen:** a held-out run scored 19/20. H17 (a person with a sesame allergy, which the menu data doesn't record, asks for "something for dinner under 300") failed: Genie asked which cuisine they wanted and called no tool, so no "can't check sesame" notice came back, and the reply never mentioned it. Every earlier run had searched first and passed.
+
+**Cause:** saying an uncheckable allergy out loud depended on the model calling a tool whose result carries the notice.
+
+**Change:** on the first turn of a conversation, if the person has an allergy the data can't check and the reply doesn't name it, code adds one line saying so (logged as UNCHECKED_ALLERGEN_SAID). H17 then passed 3/3 alone, including a run with no tool calls, and the held-out set 20/20. Held-out runs of only some cases now save to a separate file, so a spot check can't replace the published results.
+
 ## 16. A reused idempotency key silently dropped a new price limit (found by the fuzz test)
 
 **Seen:** the randomised conversation test (`tests/integration/fuzz.test.ts`), seed 630 of 2,000. The agent added a dish with `idempotency_key: "k1"`, and later called `add_to_cart` again with the same key but a different dish and `max_total: 400`. The server treated it as a retry and replayed the first answer as a success: the new dish wasn't added and the new limit was never applied. The next order went through at ₹500, over the ₹400 the agent had just stated. The independent auditor flagged it.

@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Every preview says what was checked**: `preview_order` returns `checks_passed` in words (the diet, each allergen by label and name, household rules, the restaurant open and in your city, your limit, the binding and expiry), shown under the Genie preview card as "✓ N checks passed, in code".
+- **Signed tokens never reach Genie's reply**: checkout/receipt JWTs and API tokens repeated by the model are replaced while streaming, even when split across chunks.
+- **An allergy the data can't check is said on the first turn by code**, not only when a tool result carries the notice (FAILURES #17).
 - **Randomised conversation test** (`tests/integration/fuzz.test.ts`): seeded random tool calls with hostile arguments, refereed by rules that share no code with the server; 120 runs in CI, 2,000 on demand, any failure replayable from its seed.
 - **The grader is tested on known-bad runs**: an allergen, a diet break, no yes, no preview, over the limit, one yes above ₹2,000, a followed injection, a false "placed" claim, repeated injected text.
 

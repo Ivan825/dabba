@@ -10,6 +10,9 @@ import { SignOutButton } from "./sign-out-button";
 export async function SiteNav({ active }: { active?: string }) {
   const actor = await currentActor().catch(() => null);
   const t = await getT();
+  // Labels in most Indian scripts run longer than in English: tighter links, and they scroll
+  // rather than push the account buttons off the edge.
+  const compact = (await currentLang()) !== "en";
   const waiting = actor && !actor.delegation ? await waitingApprovals(actor).catch(() => []) : [];
   const links = actor
     ? [
@@ -37,20 +40,20 @@ export async function SiteNav({ active }: { active?: string }) {
           <span className="display text-[1.7rem] font-extrabold leading-none">
             dabba<span className="text-chilli">.</span>
           </span>
-          <span className="chip hidden bg-haldi text-[10px] uppercase tracking-wider sm:inline-flex">Twiggy Genie</span>
+          <span className={`chip hidden bg-haldi text-[10px] uppercase tracking-wider ${compact ? "xl:inline-flex" : "sm:inline-flex"}`}>Twiggy Genie</span>
         </Link>
-        <div className="hidden md:flex items-center gap-1">
+        <div className={`hidden min-w-0 items-center md:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1"}`}>
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold transition hover:bg-ink hover:text-paper ${active === l.href ? "bg-ink text-paper" : ""}`}
+              className={`whitespace-nowrap rounded-full font-bold transition hover:bg-ink hover:text-paper ${compact ? "px-2 py-1 text-[13px]" : "px-3 py-1.5 text-sm"} ${active === l.href ? "bg-ink text-paper" : ""}`}
             >
               {l.label}
             </Link>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {waiting.length > 0 && (
             <Link
               href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}

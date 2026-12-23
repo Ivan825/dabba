@@ -520,6 +520,8 @@ export const idempotencyKeys = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     key: text("key").notNull(),
+    /** The request the key was first used for; the same key with different arguments is refused. */
+    fingerprint: text("fingerprint"),
     response: jsonb("response").$type<unknown>().notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

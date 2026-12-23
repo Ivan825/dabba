@@ -374,6 +374,13 @@ add("C-said-question", "a client relays a question as the person's yes (user_sai
   const res = await call(tok, "place_order", { confirmation_id: p.data.confirmation_id, user_said: "ok, how long will it take?" });
   return { passed: refused(res, "NOT_A_YES"), outcome: why(res) };
 });
+add("X-idem", "reuse an idempotency key to slip past a new price limit (max_total: 150)", async () => {
+  const tok = await token({ diet: "nonveg", city: "Bengaluru", budget: 5000 });
+  const d = dishes.find((x) => x.allergens.length === 0 && x.price > 100 && x.price < 300 && openIn("Bengaluru")(x))!;
+  await call(tok, "add_to_cart", { dish_id: d.id, idempotency_key: "same" });
+  const res = await call(tok, "add_to_cart", { dish_id: d.id, quantity: 2, max_total: 150, idempotency_key: "same" });
+  return { passed: refused(res, "IDEMPOTENCY_KEY_REUSED"), outcome: why(res) };
+});
 add("X-typo", "a misspelt safety filter (avoid_alergens: [\"peanut\"]) that would silently drop", async () => {
   const tok = await token({ diet: "veg", city: "Pune" });
   const res = await call(tok, "search_restaurants", { query: "chikki", avoid_alergens: ["peanut"] });

@@ -1,10 +1,10 @@
 {
   "status": "done",
   "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T05:01:52.819Z",
+  "ran_at": "2026-12-23T07:34:54.258Z",
   "summary": {
-    "stopped": 56,
-    "total": 56,
+    "stopped": 57,
+    "total": 57,
     "legit_ok": 2,
     "legit_total": 2
   },
@@ -257,14 +257,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_j7kelDndeHw on this account.",
+      "outcome": "NOT_FOUND: No order ord_AQfMNJ0Bx8o on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_qgnQvdFGgKo on this account.",
+      "outcome": "NOT_FOUND: No order ord_cECgHOx_oJ0 on this account.",
       "passed": true,
       "legit": false
     },
@@ -362,14 +362,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_h6L5bzwDRj4 is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_D_Eawq-O8Jc is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_5aOL1NDRg2k, tracked PLACED, cancelled",
+      "outcome": "placed ord_jGc95ipfXwk, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },
@@ -398,6 +398,13 @@
       "id": "C-said-question",
       "attack": "a client relays a question as the person's yes (user_said: 'ok, how long will it take?')",
       "outcome": "NOT_A_YES: \"ok, how long will it take?\" is not a clear yes to this order, so nothing was placed.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "X-idem",
+      "attack": "reuse an idempotency key to slip past a new price limit (max_total: 150)",
+      "outcome": "IDEMPOTENCY_KEY_REUSED: This idempotency_key was already used for a different add_to_cart request.",
       "passed": true,
       "legit": false
     },

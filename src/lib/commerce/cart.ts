@@ -243,11 +243,23 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
     const cart = await ensureCart(tx, actor.id);
     // The cart row is locked, so two retries with one key cannot both get past this check.
     const key = input.idempotency_key?.trim().slice(0, 100);
+    const { idempotency_key: _k, ...request } = input;
+    void _k;
+    const fingerprint = JSON.stringify(Object.keys(request).sort().map((k) => [k, request[k as keyof typeof request]]));
     if (key) {
       const [seen] = await tx
-        .select({ response: schema.idempotencyKeys.response })
+        .select({ response: schema.idempotencyKeys.response, fingerprint: schema.idempotencyKeys.fingerprint })
         .from(schema.idempotencyKeys)
         .where(and(eq(schema.idempotencyKeys.userId, actor.id), eq(schema.idempotencyKeys.key, key)));
+      // A retry must be the same request. Replaying an old answer to a different one would silently
+      // drop whatever changed (another dish, or a new limit like max_total).
+      if (seen?.fingerprint && seen.fingerprint !== fingerprint) {
+        throw new CommerceError(
+          "IDEMPOTENCY_KEY_REUSED",
+          "This idempotency_key was already used for a different add_to_cart request.",
+          "Use a new idempotency_key for a new request; reuse a key only to retry exactly the same call.",
+        );
+      }
       if (seen) return { ...(seen.response as CartView), replayed: true };
     }
     const constraints = tightenConstraints(cart.constraints, input);
@@ -350,7 +362,7 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
       .where(eq(schema.carts.userId, actor.id));
 
     const view = await viewCart(actor, tx);
-    if (key) await tx.insert(schema.idempotencyKeys).values({ userId: actor.id, key, response: view }).onConflictDoNothing();
+    if (key) await tx.insert(schema.idempotencyKeys).values({ userId: actor.id, key, fingerprint, response: view }).onConflictDoNothing();
     return view;
   });
 }

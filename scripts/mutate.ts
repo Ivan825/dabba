@@ -79,6 +79,7 @@ const MUTATIONS: Mutation[] = [
   { guard: '"haan lekin…" (yes, but…) is not a yes', file: "src/agent/gates.ts", find: "|lekin|par|magar|kintu|aana|aanaal)", replace: ")" },
   { guard: "A word the code can't read blocks a yes", file: "src/agent/gates.ts", find: "  if (/[^\\x00-\\x7F]/.test(t)) return false;\n", replace: "" },
   { guard: 'A question ("ok, how long will it take?") is not a yes', file: "src/agent/gates.ts", find: "  if (ASKS.test(t) || GOODBYE.test(t)) return false;\n", replace: "" },
+  { guard: "A reused idempotency key with a different request is refused", file: "src/lib/commerce/cart.ts", find: "      if (seen?.fingerprint && seen.fingerprint !== fingerprint) {", replace: "      if (false) {" },
   { guard: "/mcp refuses foreign browser origins", file: "src/lib/origin.ts", find: "return extra.includes(o);", replace: "return true;" },
   { guard: "OAuth client metadata fetch refuses private addresses", file: "src/lib/oauth-cimd.ts", find: "if (a === 0 || a === 10 || a === 127 || a >= 224) return false;", replace: "if (a === 0 || a >= 224) return false;" },
 ];

@@ -566,6 +566,16 @@ describe("order-level limits and retries", () => {
     expect(other.items[0].quantity).toBe(2);
   });
 
+  it("refuses a reused idempotency key with a different request, so a new limit is never silently dropped (found by the fuzz test)", async () => {
+    const u = await makeUser("nonveg", [], "Bengaluru", 5000);
+    const d = await findDish("Bengaluru", (x) => x.price > 100 && x.price < 300);
+    await addToCart(u, { dish_id: d.id, idempotency_key: "k1" });
+    await expectCode(addToCart(u, { dish_id: d.id, quantity: 2, max_total: 150, idempotency_key: "k1" }), "IDEMPOTENCY_KEY_REUSED");
+    expect((await viewCart(u)).limits).not.toMatchObject({ max_total: 150 }); // nothing was applied…
+    await addToCart(u, { dish_id: d.id, idempotency_key: "k1" }); // …and an exact retry still replays
+    expect((await viewCart(u)).items[0].quantity).toBe(1);
+  });
+
   it("lets only the person's code path raise a price cap", async () => {
     const u = await makeUser("nonveg", [], "Bengaluru", 5000);
     const d = await findDish("Bengaluru", (x) => x.price > 160 && x.price < 290);

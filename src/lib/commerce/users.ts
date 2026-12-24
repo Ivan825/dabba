@@ -55,3 +55,15 @@ export async function logGuardrail(userId: string | null, code: string, tool: st
     console.error("guardrail log failed", e);
   }
 }
+
+/** Why this account can't be deleted now, if it can't: a shared demo account, or the email not typed to confirm. */
+export function deletionRefused(actor: Pick<Actor, "email">, confirm: string | undefined): { error: string; message: string } | null {
+  if (actor.email.endsWith("@twiggy.test")) return { error: "DEMO_ACCOUNT", message: "This is a shared demo account, so it can't be deleted. Sign up to try deleting your own." };
+  if ((confirm ?? "").trim().toLowerCase() !== actor.email.toLowerCase()) return { error: "CONFIRMATION_MISMATCH", message: "Type your email exactly to confirm." };
+  return null;
+}
+
+/** Deletes the account; every table that belongs to a person goes with it (foreign keys cascade). */
+export async function deleteAccount(actor: Pick<Actor, "id">) {
+  await db.delete(schema.users).where(eq(schema.users.id, actor.id));
+}

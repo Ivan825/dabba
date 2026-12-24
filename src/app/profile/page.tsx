@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
+import { DeleteAccount } from "@/components/delete-account";
 import { HouseholdEditor } from "@/components/household-editor";
 import { LearnedTastes } from "@/components/learned-tastes";
 import { ProfileEditor } from "@/components/profile-editor";
@@ -38,6 +39,13 @@ export default async function Profile() {
         <h2 className="display mt-10 text-3xl font-extrabold">What Genie has learned</h2>
         <div className="sticker mt-4 bg-white p-6">
           <LearnedTastes spice={actor.preferences.spiceComfort} ratings={actor.preferences.spiceRatings ?? 0} usual={usual.map((u) => ({ name: u.name, restaurant: u.restaurant }))} />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">Your data</h2>
+        <p className="mt-1 text-ink-2">
+          What dabba keeps and why: <a className="font-bold underline" href="/privacy">privacy</a>.
+        </p>
+        <div className="sticker mt-4 bg-white p-6">
+          <DeleteAccount email={actor.email} />
         </div>
       </main>
       <SiteFooter />

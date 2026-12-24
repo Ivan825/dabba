@@ -122,6 +122,7 @@ export async function SiteFooter() {
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba/blob/main/evals/RESULTS.md">Eval results</a>
           <Link className="block hover:underline" href="/connect">MCP endpoint: /mcp</Link>
           <Link className="block hover:underline" href="/tools">Try the tools in your browser</Link>
+          <Link className="block hover:underline" href="/privacy">Privacy</Link>
           <Link className="block hover:underline" href="/verify">Verify a receipt</Link>
           <Link className="block hover:underline" href="/play">Dabbawala minigames</Link>
         </div>

@@ -3,9 +3,10 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { body, withActor } from "@/lib/api";
 import { CITIES, defaultAddress, localityProblem } from "@/lib/geo";
-import { json } from "@/lib/http";
+import { destroySession } from "@/lib/auth";
+import { baseUrl, json } from "@/lib/http";
 import { DIETS, normaliseAllergens } from "@/lib/safety";
-import { loadActor, profileSummary } from "@/lib/commerce/users";
+import { deleteAccount, deletionRefused, loadActor, profileSummary } from "@/lib/commerce/users";
 
 export const GET = withActor(async (_req, actor) => json({ ...profileSummary(actor), email: actor.email, address: actor.address, household: actor.household }));
 
@@ -47,4 +48,23 @@ export const PATCH = withActor(async (req, actor) => {
     .where(eq(schema.users.id, actor.id));
   const updated = (await loadActor(actor.id))!;
   return json({ ...profileSummary(updated), email: updated.email, address: updated.address });
+});
+
+/**
+ * DELETE /api/me {confirm: "<your email>"}: deletes the account and everything it owns (profile,
+ * household, cart, orders, chats, meal plans, connected assistants and their tokens). From the
+ * person's own browser session only: an assistant's token can never delete an account. The shared
+ * demo accounts can't be deleted.
+ */
+export const DELETE = withActor(async (req, actor) => {
+  if (req.headers.get("authorization")) return json({ error: "FORBIDDEN", message: "An account can only be deleted from your own browser, signed in." }, { status: 403 });
+  const origin = req.headers.get("origin");
+  const base = baseUrl(req);
+  if (origin && origin !== base && !base.startsWith(origin)) return json({ error: "FORBIDDEN", message: "Cross-origin requests are not allowed." }, { status: 403 });
+  const b = await body<{ confirm?: string }>(req);
+  const refused = deletionRefused(actor, b.confirm);
+  if (refused) return json(refused, { status: 400 });
+  await destroySession();
+  await deleteAccount(actor);
+  return json({ deleted: true });
 });

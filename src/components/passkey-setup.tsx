@@ -26,7 +26,7 @@ export function PasskeySetup({ has }: { has: boolean }) {
 
   return (
     <div>
-      <p className="text-sm text-ink-2">With a passkey, approving an order above ₹2,000 that an assistant asked for also takes your fingerprint, face or device PIN, so a signed-in browser alone can't approve it.</p>
+      <p className="text-sm text-ink-2">With a passkey, approving an order above ₹2,000 that an assistant asked for also takes your fingerprint, face or device PIN, so a signed-in browser alone can&apos;t approve it.</p>
       {state === "done" ? (
         <p className="mt-3 font-bold">✓ Passkey added. Big orders will ask for it.</p>
       ) : (

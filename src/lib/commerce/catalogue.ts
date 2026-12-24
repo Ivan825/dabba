@@ -989,7 +989,7 @@ const REACTIONS: RegExp[] = [
   // "doodh suit nahi karta"
   /\b([a-z]{3,15})\s+suit\s+nahi[n]?\s+(?:karta|karti|hota|hoti)\b/g,
   // The allergy said after the dish: "egg biryani, I'm allergic", "paneer tikka, I am allergic to it"
-  /\b([a-z]{3,15}(?: [a-z]{3,15})?)\s*[,.]?\s+(?:i.?m|i am|main|mujhe)\s+(?:allergic|allergy hai)(?:\s+to\s+(?:it|that|this|them))?\b/g,
+  /\b([a-z]{3,15}(?: [a-z]{3,15})?)\s*[,.]?\s+(?:i.?m|i am|main|mujhe)\s+(?:allergic|allergy hai)(?!\s+to\s+(?!(?:it|that|this|them)\b))(?:\s+to\s+(?:it|that|this|them))?\b/g,
 ];
 const NOT_FOOD = new Set(["that", "this", "it", "spicy", "spice", "oil", "food", "everything", "anything", "something", "which", "what", "they", "them"]);
 

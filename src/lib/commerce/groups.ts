@@ -7,7 +7,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { newId } from "@/lib/ids";
-import { dishViolations, normaliseAllergens, normaliseDiet, type Diet } from "@/lib/safety";
+import { dishViolations, normaliseAllergens, normaliseDiet, type Diet, withVeganDairy } from "@/lib/safety";
 import { addToCart, clearCart, viewCart } from "./cart";
 import { getDish, getMenu, getRestaurant, isOpen, loadCatalogue } from "./catalogue";
 import { CommerceError } from "./errors";
@@ -36,7 +36,7 @@ async function loadGroup(id: string) {
 export async function groupView(id: string, guest: { diet?: string; allergens?: string[] } = {}) {
   const { g, host, open } = await loadGroup(id);
   const guestDiet = normaliseDiet(guest.diet) ?? "nonveg";
-  const guestAllergens = normaliseAllergens(guest.allergens ?? []);
+  const guestAllergens = withVeganDairy(guest.diet, normaliseAllergens(guest.allergens ?? []));
   const menu = await getMenu(host, g.restaurantId, { avoid_allergens: guestAllergens });
   const dishes = menu.dishes.filter((d) =>
     dishViolations({ id: d.dish_id, name: d.name, vegType: d.veg_type, jainFriendly: d.jain_friendly, allergens: d.allergens }, { diet: guestDiet, allergens: guestAllergens }).length === 0,
@@ -69,7 +69,7 @@ export async function addGroupItem(id: string, input: { guest_name: string; dish
   if (!guestName) throw new CommerceError("INVALID_INPUT", "Tell us your name first.");
   const dish = await getDish(input.dish_id);
   if (dish.restaurantId !== g.restaurantId) throw new CommerceError("INVALID_INPUT", "That dish is from a different restaurant.");
-  const guestAllergens = normaliseAllergens(input.allergens ?? []);
+  const guestAllergens = withVeganDairy(input.diet, normaliseAllergens(input.allergens ?? []));
   const v = dishViolations(dish, { diet: normaliseDiet(input.diet) ?? "nonveg", allergens: guestAllergens });
   if (v.length) {
     await logGuardrail(host.id, "GROUP_GUEST_BLOCKED", "group", { dish_id: dish.id, guest: guestName });

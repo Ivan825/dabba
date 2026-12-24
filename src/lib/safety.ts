@@ -140,12 +140,18 @@ export function uncheckedAllergens(list: readonly string[] | undefined | null): 
 export function normaliseDiet(input: string | undefined | null): Diet | null {
   if (!input) return null;
   const s = input.trim().toLowerCase().replace(/[-_\s]/g, "");
-  if (["veg", "vegetarian", "veggie"].includes(s)) return "veg";
+  // Vegan is vegetarian with no dairy: callers add the dairy ban with withVeganDairy().
+  if (["veg", "vegetarian", "veggie", "vegan", "plantbased", "purevegan"].includes(s)) return "veg";
   if (["jain"].includes(s)) return "jain";
   if (["egg", "eggetarian", "eggitarian", "ovo", "ovovegetarian"].includes(s)) return "eggetarian";
   if (["nonveg", "nonvegetarian", "omnivore", "any", "all"].includes(s)) return "nonveg";
   return null;
 }
+
+/** "Vegan" (or "plant-based") as a diet: vegetarian, and dairy is an allergen to avoid. */
+export const isVegan = (input: string | undefined | null) => /^\s*(?:pure\s+)?(?:vegan|plant[-_\s]?based)\s*$/i.test(input ?? "");
+/** The allergens to avoid for this diet as given: a vegan avoids dairy too. */
+export const withVeganDairy = (diet: string | undefined | null, allergens: string[]) => (isVegan(diet) && !allergens.includes("dairy") ? [...allergens, "dairy"] : allergens);
 
 const DIET_STRICTNESS: Record<Diet, number> = { nonveg: 0, eggetarian: 1, veg: 2, jain: 3 };
 

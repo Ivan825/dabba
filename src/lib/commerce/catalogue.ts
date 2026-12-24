@@ -233,6 +233,21 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
     filters.min_spice ??= 4;
   });
+  // "I used to be vegetarian", "is it veg?", "is this vegan": a past or a question, not a rule.
+  take(/\b(?:used to be|was|were|formerly|no longer|not anymore|ex)[- ]?(?:a\s+)?(?:pure\s+)?(?:veg|vegetarian|veggie|vegan)\b|\b(?:is|are|isn.?t|aren.?t)\s+(?:it|this|that|these|those|they|the\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:pure\s+)?(?:veg|vegetarian|veggie|vegan)\b/, () => {});
+  // "I'm vegan", "plant-based": vegetarian with no dairy (egg is already out for veg).
+  take(/\b(?:vegan|plant[ -]based)\b/, () => {
+    filters.veg_only ??= true;
+    filters.avoid_allergens = [...(filters.avoid_allergens ?? []), "dairy"];
+  });
+  // "Eggs and veg", "eggetarian": vegetarian plus eggs.
+  take(/\b(?:egg(?:e|i)tarian|eggs?\s+(?:and|aur|&|\+)\s+veg(?:etarian|gies)?|veg(?:etarian)?\s+(?:and|aur|&|\+|plus)\s+eggs?)\b/, () => {
+    filters.diet ??= "eggetarian";
+  });
+  // "I don't eat meat", "no non-veg", "meat nahi khata": vegetarian.
+  take(/\b(?:(?:don.?t|do not|never|can.?t|cannot|won.?t)\s+(?:eat|have|take|touch)|no|not eating|avoid)\s+(?:any\s+)?(?:meat|non[ -]?veg(?:etarian)?(?:\s+food)?|meat or fish|chicken or (?:fish|mutton))\b|\b(?:meat|non[ -]?veg|nonveg)\s+(?:nahi|nahin|mat)\b(?:\s+(?:khata|khati|khate|khaata|chahiye))?/, () => {
+    filters.veg_only ??= true;
+  });
   // "Non veg", "I'm not vegetarian", "no veg food": the opposite of a veg request, and never a rule.
   take(/\bnon[ -]?(?:veg|vegetarian|veggie)\b|\b(?:not|no|nahi|nahin)\s+(?:a\s+|pure\s+)?(?:veg|vegetarian|veggie)\b|\b(?:veg|vegetarian)\s+(?:nahi|nahin|nahi hoon|nahi hai)\b/, () => {});
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {

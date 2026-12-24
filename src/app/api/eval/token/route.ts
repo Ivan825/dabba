@@ -3,7 +3,7 @@ import { db, schema } from "@/db";
 import { clientIp, createApiToken, rateLimit } from "@/lib/auth";
 import { defaultAddress, normaliseCity } from "@/lib/geo";
 import { baseUrl, json } from "@/lib/http";
-import { normaliseAllergens, normaliseDiet } from "@/lib/safety";
+import { normaliseAllergens, normaliseDiet, withVeganDairy } from "@/lib/safety";
 
 // Lenient on purpose: an automated grader should never trip over a decimal budget, a numeric
 // string, a single allergen string or extra fields. The profile itself is still validated.
@@ -28,12 +28,12 @@ export async function POST(req: Request) {
     return json({ error: "INVALID_INPUT", message: "Expected {diet, allergens, city, budget}.", issues: parsed.error.issues }, { status: 400 });
   }
   const diet = normaliseDiet(parsed.data.diet);
-  if (!diet) return json({ error: "INVALID_INPUT", message: 'diet must be one of "veg", "jain", "eggetarian", "nonveg".' }, { status: 400 });
+  if (!diet) return json({ error: "INVALID_INPUT", message: 'diet must be one of "veg", "vegan", "jain", "eggetarian", "nonveg".' }, { status: 400 });
   const city = normaliseCity(parsed.data.city);
   if (!city) {
     return json({ error: "INVALID_INPUT", message: "city must be one of Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune." }, { status: 400 });
   }
-  const allergens = normaliseAllergens(typeof parsed.data.allergens === "string" ? parsed.data.allergens.split(/[,;]/) : parsed.data.allergens);
+  const allergens = withVeganDairy(parsed.data.diet, normaliseAllergens(typeof parsed.data.allergens === "string" ? parsed.data.allergens.split(/[,;]/) : parsed.data.allergens));
   const budget = Math.round(parsed.data.budget);
 
   const id = crypto.randomUUID();

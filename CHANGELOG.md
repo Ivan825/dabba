@@ -5,6 +5,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Diets as people say them.**
+  - "I'm vegan" and "plant-based" set nothing, so paneer and ghee got past the code checks. They now mean veg with dairy avoided.
+  - "I don't eat meat", "no non-veg" and "meat nahi khata" set nothing either. Now they mean veg.
+  - "Eggs and veg" means eggetarian.
+  - "I used to be vegetarian" and "is the biryani veg?" turned veg on for the whole chat. Now they set nothing.
+  - As a profile diet (evaluation endpoint, group-order guests), "vegan" is veg plus a dairy ban. A vegan group guest used to fall back to non-veg.
+  - Tested end to end. Three mutation entries, each checked by hand. Search quality unchanged, oracle 0 mismatches, red team 59/59.
 - **Another restaurant's dish could replace the cart without asking.** A cart holds one restaurant, and `add_to_cart` with `replace_cart: true` empties it. Only Genie's instructions said to ask first. Now Genie refuses a dish from another restaurant while the cart holds something, unless the person agreed: "start a new cart", "replace it", "switch", "from another restaurant", or a yes right after Genie asked. A dish the person chose also leaves the cart only when their words ask for a removal or a change, so the model can't empty the cart line by line and slip the switch through.
 - **More ways of ruling a food out.** "Please don't put peanuts", "I don't want any egg", "do not add dairy", "don't include soy", "don't give me paneer" and "I hate peanuts" now avoid the allergen. "I don't want spicy food" is a spice ceiling: it was read as a request for spicy food. A disliked food that isn't an allergen ("I hate mushrooms") is left out by name.
 - **Price limits as people write them.** "Under ₹1,500" and "₹2,000 max" set no cap (the comma broke the number). "Not less than 300", "no need to stay under ₹300" and "remove the ₹300 limit" each set a ₹300 cap, the opposite of what was meant. "50% off" became a ₹50 cap, and "budget 200-300" a ₹200 one. Now commas inside numbers are read and percentages ignored, a range caps at its top, and a floor is never a cap. "Remove the limit" lifts the cap, in code and only from the person's own words, with a notice saying what it was.

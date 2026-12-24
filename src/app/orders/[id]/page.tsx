@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BillSplit } from "@/components/bill-split";
 import { OrderTracker } from "@/components/order-tracker";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { currentActor } from "@/lib/auth";
@@ -24,6 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <p className="mt-1 text-ink-2">Placed {new Date(order.placed_at).toLocaleString("en-IN")}</p>
         <div className="mt-6">
           <OrderTracker initial={order} />
+          <BillSplit total={order.total} />
         </div>
       </main>
       <SiteFooter />

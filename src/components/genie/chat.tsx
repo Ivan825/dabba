@@ -358,12 +358,28 @@ export function GenieChat(props: ChatProps) {
 
           {items.map((it) => {
             switch (it.kind) {
-              case "user":
+              case "user": {
+                // The person's latest message can be edited: its text goes back into the box to fix and send again.
+                const latest = !items.slice(items.indexOf(it) + 1).some((x) => x.kind === "user");
                 return (
-                  <div key={it.id} className="flex justify-end">
+                  <div key={it.id} className="flex flex-col items-end gap-0.5">
                     <p translate="no" className="max-w-[80%] rounded-2xl rounded-br-md border-[2.5px] border-ink bg-lime px-4 py-2 font-medium shadow-[2px_2px_0_0_#16120f]">{it.text}</p>
+                    {latest && !busy && (
+                      <button
+                        type="button"
+                        className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-muted hover:bg-ink/5"
+                        onClick={() => {
+                          setInput(it.text);
+                          inputRef.current?.focus();
+                        }}
+                        aria-label="Edit this message and send it again"
+                      >
+                        Edit
+                      </button>
+                    )}
                   </div>
                 );
+              }
               case "assistant":
                 return (
                   <div key={it.id} className="flex gap-2.5">

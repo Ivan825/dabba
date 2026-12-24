@@ -351,6 +351,16 @@ export function ReplyActions({ text, address, onRate }: { text: string; address?
       >
         {copied ? "Copied ✓" : "Copy"}
       </button>
+      {typeof navigator !== "undefined" && "share" in navigator && (
+        <button
+          type="button"
+          className="rounded-full px-2 py-0.5 hover:bg-ink/5"
+          onClick={() => navigator.share({ text: plain(text) }).catch(() => {})}
+          aria-label="Share this reply"
+        >
+          Share
+        </button>
+      )}
       {canSpeak && (
         <button
           type="button"

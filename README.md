@@ -161,6 +161,8 @@ pnpm db:setup                     # migrations + seed: 120 restaurants, 3,000 di
 pnpm dev                          # http://localhost:3000
 ```
 
+No Postgres? `pnpm dev:lite` runs the same app on PGlite (Postgres in WebAssembly, inside Node): it migrates, seeds and starts on http://localhost:3000.
+
 ```bash
 pnpm test        # unit + integration tests (uses a dabba_test database)
 pnpm typecheck

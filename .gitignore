@@ -58,3 +58,4 @@ public/_dev/
 /playwright-report/
 /e2e/.auth/
 /backups/
+/.pglite/

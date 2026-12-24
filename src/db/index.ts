@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
@@ -23,9 +24,24 @@ function makePool() {
   });
 }
 
+/**
+ * DATABASE_URL=pglite:./.pglite runs on PGlite (Postgres compiled to WebAssembly, in this
+ * process): a local run with nothing to install. Production and tests use real Postgres.
+ */
+const requireHere = createRequire(import.meta.url);
+const LITE_URL = process.env.DATABASE_URL?.startsWith("pglite:") ? process.env.DATABASE_URL.slice("pglite:".length) : undefined;
+function makeLite(dir: string) {
+  const { PGlite } = requireHere("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
+  const client = new PGlite(dir || undefined);
+  // Just enough of a pg Pool for the rest of the code: ending it, and its event hooks.
+  const shim = { end: () => client.close(), on: () => shim, off: () => shim, query: (text: string, params?: unknown[]) => client.query(text, params), options: { max: 1 } };
+  return { client, shim: shim as unknown as Pool };
+}
+const lite = LITE_URL !== undefined ? ((globalThis as { __dabbaLite?: ReturnType<typeof makeLite> }).__dabbaLite ??= makeLite(LITE_URL)) : undefined;
+
 /** One pool per process; reused across hot reloads and serverless invocations. */
-export const pool = globalForDb.pool ?? makePool();
-if (!globalForDb.pool) {
+export const pool = lite ? lite.shim : (globalForDb.pool ?? makePool());
+if (!lite && !globalForDb.pool) {
   // A connection the database drops while it sits idle (a restart, a network blip, Neon scaling to
   // zero) emits an error on the pool. Unhandled, that error ends the whole process; the pool
   // already discards the broken connection and opens a new one on the next query.
@@ -35,9 +51,11 @@ if (!globalForDb.pool) {
   // process (found by evals/chaos.ts, which drops connections mid-order).
   pool.on("connect", (client) => client.on("error", (e) => console.error("database connection dropped mid-use:", e.message)));
 }
-globalForDb.pool = pool;
+if (!lite) globalForDb.pool = pool;
 
-export const db = drizzle(pool, { schema });
+export const db = lite
+  ? ((requireHere("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite")).drizzle(lite.client, { schema }) as unknown as ReturnType<typeof drizzle<typeof schema>>)
+  : drizzle(pool, { schema });
 export type Db = typeof db;
 
 /** A connection the database dropped or ended: never hand it back to the pool. */
@@ -62,6 +80,6 @@ const safeTransaction: Db["transaction"] = async (fn, config) => {
     client.release(brokenConnection(failure) ? (failure as Error) : undefined);
   }
 };
-(db as { transaction: Db["transaction"] }).transaction = safeTransaction;
+if (!lite) (db as { transaction: Db["transaction"] }).transaction = safeTransaction;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export { schema };

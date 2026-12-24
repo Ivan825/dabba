@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "@electric-sql/pglite"],
   // Lets a production build be checked locally next to a running dev server (NEXT_DIST_DIR=.next-prod).
   distDir: process.env.NEXT_DIST_DIR || ".next",
   devIndicators: false,

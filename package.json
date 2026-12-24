@@ -30,6 +30,7 @@
     "evals:oracle": "tsx --env-file-if-exists=.env.local evals/oracle.ts",
     "evals:chaos": "tsx --env-file-if-exists=.env.local evals/chaos.ts",
     "e2e": "playwright test",
+    "dev:lite": "DATABASE_URL=pglite:./.pglite sh -c 'tsx scripts/migrate.ts && tsx scripts/seed.ts && next dev -p ${PORT:-3000}'",
     "backup": "tsx --env-file-if-exists=.env.local scripts/backup.ts",
     "restore:drill": "tsx --env-file-if-exists=.env.local scripts/restore-drill.ts",
     "smoke": "tsx scripts/smoke.ts",
@@ -41,6 +42,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
+    "@electric-sql/pglite": "^0.6.4",
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@simplewebauthn/browser": "^14.2.0",

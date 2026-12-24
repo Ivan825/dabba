@@ -100,6 +100,8 @@ export function budgetAnswer(text: string, lastReply: string | undefined): numbe
 /** Limits stated this turn: those in the message, plus a bare amount answering a budget question. */
 export function limitsFromTurn(text: string, lastReply: string | undefined): SessionLimits {
   const out = limitsFromMessage(text);
+  // "Is that under 250?" asks about the cart; the amount in it is not a new limit.
+  if (priceQuestion(text) != null) delete out.maxTotal;
   if (out.maxTotal == null && !out.liftTotal) {
     const n = budgetAnswer(text, lastReply);
     if (n) out.maxTotal = n;
@@ -505,10 +507,31 @@ const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|ch
 const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do|mangao|order karo|kar do)\b/;
 /** "How much if I double it?", "what if I add a dessert", "kitna hoga agar…": a question about a change, not the change. */
 const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
+/** "Do you have paneer tikka?", "is biryani available", "got any jain dessert", "paneer milega?": asking, not ordering. */
+const ASKS_AVAILABLE = /^(?:hi |hey |hello |bhai |so )?(?:do (?:you|u|they) (?:have|serve|make|sell)|have you got|got any|is there(?: any)?|are there(?: any)?|you have)\b|\b(?:is|are)\s+(?:the\s+)?[a-z ]{2,40}\s+available\b|\b(?:milega|milegi|milenge|milta hai|available hai)\b/;
 export function browseOnly(text: string): boolean {
   const t = norm(text);
   if (DONT_ADD.test(t) || ASKS_WHAT_IF.test(t)) return true;
+  if (ASKS_AVAILABLE.test(t) && !WANTS_ADD.test(t.replace(ASKS_AVAILABLE, " "))) return true;
   return JUST_LOOKING.test(t) && !WANTS_ADD.test(t.replace(JUST_LOOKING, " "));
+}
+
+/**
+ * A question about the cart's price ("is that under 250?", "will my bill be within ₹300?", "kya
+ * ye 250 se kam hai?") is a question, not a new limit: it must not lower the cap, void the preview
+ * or block the next add. A search-shaped question ("anything under 300?") still caps the search.
+ */
+const CART_SUBJECT = String.raw`(?:that|it|this|these|everything|all of (?:it|this|that)|the (?:total|bill|order|cart|dabba|price)|my (?:total|bill|order|cart|dabba)|total|bill|ye|yeh|ye sab|total bill)`;
+const PRICE_QUESTION_EN = new RegExp(
+  String.raw`^(?:so |and |but |wait |ok |okay |hmm )?(?:is|will|would|does|did|can|could)\s+${CART_SUBJECT}\s+(?:be |come |cost |still |now |all |stay |end up |work out )*(?:to |in |at )?(?:under|below|less than|within|over|above|more than|at most|cheaper than|lower than)\s+(?:rs |inr |)?(\d{2,5})\b`,
+);
+const PRICE_QUESTION_HI = new RegExp(String.raw`\b(?:kya\s+)?${CART_SUBJECT}\s+(?:rs |inr )?(\d{2,5})\s*(?:rs |rupaye |rupees )?(?:se kam|ke andar|ke under|ke neeche|se zyada|se upar|tak)\s*(?:hai|h|hoga|ho jayega|aayega|aaega|padega)?\s*(?:kya)?\b`);
+export function priceQuestion(text: string): number | undefined {
+  const t = norm(text);
+  const asked = /\?\s*$/.test(text.trim()) || /\bkya\b/.test(t) || /^(?:is|will|would|does|did|can|could)\b/.test(t);
+  if (!asked) return undefined;
+  const m = t.match(PRICE_QUESTION_EN) ?? (/\bkya\b|\?/.test(text) ? t.match(PRICE_QUESTION_HI) : null);
+  return m ? Number(m[1]) : undefined;
 }
 
 /**

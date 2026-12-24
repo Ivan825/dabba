@@ -5,6 +5,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A question about the price became a limit that stuck.** "Is that under 250?" lowered the cap to ₹250. It voided the preview, was told to the model as the person's rule, and blocked the next add.
+  - `priceQuestion` now recognises questions about the cart or total, in English ("is that / will my bill be / would everything be under / within / over N?") and Hinglish ("kya ye 250 se kam hai?"). They set no cap.
+  - Code works out the answer from the cart ("the total is ₹272, ₹22 over ₹250") and gives it to Genie, so the sum can't be wrong.
+  - Search-shaped questions ("anything under 300?") still cap.
+  - Grid test: 144 cart questions, plus Hinglish forms and requests that must still cap.
+- **"Do you have paneer tikka?" could add it to the cart.** Asking whether something is available ("is X available", "got any…", "is there any…", "milega?") now counts as browsing in code, so Genie shows options and asks. "…add two" still orders.
+- Red team 60/60 and oracle 0 mismatches, re-run after the change.
 - **A message listing several allergies kept only one in code.** "I'm allergic to peanuts and shellfish" gave peanut only. "fish and sesame allergy" gave sesame only. "mujhe peanut aur doodh se allergy hai" gave dairy only. "I have peanut and dairy allergies", "peanut-allergy" and "allergies: peanuts, shellfish" set nothing at all.
   - A list reader (`readAllergyLists`) now runs before the single-item readers. It reads lists before the word ("A, B and C allergies", "A aur B se allergy") and after it ("allergic to A, B and C", "allergies: A, B"), with and / or / , / & / aur / plus.
   - Said as an allergy, any food counts ("allergic to chicken"), so the dish-name check covers foods the menu data doesn't record. In "no A or B" only allergens count, and other foods become exclusions.

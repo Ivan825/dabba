@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -471,6 +471,7 @@ export async function runGenieTurn(opts: {
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
       (writtenScript(userText) ? `\nThe person wrote in ${writtenScript(userText)!.name}. Reply in it, in its own script; keep dish and restaurant names as on the menu, and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
+      (await priceQuestionLine(actor, userText)) +
       (limits.maxTotal && interpretQuery(userText, {}).filters.price_corrected ? `\nThey corrected the amount in this message; the limit in force is ${inr(limits.maxTotal)}. Say so in one short clause.` : "") +
       (actor.preferences.dislikes?.length ? `\nThey'd rather not have: ${actor.preferences.dislikes.join(", ")}. Don't suggest those unless asked; it's a preference, not an allergy.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +
@@ -1027,6 +1028,17 @@ function correction(c: Contradiction): string {
     case "kitchen_promise":
       return "Correction: Twiggy can't pass cooking instructions to the restaurant, so the dish comes as listed. If that doesn't work for you, ask Genie for a dish that already fits.";
   }
+}
+
+/** "Is that under 250?": code works out the answer from the cart, so the model can't get the sum wrong. */
+async function priceQuestionLine(actor: Actor, userText: string) {
+  const n = priceQuestion(userText);
+  if (n == null) return "";
+  const cart = await viewCart(actor);
+  if (!cart.items.length) return `\nThey asked about a price of ${inr(n)}, but the cart is empty. Say so; this is a question, not a new budget.`;
+  const gap = cart.total - n;
+  const verdict = gap === 0 ? `exactly ${inr(n)}` : gap < 0 ? `${inr(-gap)} under ${inr(n)}` : `${inr(gap)} over ${inr(n)}`;
+  return `\nThey asked whether the cart is within ${inr(n)}. Answer from the cart: the total is ${inr(cart.total)}, ${verdict}. This is a question, not a new budget: don't change their limit or the cart unless they ask.`;
 }
 
 /** Every dish name on Twiggy's menus, for checking replies against. */

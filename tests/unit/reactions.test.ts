@@ -38,3 +38,22 @@ describe("an allergy described as a reaction, with no word 'allergy'", () => {
     for (const t of ["that makes me happy", "dosa please", "this gives me ideas", "paneer under 300"]) expect(readReactions(t).foods, t).toEqual([]);
   });
 });
+
+describe("more ways of ruling a food out", () => {
+  it.each([
+    ["please don't put peanuts", { avoidAllergens: ["peanut"] }],
+    ["I don't want any egg", { avoidAllergens: ["egg"] }],
+    ["do not add dairy please", { avoidAllergens: ["dairy"] }],
+    ["don't include soy", { avoidAllergens: ["soy"] }],
+    ["don't give me paneer", { avoidAllergens: ["dairy"] }],
+    ["I hate peanuts", { avoidAllergens: ["peanut"] }],
+    ["I don't want spicy food", { maxSpice: 2 }],
+    ["don't add it yet", {}],
+    ["don't want anything else", {}],
+  ] as const)("%s", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
+
+  it("a disliked food that isn't an allergen is left out by name, filler words aren't", () => {
+    expect(interpretQuery("I hate mushrooms", {}).exclude).toEqual(["mushrooms"]);
+    expect(interpretQuery("don't add it yet", {}).exclude).toEqual([]);
+  });
+});

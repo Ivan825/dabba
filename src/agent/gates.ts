@@ -587,3 +587,21 @@ export function cancelAllowed(userText: string, lastReply: string): boolean {
   if (CANCEL_ASK.test(t)) return true;
   return /\bcancel\b[^.!?]*[?？]/i.test(lastReply) && isAffirmative(userText);
 }
+
+/** "Start a new cart", "replace it", "switch to that one", "clear my dabba", "naya cart". */
+const SWITCH_WORDS = /\b(?:new (?:cart|dabba|order)|start (?:a )?(?:new|fresh|over)|replace|clear (?:the |my )?(?:cart|dabba)|empty (?:the |my )?(?:cart|dabba)|switch|change (?:the )?restaurant|instead of (?:that|this|those|it)|naya (?:cart|dabba|order)|cart khali|dabba khali)\b/;
+/**
+ * A dish from another restaurant would replace what is in the cart (a cart holds one restaurant).
+ * Only the person's agreement allows that: words that say so, or a yes right after Genie asked.
+ */
+export function agreesToSwitch(userText: string, lastReply: string): boolean {
+  const t = norm(userText);
+  if (SWITCH_WORDS.test(t) || allowsOtherRestaurant(userText)) return true;
+  const asked = /\b(?:replace|new cart|start (?:a )?new|clear|empty|switch|other restaurant|another restaurant|instead)\b[^.!?]*[?？]/i.test(lastReply);
+  return asked && isAffirmative(userText);
+}
+
+/** The person asked to take something out or change it: "remove the dosa", "without the naan", "swap it", "hatao". */
+const REMOVE_WORDS = /\b(?:remove|delete|drop|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
+/** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
+export const removalAllowed = (userText: string, lastReply: string) => REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply);

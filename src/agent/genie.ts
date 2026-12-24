@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -443,6 +443,9 @@ export async function runGenieTurn(opts: {
   }));
 
   try {
+    // What the cart held when the person spoke: another restaurant's dish would replace it.
+    const startCart = await viewCart(actor);
+    const startRestaurant = startCart.items.length && startCart.restaurant ? startCart.restaurant : null;
     // "Something less spicy": the dish being replaced, so what goes in its place is checked in code.
     let milder = asksMilder(userText) ? await milderReference(actor, limits) : undefined;
     const otherRestaurantOk = allowsOtherRestaurant(userText);
@@ -535,6 +538,30 @@ export async function runGenieTurn(opts: {
               emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "milder than before" });
               continue;
             }
+          }
+        }
+        if (use.name === "add_to_cart" && args.mode === "set" && Number(args.quantity ?? 1) === 0 && startCart.items.some((i) => i.dish_id === String(args.dish_id ?? "").toUpperCase()) && !removalAllowed(userText, lastReply)) {
+          // Nothing the person chose leaves the cart unless they asked.
+          await logGuardrail(actor.id, "GENIE_REMOVE_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          const result = { error: "NEEDS_PERSON_CHOICE", message: "Not removed: the person didn't ask to take anything out of their dabba. Ask before removing a dish they chose." };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+          continue;
+        }
+        if (use.name === "add_to_cart" && startRestaurant && Number(args.quantity ?? 1) > 0) {
+          const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
+          if (d && d.restaurantId !== startRestaurant.restaurant_id && !agreesToSwitch(userText, lastReply)) {
+            // The cart holds one restaurant: this add would throw away what the person chose.
+            await logGuardrail(actor.id, "GENIE_CART_SWITCH_BLOCKED", "add_to_cart", { dish_id: args.dish_id, cart_restaurant: startRestaurant.restaurant_id });
+            const result = {
+              error: "NEEDS_PERSON_CHOICE",
+              message: `Not added: the dabba has ${startCart.item_count} item(s) from ${startRestaurant.name}, and ${d.name} is from another restaurant, so adding it would replace them. Ask the person whether to replace their ${startRestaurant.name} order, and add only after they say yes.`,
+            };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+            continue;
           }
         }
         if (use.name === "add_to_cart") {

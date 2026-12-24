@@ -536,3 +536,21 @@ describe("cancelling only when the person asks", () => {
     expect(cancelAllowed("no", "Shall I cancel order ord_123 (₹272)?")).toBe(false);
   });
 });
+
+import { agreesToSwitch } from "@/agent/gates";
+
+describe("replacing the cart needs the person's agreement", () => {
+  it.each(["start a new cart with the biryani", "replace it with that", "switch to Meghana", "clear my dabba and add it", "from another restaurant is fine", "naya cart bana do"])("%s", (t) => expect(agreesToSwitch(t, "")).toBe(true));
+  it.each(["add a biryani", "yes", "one more please", "paneer from Meghana 5"])("%s is not agreement", (t) => expect(agreesToSwitch(t, "Here are some options.")).toBe(false));
+  it("a yes right after Genie asked whether to replace", () => {
+    expect(agreesToSwitch("yes", "Your dabba has 1 item from Tadka Cafe 73. Shall I replace it with this?")).toBe(true);
+    expect(agreesToSwitch("no", "Shall I replace it with this?")).toBe(false);
+  });
+});
+
+import { removalAllowed } from "@/agent/gates";
+
+describe("a dish leaves the cart only when the person asks", () => {
+  it.each(["remove the dosa", "without the naan", "swap it for something milder", "dosa hatao", "naan nahi chahiye", "just the biryani", "make it cheaper"])("%s", (t) => expect(removalAllowed(t, "")).toBe(true));
+  it.each(["add a biryani", "yes", "what's the ETA"])("%s doesn't allow a removal", (t) => expect(removalAllowed(t, "")).toBe(false));
+});

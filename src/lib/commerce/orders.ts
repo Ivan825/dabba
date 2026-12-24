@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { assertInStock } from "./sold-out";
 import { applyPromo } from "./promos";
 import { db, schema } from "@/db";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { newId, sha256 } from "@/lib/ids";
 import { sha256b64, signCheckout, signingKeyReady, signReceipt } from "@/lib/receipts";
 import { normaliseAllergens } from "@/lib/safety";
@@ -312,6 +312,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       total: c.total,
       promoCode: c.promoCode,
       discount: c.discount,
+      handoverPin: String(randomInt(0, 10_000)).padStart(4, "0"),
       paymentMethod: payment,
       address: c.address,
       prepMinutes: t.prepMinutes,
@@ -553,6 +554,7 @@ export function orderView(o: OrderRow, restaurantName: string, now = new Date())
           ]
         : t.map((s) => ({ status: s.status, at: s.at.toISOString(), done: s.reached })),
     ...(o.cancelReason ? { cancel_reason: o.cancelReason } : {}),
+    ...(o.handedOverAt ? { handed_over_at: o.handedOverAt.toISOString() } : {}),
     ...(o.simSpeed > 1 ? { simulator_speed: o.simSpeed } : {}),
   };
 }

@@ -49,6 +49,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Rider view with handover codes.**
+  - A rider account (`role = 'rider'`) sees, at `/rider`, deliveries in its city that are cooking or on the road, with trip progress, refreshing every 15 s. It shows the drop area only, never the street address or the customer's name.
+  - "Take this delivery" is first come, first served: one rider only, enforced with a conditional update.
+  - To hand over, the rider enters the four-digit code shown only on the customer's own order page, with five tries an hour per order. Wrong codes, takes and handovers are audited, and the order then shows `handed_over_at`.
+  - Migration 0034. Tested.
 - **Restaurant partner board and partner MCP tools.**
   - A partner account (`role = 'partner'` plus its restaurant) gets a kitchen board at `/partner`: the last 24 hours of orders with dishes, who each is for, status and minutes to delivery. It refreshes every 15 s and shows first names only, never an address or email.
   - The board's menu has sold-out switches, which last until the end of the day (IST).

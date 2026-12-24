@@ -291,6 +291,10 @@ export const orders = pgTable(
     subtotal: integer("subtotal").notNull(),
     deliveryFee: integer("delivery_fee").notNull(),
     /** Simulated payment: "cod" (cash on delivery) or "upi" (a mock UPI step; no money moves). */
+    /** Four digits the customer reads out to the rider at the door; the rider enters them to hand over. */
+    handoverPin: text("handover_pin"),
+    riderId: uuid("rider_id"),
+    handedOverAt: timestamp("handed_over_at", { withTimezone: true }),
     paymentMethod: text("payment_method").$type<"cod" | "upi">().notNull().default("cod"),
     total: integer("total").notNull(),
     /** A promo code applied at preview; total already has the discount taken off. */

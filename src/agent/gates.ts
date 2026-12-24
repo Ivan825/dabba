@@ -84,6 +84,29 @@ export function isEditAttempt(text: string): boolean {
   return EDITING.test(t) || STATES_PRICE.test(t) || /^(no|nope|nah|nahi|nahin|wait|hold on|ruko)\b/.test(t);
 }
 
+/** Genie's last reply asked for a budget ("What's your budget?", "kitna budget hai?"). */
+const ASKED_BUDGET = /\b(?:budget|how much (?:do|would|can) you (?:want|like|wish) to spend|how much (?:are you|you're) (?:looking|willing) to spend|price range|spend(?:ing)? limit|kitna (?:budget|kharcha|paisa))\b[^.!]*\?/i;
+
+/**
+ * A bare amount answering Genie's budget question ("300", "₹450", "500 tak") is the cap. Only a
+ * reply that is nothing but an amount counts, and only right after Genie asked.
+ */
+export function budgetAnswer(text: string, lastReply: string | undefined): number | undefined {
+  if (!lastReply || !ASKED_BUDGET.test(lastReply)) return undefined;
+  const m = norm(text).match(/^(?:around |about |max |under |upto |up to )?(?:rs\.? ?|₹ ?|inr )?(\d{2,5})(?: ?(?:rs|rupees?|rupaye|bucks|tak|max|only|hi|tops))?$/);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** Limits stated this turn: those in the message, plus a bare amount answering a budget question. */
+export function limitsFromTurn(text: string, lastReply: string | undefined): SessionLimits {
+  const out = limitsFromMessage(text);
+  if (out.maxTotal == null && !out.liftTotal) {
+    const n = budgetAnswer(text, lastReply);
+    if (n) out.maxTotal = n;
+  }
+  return out;
+}
+
 /** Limits the person stated in this message, read in code before the model sees it. */
 export function limitsFromMessage(text: string): SessionLimits {
   const { filters } = interpretQuery(text, {});
@@ -666,10 +689,17 @@ export function followUpNudge(t: {
   wantsOrder?: boolean;
   /** The Indian script the person wrote in, if the reply should be in it. */
   script?: { name: string; re: RegExp };
+  /** The confirmation id the person's yes was for (code decided it was a yes to that preview). */
+  confirmedPreview?: string;
 }): string | undefined {
   if (t.stopReason === "max_tokens") return "Your reply was cut off. Finish it now in one or two short sentences.";
   if (t.script && t.reply.trim() && !t.script.re.test(t.reply)) return `The person wrote in ${t.script.name}. Give your answer again, briefly, in ${t.script.name}, in its own script; keep dish and restaurant names as on the menu.`;
   const previewed = t.calls.some((c) => c.name === "preview_order" && c.ok);
+  // A clear yes to the open preview that the model neither acted on nor replaced: ask once for the
+  // place_order call. The server still checks everything (the yes, the id, the cart, ₹2,000 twice).
+  if (t.confirmedPreview && !previewed && !t.calls.some((c) => c.name === "place_order")) {
+    return `The person said yes to the preview (confirmation_id ${t.confirmedPreview}). Call place_order with that confirmation_id now, then tell them the result. Don't preview again unless they change something.`;
+  }
   if (t.saidYes && !t.previewPending && t.cartItems > 0 && !previewed && !t.calls.some((c) => c.name === "place_order")) {
     return "The person said yes, but there is no preview for the cart as it is now. Call preview_order and show it; nothing is placed until they confirm that preview.";
   }

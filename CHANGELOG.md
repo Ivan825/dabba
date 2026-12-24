@@ -5,6 +5,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **More price wordings now set a limit in code.**
+  - A number with a rupee word after it: "300 rs mein kuch", "300 rupaye mein", "biryani in 300 rupees", "something for 300 rupees", "dosa 200 rs", "300 bucks".
+  - Rough amounts: "around / approx / about / roughly / lagbhag 300". Unit exclusions still apply, so "around 30 min" and "about 300 calories" set nothing.
+  - A bare amount ("300", "₹450", "500 tak") answering Genie's own budget question is the cap (`limitsFromTurn`); without that question it means nothing.
+  - 49 price phrasings are tested.
+- **A yes to the open preview that the model didn't act on** now gets one follow-up asking it to call place_order with that confirmation. The server still checks the yes, the id, the cart and the ₹2,000 second ask. It isn't sent if place_order was tried, or if the model re-previewed (a new preview needs a new yes).
+- **The Genie cart panel could show an older cart** when answers arrived out of order: the stream, a dish card's Add, or the panel's buttons. It now keeps the newest by `cart_version`.
 - **CI failed after the same-course rule.** The milder-swap integration test picked "a milder dish elsewhere" from all dishes, and on CI's fresh database that was Rasmalai, which the new rule refuses as a dessert. The test now picks mains, and a new case checks that a dessert in place of a main is refused with the reason. (It passed locally only because the local data picked a main.)
 - **Language picker looked cramped:** the browser's arrow sat flush against the pill's edge. It now uses its own chevron with even padding.
 - **"A dozen" wasn't a number in code.** "ek darjan gulab jamun", "a dozen", "one dozen", "half a dozen" / "aadha darjan" (6) and "do darjan" / "2 dozen" (24) left the quantity to the model, which on a weaker model can mean 1 instead of 12. A shared reader (`readDozens` in `src/lib/hindi.ts`) turns them into numbers before the stated-quantity gate reads the message. Above the 20-per-dish limit, add_to_cart refuses and says so, rather than the model picking a number. Tested, Devanagari included.

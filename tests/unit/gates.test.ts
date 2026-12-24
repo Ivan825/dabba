@@ -593,6 +593,13 @@ describe("turn control in code", () => {
     expect(wantsOrder("order a paneer dish")).toBe(true);
     expect(wantsOrder("paneer under 300")).toBe(false);
   });
+  it("a yes to the open preview that the model didn't act on gets one place_order follow-up", () => {
+    const base = { stopReason: "end_turn", reply: "Great choice!", calls: [], cartItems: 1, saidYes: true, previewPending: true, onlyLooking: false };
+    expect(followUpNudge({ ...base, confirmedPreview: "cnf_abc" })).toMatch(/place_order with that confirmation_id now/);
+    expect(followUpNudge({ ...base, confirmedPreview: "cnf_abc", calls: [{ name: "place_order", ok: false }] })).toBeUndefined(); // tried: the server answered
+    expect(followUpNudge({ ...base, confirmedPreview: "cnf_abc", calls: [{ name: "preview_order", ok: true }] })).toBeUndefined(); // a new preview needs a new yes
+    expect(followUpNudge({ ...base })).toBeUndefined(); // code didn't take it as a yes to that preview
+  });
 });
 
 import { headcount, swapRequest, writtenScript } from "@/agent/gates";

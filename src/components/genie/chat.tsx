@@ -58,6 +58,8 @@ export function GenieChat(props: ChatProps) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [cart, setCart] = useState<Cart | null>(props.initialCart);
+  // Cart answers can arrive out of order (the stream, a dish card's Add, the panel's buttons): keep the newest.
+  const showCart = useCallback((next: Cart | null) => setCart((prev) => (next && prev && (next.cart_version ?? 0) < (prev.cart_version ?? 0) ? prev : next)), []);
   const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number; diet?: string; maxEtaMinutes?: number; maxSpice?: number; minSpice?: number }>({});
   const [savedRules, setSavedRules] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
@@ -170,7 +172,7 @@ export function GenieChat(props: ChatProps) {
                 patchAssistant(aId, (a) => ({ ...a, tools: a.tools.map((t) => (t.id === e.id ? { ...t, ok: e.ok, result: e.result, ms: e.ms, guarded: e.guarded } : t)) }));
                 break;
               case "cart":
-                setCart(e.cart);
+                showCart(e.cart);
                 break;
               case "limits":
                 setLimits(e.limits);
@@ -231,7 +233,7 @@ export function GenieChat(props: ChatProps) {
         }
       }
     },
-    [busy, conversationId, patchAssistant, speak, props.address],
+    [busy, conversationId, patchAssistant, showCart, speak, props.address],
   );
 
   // Reload or a recent chat: rebuild the conversation from the server (?c=…).
@@ -416,7 +418,7 @@ export function GenieChat(props: ChatProps) {
                         </div>
                       )}
                       {!it.streaming && !livePreview && dishCardsFrom(it.tools, 3, it.text).length > 0 && (
-                        <DishCards cards={dishCardsFrom(it.tools, 3, it.text)} onCart={(c) => setCart(c as never)} />
+                        <DishCards cards={dishCardsFrom(it.tools, 3, it.text)} onCart={(c) => showCart(c as Cart)} />
                       )}
                       {it.text && !it.streaming && (
                         <ReplyActions
@@ -559,13 +561,13 @@ export function GenieChat(props: ChatProps) {
               const r = await fetch("/api/cart/adjust", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dish_id: dishId, goal }) });
               const j = await r.json();
               if (r.ok) {
-                setCart(j);
+                showCart(j);
                 setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: goal === "safe" ? `Swapped ${j.adjusted.from} → ${j.adjusted.to} so it fits your rules. Ask Genie to preview again.` : `Swapped ${j.adjusted.from} → ${j.adjusted.to} (${goal}). Ask Genie to preview again.` }]);
               } else setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: j.message }]);
             }}
             onClear={async () => {
               const r = await fetch("/api/cart", { method: "DELETE" });
-              setCart(await r.json());
+              showCart(await r.json());
             }}
           />
         </div>

@@ -188,7 +188,7 @@ const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|k
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
 /** A cap word, then the amount: "under 300", "not more than 300", "at most 300", "my limit is 300", "keep it 300". */
 const CAP_BEFORE = new RegExp(
-  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?)\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
+  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?|around|approx(?:imately)?\.?|about|roughly|lagbhag|takriban)\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
   "gi",
 );
 /** The amount, then the cap word: "300 max", "300 or less", "300 tops", "300 ke andar", "300 se zyada nahi". */
@@ -197,6 +197,8 @@ const CAP_AFTER = new RegExp(
   "gi",
 );
 const CAP_SIGN = /(?:₹|\brs\.?\s*)(\d{2,5})\b/gi;
+/** An amount with a rupee word after it: "300 rs mein", "for 300 rupees", "200 rupaye", "300 bucks" (the stricter reading: a cap). */
+const CAP_RUPEE_WORD = /\b(\d{2,5})\s*(?:rs\b\.?|rupees?\b|rupaye\b|rupay\b|rupiya\b|bucks\b|inr\b)/gi;
 /** A bare amount right after a correction ("… sorry, I meant 200"): counts only when a cap was already stated. */
 const CAP_RESTATED = new RegExp(String.raw`\b(?:i meant|i mean|make it|actually|no wait|sorry|rather)\s*,?\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY, "gi");
 /** "₹2 nahi 200": the amount after "nahi" replaces a mistyped one. */
@@ -212,7 +214,7 @@ export function readPriceCap(input: string): { max: number; text: string; correc
   const found: { at: number; end: number; n: number }[] = [];
   for (const m of input.matchAll(CAP_TYPO)) found.push({ at: m.index!, end: m.index! + m[0].length, n: Number(m[1]) });
   const typo = found.length > 0;
-  for (const re of [CAP_BEFORE, CAP_AFTER, CAP_SIGN]) {
+  for (const re of [CAP_BEFORE, CAP_AFTER, CAP_SIGN, CAP_RUPEE_WORD]) {
     for (const m of input.matchAll(re)) {
       const at = m.index!;
       if (found.some((f) => at < f.end && at + m[0].length > f.at)) continue; // the same amount, matched twice

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { limitsFromMessage } from "@/agent/gates";
+import { budgetAnswer, limitsFromMessage, limitsFromTurn } from "@/agent/gates";
 import { readPriceCap } from "@/lib/commerce/catalogue";
 
 describe("price caps people write without ₹", () => {
@@ -53,5 +53,35 @@ describe("a correction inside one message", () => {
   it("a bare number after 'sorry' is not a cap when none was stated", () => {
     expect(readPriceCap("sorry I meant 2 biryanis")).toBeNull();
     expect(readPriceCap("sorry, 300")).toBeNull();
+  });
+});
+
+describe("amounts with a rupee word, rough amounts, and a bare answer to a budget question", () => {
+  it.each([
+    ["300 rs mein kuch", 300],
+    ["300 rupaye mein", 300],
+    ["biryani in 300 rupees", 300],
+    ["something for 300 rupees", 300],
+    ["dosa 200 rs", 200],
+    ["300 bucks", 300],
+    ["around 300", 300],
+    ["approx 300", 300],
+    ["about 250 for two", 250],
+    ["lagbhag 400", 400],
+  ])("%s → ₹%i cap in code", (text, cap) => {
+    expect(limitsFromMessage(text).maxTotal).toBe(cap);
+  });
+
+  it.each(["around 30 min", "about 300 calories", "approx 2 km away", "for 300 people", "300 metres"])("%s sets no cap", (text) => {
+    expect(limitsFromMessage(text).maxTotal).toBeUndefined();
+  });
+
+  it("a bare amount right after Genie asked for a budget is the cap; otherwise it means nothing", () => {
+    const asked = "Sure! What's your budget for dinner?";
+    for (const [t, n] of [["300", 300], ["₹450", 450], ["500 tak", 500], ["around 350", 350], ["rs 200", 200]] as const) expect(limitsFromTurn(t, asked).maxTotal, t).toBe(n);
+    expect(limitsFromTurn("300", "Here are some biryanis. Want one?").maxTotal).toBeUndefined();
+    expect(limitsFromTurn("2 biryanis", asked).maxTotal).toBeUndefined();
+    expect(budgetAnswer("300", "kitna budget hai aapka?")).toBe(300);
+    expect(budgetAnswer("300", undefined)).toBeUndefined();
   });
 });

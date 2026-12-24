@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims } from "./gates";
+import { applyMessageLimits, limitsFromTurn, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims } from "./gates";
 import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -378,7 +378,7 @@ export async function runGenieTurn(opts: {
           ? "Genie's guest allowance on the public demo is used up for today (the rest is kept for signed-in accounts); sign up to keep chatting with the full Genie"
           : "Genie is resting for today on the public demo, the shared daily budget is used up"
         : "the usage limit for this account is reached for today";
-    const limitsNow = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText)).limits;
+    const limitsNow = applyMessageLimits(conv.limits ?? {}, limitsFromTurn(userText, lastReply)).limits;
     const text = await basicReply(actor, userText, limitsNow, conv.pending ?? null, why, showBasicSearch);
     emit({ type: "text", delta: text });
     emit({ type: "done", usage, costUsd: 0, ms: Date.now() - started, toolCalls: 0 });
@@ -402,7 +402,7 @@ export async function runGenieTurn(opts: {
     emit({ type: "notice", level: "info", message: "A spoken yes doesn't place orders. Tap “Yes, place it” or type yes." });
   }
   turn.countedYes = saidYes;
-  const applied = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText));
+  const applied = applyMessageLimits(conv.limits ?? {}, limitsFromTurn(userText, lastReply));
   const limits = applied.limits;
   if (applied.liftedPrice) {
     // "Remove the ₹300 limit": only the person's own words lift it, and code does it.
@@ -564,7 +564,7 @@ export async function runGenieTurn(opts: {
       const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
       if (uses.length === 0 || message.stop_reason === "max_tokens") {
         // The turn ended wrongly (cut off, a yes with no preview, gave up on safe dishes): one short instruction, once.
-        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText) });
+        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText), confirmedPreview: saidYes && pendingBefore ? pendingBefore.confirmationId : undefined });
         if (!nudge) break;
         nudged = true;
         trace.push({ kind: "follow_up", text: nudge });

@@ -9,6 +9,8 @@ export type Cart = {
   restaurant: { restaurant_id: string; name: string; is_open: boolean; city: string } | null;
   items: { dish_id: string; name: string; quantity: number; unit_price: number; line_total: number; veg_type: string; spice_level: number; allergens: string[]; for?: string[]; breaks_rules?: string[] }[];
   item_count: number;
+  /** Bumped on every change; the chat never shows an older cart over a newer one. */
+  cart_version?: number;
   total: number;
   eta_minutes: number;
   budget: number;

@@ -91,6 +91,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   if (allergens.length) out.avoidAllergens = allergens;
   // "under ₹300" in a request is read as a cap on the order total (the stricter reading).
   if (filters.max_price != null) out.maxTotal = filters.max_price;
+  else if (filters.lift_total) out.liftTotal = true;
   // "I'm vegetarian today", "jain food": a diet for this conversation, stricter than or equal to the profile.
   const diet = filters.diet ?? (filters.veg_only ? "veg" : undefined);
   if (diet && diet !== "nonveg") out.diet = diet;
@@ -124,10 +125,10 @@ export function decideStatedFit(dish: { name: string; spiceLevel: number; etaMin
  * tighten. A price limit follows the person's latest words in either direction ("okay, up to
  * ₹250"), because only their own message can change it; the model never can.
  */
-export function applyMessageLimits(current: SessionLimits, said: SessionLimits): { limits: SessionLimits; raisedPrice?: { from: number; to: number } } {
+export function applyMessageLimits(current: SessionLimits, said: SessionLimits): { limits: SessionLimits; raisedPrice?: { from: number; to: number }; liftedPrice?: { from: number } } {
   const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
   const diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
-  const maxTotal = said.maxTotal ?? current.maxTotal;
+  const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.maxEtaMinutes ?? current.maxEtaMinutes;
   const spiceSaid = said.maxSpice != null || said.minSpice != null;
@@ -142,7 +143,8 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
     ...(minSpice != null ? { minSpice } : {}),
   };
   const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
-  return { limits, ...(raisedPrice ? { raisedPrice } : {}) };
+  const liftedPrice = said.liftTotal && current.maxTotal ? { from: current.maxTotal } : undefined;
+  return { limits, ...(raisedPrice ? { raisedPrice } : {}), ...(liftedPrice ? { liftedPrice } : {}) };
 }
 
 /** Merge limits; they only ever tighten. */
@@ -570,4 +572,18 @@ export function asksSomethingElse(reply: string): boolean {
     .map((q) => q.trim().toLowerCase())
     .filter((q) => /[?？]$/.test(q));
   return questions.some((q) => !PLACE_QUESTION.test(q) || /\bor\b|\balso\b|\btoo\b|\bas well\b/.test(q));
+}
+
+/** "Cancel my order", "cancel it", "order cancel kar do", "radd karo": the person asks, in their own words. */
+const CANCEL_ASK = /\b(?:cancel|radd|rad kar|cancel kar|cancel karo|cancel kar do|cancel kardo|nahi chahiye ab)\b/;
+const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b/;
+/**
+ * May Genie cancel an order this turn? Only when the person asks to in this message (not as a
+ * question, not "don't cancel"), or says yes right after Genie asked whether to cancel.
+ */
+export function cancelAllowed(userText: string, lastReply: string): boolean {
+  const t = norm(userText);
+  if (/[?？]/.test(userText) || CANCEL_NOT.test(t)) return false;
+  if (CANCEL_ASK.test(t)) return true;
+  return /\bcancel\b[^.!?]*[?？]/i.test(lastReply) && isAffirmative(userText);
 }

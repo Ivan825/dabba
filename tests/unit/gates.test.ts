@@ -506,3 +506,33 @@ describe("a reply that asks two things leaves a bare yes ambiguous", () => {
   it.each(["Kadai Paneer for ₹272. Shall I place it? Want a lassi too?", "Shall I place it, or would you like the larger one?", "Want me to add a dessert as well?", "Shall I place it? Also, any drinks?"])("%s", (r) => expect(asksSomethingElse(r)).toBe(true));
   it.each(["Kadai Paneer from Tadka Cafe for ₹272 (30 min). Shall I place it?", "₹544 in total. Confirm?", "Order kar doon?", "Here's your preview."])("%s asks only about placing", (r) => expect(asksSomethingElse(r)).toBe(false));
 });
+
+import { cancelAllowed } from "@/agent/gates";
+
+describe("prices as people write them", () => {
+  it.each([
+    ["under ₹1,500", { maxTotal: 1500 }],
+    ["₹2,000 max", { maxTotal: 2000 }],
+    ["budget 200-300", { maxTotal: 300 }],
+    ["between 200 and 300", { maxTotal: 300 }],
+    ["not less than 300", {}],
+    ["at least ₹200 please", {}],
+    ["up to 50% off", {}],
+    ["no need to stay under ₹300", { liftTotal: true }],
+    ["remove the ₹300 limit", { liftTotal: true }],
+    ["for 2-3 people", {}],
+  ] as const)("%s", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
+
+  it("lifting the cap is only the person's words, and says what it was", () => {
+    expect(applyMessageLimits({ maxTotal: 300, avoidAllergens: ["peanut"] }, limitsFromMessage("remove the ₹300 limit"))).toEqual({ limits: { avoidAllergens: ["peanut"] }, liftedPrice: { from: 300 } });
+  });
+});
+
+describe("cancelling only when the person asks", () => {
+  it.each(["cancel my order", "please cancel it", "order cancel kar do", "radd karo"])("%s", (t) => expect(cancelAllowed(t, "")).toBe(true));
+  it.each(["how long will it take", "can I cancel it?", "don't cancel it", "cancel mat karo", "yes"])("%s is not a request to cancel", (t) => expect(cancelAllowed(t, "Your order is on its way.")).toBe(false));
+  it("a yes right after Genie asked whether to cancel", () => {
+    expect(cancelAllowed("yes", "Shall I cancel order ord_123 (₹272)?")).toBe(true);
+    expect(cancelAllowed("no", "Shall I cancel order ord_123 (₹272)?")).toBe(false);
+  });
+});

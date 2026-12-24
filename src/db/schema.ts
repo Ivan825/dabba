@@ -368,6 +368,8 @@ export type SessionLimits = {
   /** "mild", "not too spicy" (max) or "very spicy" (min), on the dataset's 1–5 scale. */
   maxSpice?: number;
   minSpice?: number;
+  /** "Remove the ₹300 limit", "no budget limit": said in a message, never stored. */
+  liftTotal?: boolean;
 };
 
 export const conversations = pgTable(

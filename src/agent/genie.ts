@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -298,6 +298,16 @@ export async function runGenieTurn(opts: {
   }
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
   const firstTurn = messages.length === 0;
+  // Genie's last words before this message: "Shall I cancel order …?" makes a bare yes mean cancel.
+  const lastReply = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.role !== "assistant") continue;
+      const text = typeof m.content === "string" ? m.content : m.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(" ");
+      if (text.trim()) return text;
+    }
+    return "";
+  })();
   if (!opts.conversationId) await claimConversation(actor, conv.id);
   let seq = nextSeq;
   emit({ type: "conversation", id: conv.id });
@@ -352,6 +362,11 @@ export async function runGenieTurn(opts: {
   turn.countedYes = saidYes;
   const applied = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText));
   const limits = applied.limits;
+  if (applied.liftedPrice) {
+    // "Remove the ₹300 limit": only the person's own words lift it, and code does it.
+    await setCartPriceCap(actor, null);
+    emit({ type: "notice", level: "info", message: `Your ₹${applied.liftedPrice.from.toLocaleString("en-IN")} limit for this order is lifted.` });
+  }
   if (applied.raisedPrice) {
     // The person raised their own limit: lift the cart's cap in code (no tool can do this).
     await setCartPriceCap(actor, applied.raisedPrice.to);
@@ -578,6 +593,15 @@ export async function runGenieTurn(opts: {
             }
           }
         }
+        if (use.name === "cancel_order" && !cancelAllowed(userText, lastReply)) {
+          // Cancelling can't be undone: only the person's own words start it.
+          await logGuardrail(actor.id, "GENIE_CANCEL_BLOCKED", "cancel_order", { order_id: args.order_id });
+          const result = { error: "NEEDS_PERSON_CONFIRMATION", message: "The person hasn't asked to cancel. Don't cancel on your own: if cancelling might be what they want, ask them, naming the order, and cancel only after they say so." };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+          continue;
+        }
         if (use.name === "place_order") {
           const decision = decidePlace(pending, args.confirmation_id as string | undefined, saidYes);
           if (!decision.allow) {
@@ -659,7 +683,11 @@ export async function runGenieTurn(opts: {
         if (ok && use.name === "place_order") {
           placedOrderId = (parsed as { order_id: string }).order_id;
           pending = null;
-          await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
+          // The price, time and spice asked for belonged to that order; the next one in this chat
+          // starts fresh. Allergies and diet stay for the whole conversation.
+          const kept: SessionLimits = { ...(limits.avoidAllergens?.length ? { avoidAllergens: limits.avoidAllergens } : {}), ...(limits.diet ? { diet: limits.diet } : {}) };
+          await db.update(schema.conversations).set({ pending, limits: kept }).where(eq(schema.conversations.id, conv.id));
+          if (JSON.stringify(kept) !== JSON.stringify(limits)) emit({ type: "limits", limits: kept });
           emit({ type: "order", order: parsed });
         }
       }

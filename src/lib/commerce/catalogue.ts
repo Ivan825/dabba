@@ -128,6 +128,8 @@ export type SearchFilters = {
   arrive_by?: string;
   /** A deadline in the words that has already passed today: no limit set, the person should be asked. */
   deadline_passed?: string;
+  /** "Remove the ₹300 limit", "no budget limit": the person lifted their price cap. */
+  lift_total?: boolean;
   min_spice?: number;
   max_spice?: number;
   include_closed?: boolean;
@@ -175,6 +177,19 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       text = text.replace(re, " ");
     }
   };
+  // Amounts as people write them: "₹1,500" and "1,00,000" are numbers; "50% off" is never a price;
+  // "budget 200-300" or "between 200 and 300" caps at the top of the range.
+  text = text
+    .replace(/(\d),(?=\d{2,3}\b)/g, "$1")
+    .replace(/(\d),(?=\d{2,3}\b)/g, "$1")
+    .replace(/\b\d{1,3}\s*(?:%|percent|per cent)(?:\s*off)?/g, " ")
+    .replace(/\b(?:between\s+)?(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:-|–|to|and)\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\b(?!\s*(?:min|mins|minutes|people|persons))/g, (_m, a: string, b: string) => ` under ${Math.max(Number(a), Number(b))} `);
+  // A floor is not a cap ("not less than 300", "at least ₹200"), and "no need to stay under ₹300" or
+  // "remove the ₹300 limit" lifts the cap: none of them may set one.
+  text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|more than|above|over)\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
+  take(/\b(?:no need to (?:stay|keep(?: it)?|be) (?:under|below|within)|(?:remove|drop|forget|ignore|lift|scrap|cancel)\s+(?:the\s+|my\s+)?(?:rs\.?\s*|₹\s*)?(?:\d{2,5}\s*)?(?:rupee\s+)?(?:limit|cap|budget)|no (?:budget|price|spending) (?:limit|cap)|budget (?:doesn.?t|does not|won.?t) matter|any budget|koi budget nahi|budget ki chinta mat)\b(?:\s*(?:of\s+)?(?:rs\.?\s*|₹\s*)?\d{2,5})?/, () => {
+    filters.lift_total = true;
+  });
   // "Prawns make my throat swell", "kathal se gala band ho jata hai", "doctor ne baingan mana kiya":
   // a reaction or a doctor's rule names a food to avoid as surely as "allergic to" does. Read first,
   // so "spicy food gives me acidity" is never taken as a request for spicy food.

@@ -201,7 +201,7 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Bonus | Group orders from a shared link: friends join without an account; every dish must fit both the guest's and the host's rules; the host sees which restaurants serve the whole table best, ranked by the worst-served person; the host previews and confirms | ✅ |
 | Extra | **Household orders**: save the people you order for (Mom: Jain, gluten-free; Dev: eats anything). Tag a dish "for Mom" (`for_member`) and *her* rules apply to it, checked at add, preview and place; a dish shared by two must suit both; an assistant cannot invent a member | ✅ |
 | Extra | Safe instead: when diet or allergies hide every match, search names up to five dishes of the same kind that pass every check (a dessert for a dessert, veg stays veg) | ✅ |
-| Extra | Your number holds: "10 paneer biryanis" sets the quantity Genie adds, whatever number the model sends | ✅ |
+| Extra | Your number holds: "10 paneer biryanis", "ek darjan gulab jamun" (12) or "half a dozen" (6) sets the quantity Genie adds, whatever number the model sends | ✅ |
 | Extra | A named restaurant is never silently swapped: search says when it isn't on Twiggy, is closed or is elsewhere, and code holds a dish from another kitchen until you pick | ✅ |
 | Extra | 👍/👎 on every Genie reply; a 👎 keeps the turn and the person's rules, and `pnpm feedback:evals` turns it into a draft eval case | ✅ |
 | Extra | "Double it" / "do guna" doubles the cart line in code, never a bare "double" | ✅ |

@@ -120,3 +120,16 @@ export function normaliseIndic(s: string): string {
   return readNumberWords(fromRomanised(fromDevanagari(fromBengali(fromTamil(fromIndianScripts(s)))).toLowerCase()));
 }
 
+
+/**
+ * Dozens as numbers: "a dozen" / "ek darjan" / "one dozen" → 12, "half a dozen" / "aadha darjan" → 6,
+ * "two dozen" / "do darjan" / "2 dozen" → 24. Bare "dozen" counts as 12.
+ */
+const DOZEN = String.raw`(?:dozens?|darjan|darzan|darjen|dazan|दर्जन)`;
+const DOZEN_COUNT: Record<string, number> = { a: 1, an: 1, one: 1, ek: 1, "1": 1, two: 2, do: 2, "2": 2, three: 3, teen: 3, "3": 3, four: 4, char: 4, chaar: 4, "4": 4 };
+export function readDozens(s: string): string {
+  return s
+    .replace(new RegExp(String.raw`\b(?:half(?:\s+a)?|aadha|aadhaa|adha|aadhi)\s+${DOZEN}`, "gi"), " 6 ")
+    .replace(new RegExp(String.raw`\b(a|an|one|ek|two|do|three|teen|four|char|chaar|[1-4])\s+${DOZEN}`, "gi"), (_m, n: string) => ` ${12 * DOZEN_COUNT[n.toLowerCase()]} `)
+    .replace(new RegExp(String.raw`(?<![\w-])${DOZEN}(?![\w-])`, "gi"), " 12 ");
+}

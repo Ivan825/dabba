@@ -5,7 +5,7 @@
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery } from "@/lib/commerce/catalogue";
-import { normaliseIndic } from "@/lib/hindi";
+import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
@@ -389,13 +389,18 @@ const plain = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/
  */
 export function statedQuantity(message: string, dishName: string): number | undefined {
   const nameWords = dishName.replace(/\([^)]*\)/g, " ").split(/\s+/).map(plain).filter((w) => w.length >= 2);
-  const words = message.split(/(?=[,.;!?])|\s+/).filter(Boolean);
+  // "a dozen gulab jamun", "ek darjan", "half a dozen": counted in code, never left to the model.
+  const counted = readDozens(message);
+  const fromDozen = counted !== message;
+  const words = counted.split(/(?=[,.;!?])|\s+/).filter(Boolean);
   let best: { n: number; score: number } | undefined;
   let tie = false;
   for (let i = 0; i < words.length; i++) {
     const raw = words[i].toLowerCase().replace(/[^a-z0-9]/g, "");
     const n = /^\d{1,2}$/.test(raw) ? Number(raw) : NUMBER_WORDS[raw];
-    if (!n || n > 20) continue;
+    // Up to 20 for a plain number (bigger ones are years, pincodes, prices); dozens may say more,
+    // and add_to_cart then refuses above its limit instead of the model quietly picking 1.
+    if (!n || n > (fromDozen ? 48 : 20)) continue;
     let j = i + 1;
     while (j < words.length && FILLER.has(plain(words[j]) || words[j].toLowerCase())) j++;
     let score = 0;

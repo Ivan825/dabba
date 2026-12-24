@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readDozens } from "@/lib/hindi";
 import { statedQuantity } from "@/agent/gates";
 
 describe("the quantity the person said for a dish", () => {
@@ -94,4 +95,24 @@ describe("'halve it' and 'one less' set the line from what is in the cart", () =
 describe("a question about a change is not the change", () => {
   it.each(["how much if I double it?", "what if I add a gulab jamun?", "what would the total be if I add one more", "kitna hoga agar do kar du?", "agar do kar du to kitna?"])("%s", (m) => expect(browseOnly(m)).toBe(true));
   it.each(["can you double that?", "double it", "add one more"])("%s still changes the cart", (m) => expect(browseOnly(m)).toBe(false));
+});
+
+describe("dozens are counted in code", () => {
+  it.each([
+    ["ek darjan gulab jamun", 12],
+    ["a dozen gulab jamun", 12],
+    ["one dozen gulab jamuns please", 12],
+    ["dozen gulab jamun", 12],
+    ["half a dozen gulab jamuns", 6],
+    ["aadha darjan gulab jamun", 6],
+    ["do darjan gulab jamun", 24],
+    ["2 dozen gulab jamun", 24],
+    ["एक दर्जन gulab jamun", 12],
+  ])("%s → %i", (text, n) => {
+    expect(statedQuantity(text, "Gulab Jamun")).toBe(n);
+  });
+  it("leaves other numbers alone", () => {
+    expect(readDozens("for 4 people")).toBe("for 4 people");
+    expect(statedQuantity("dozens of options? show me gulab jamun", "Gulab Jamun")).toBeUndefined();
+  });
 });

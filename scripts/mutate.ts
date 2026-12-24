@@ -218,7 +218,7 @@ writeFileSync(
   [
     "# Mutation check",
     "",
-    `**${killed} of ${scored}** guardrails, each removed on purpose one at a time, made the test suite fail. ${expectedSurvivors ? `${expectedSurvivors} removal survived by design: a second, independent guard in the same path still refused, and removing both is caught.` : ""} Run \`pnpm mutate\` (\`scripts/mutate.ts\`); every file is restored afterwards.`,
+    `**${killed} of ${scored}** guardrails, each removed on purpose one at a time, made the test suite fail. ${expectedSurvivors ? `${expectedSurvivors} ${expectedSurvivors === 1 ? "removal" : "removals"} survived by design: a second, independent guard in the same path still refused, and removing both is caught.` : ""} Run \`pnpm mutate\` (\`scripts/mutate.ts\`); every file is restored afterwards.`,
     "",
     "| Guard removed | Caught? | Test files that failed |",
     "|---|---|---|",

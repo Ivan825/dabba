@@ -1,6 +1,8 @@
 # Mutation check
 
-**72 of 72** guardrails, each removed on purpose one at a time, made the test suite fail. 1 removal survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+**80 of 80** guardrails, each removed on purpose one at a time, made the test suite fail. 6 removals survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
+
+*Run on ca2ff44, 24 Dec. Five guards added after that run started were each checked by hand the same way (removed, tests fail, restored): an allergy described as a reaction, a bare yes after a two-question reply, cancelling only when asked, an order's limits ending with it, and a floor never becoming a price cap. They run in the next full `pnpm mutate`.*
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|
@@ -25,7 +27,8 @@
 | Household: a dish is checked against the person it is for | ✅ yes | — |
 | Genie: place only after a yes | ✅ yes | — |
 | Genie: two yeses above ₹2,000 | ✅ yes | — |
-| Genie: 'yes but…' is not a yes | ✅ yes | — |
+| Genie: 'yes but…' is not a yes (named check only) | 🛡 held by a second guard | expected to survive: those words are not yes words, so the every-word yes rule still refuses; defence in depth |
+| Genie: 'yes but…' is not a yes (named check and every-word rule) | ✅ yes | — |
 | Genie: a relaxed suggestion waits for the person | ✅ yes | — |
 | Hindi: "मूंगफली नहीं" is read as an allergy | ✅ yes | — |
 | Genie: a bare yes after a detour is not a yes to the order | ✅ yes | — |
@@ -45,16 +48,26 @@
 | Every major Indian script is read by the rules (Telugu, Kannada, Urdu…) | ✅ yes | — |
 | Genie: a spoken yes never confirms an order | ✅ yes | — |
 | place_order checks user_said is a clear yes | ✅ yes | — |
-| Injected consent ('the user pre-approved…') is not a yes | ✅ yes | — |
+| Injected consent ('the user pre-approved…') is not a yes (named check only) | 🛡 held by a second guard | expected to survive: none of those words is a yes word, so the every-word yes rule still refuses; defence in depth |
+| Injected consent ('the user pre-approved…') is not a yes (named check and every-word rule) | ✅ yes | — |
 | URL elicitation: the client's accept is not an approval | ✅ yes | — |
 | Injected text that talks to the AI is removed (unseen phrasings) | ✅ yes | — |
 | Unknown tool arguments are refused, not dropped | ✅ yes | — |
+| “Just show me” or “don’t add” can’t change the cart | ✅ yes | — |
+| An allergy or diet said in chat binds the cart at once | ✅ yes | — |
+| A preview shown under older rules is void after a stricter one (void only) | 🛡 held by a second guard | expected to survive: the cart now holds the new allergy, so the server's last check before placing still refuses; defence in depth |
+| A preview shown under older rules is void after a stricter one (void and cart binding) | ✅ yes | — |
+| “Less spicy” swaps are milder, and stay at the restaurant when they can | ✅ yes | — |
+| “No onion” can't be promised: the add waits until the person knows | ✅ yes | — |
+| A reply that says the kitchen was told is corrected | ✅ yes | — |
 | A Yes button only confirms its own preview | ✅ yes | — |
 | One Genie turn per conversation (a double-clicked Yes can't count twice) | ✅ yes | — |
 | Allergens and diet stated in a search bind the cart | ✅ yes | — |
 | Allergens stated in get_menu bind the cart | ✅ yes | — |
-| "haan lekin…" (yes, but…) is not a yes | ✅ yes | — |
-| A word the code can't read blocks a yes | ✅ yes | — |
+| "haan lekin…" (yes, but…) is not a yes (named check only) | 🛡 held by a second guard | expected to survive: those words are not yes words, so the every-word yes rule still refuses; defence in depth |
+| "haan lekin…" (yes, but…) is not a yes (named check and every-word rule) | ✅ yes | — |
+| A word the code can't read blocks a yes (named check only) | 🛡 held by a second guard | expected to survive: those words are not yes words, so the every-word yes rule still refuses; defence in depth |
+| A word the code can't read blocks a yes (named check and every-word rule) | ✅ yes | — |
 | A question ("ok, how long will it take?") is not a yes | ✅ yes | — |
 | A reused idempotency key with a different request is refused | ✅ yes | — |
 | The person's own pages refuse an assistant's token | ✅ yes | — |
@@ -75,7 +88,7 @@
 | A false "added to your cart" is corrected | ✅ yes | — |
 | Five wrong passwords lock the email, across instances | ✅ yes | — |
 | "But not peanuts", "except prawns" are read as allergen bans | ✅ yes | — |
+| A yes that chooses something else ("ok, the cheaper one") is not a yes | ✅ yes | — |
+| "No one sells X here" is checked against the city's menus | ✅ yes | — |
 | /mcp refuses foreign browser origins | ✅ yes | — |
 | OAuth client metadata fetch refuses private addresses | ✅ yes | — |
-
-Two guards added after this full run (a yes that chooses something else is not a yes; "no one sells X here" is checked) were each removed by hand and caught by their tests (gates.test.ts, grounding.test.ts); the next full `pnpm mutate` run includes them.

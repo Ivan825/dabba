@@ -26,10 +26,11 @@ export function LanguagePicker() {
   const lang = useLang();
   const t = useT();
   return (
-    <label className="flex items-center" title={t("translated")}>
+    <label className="relative flex items-center" title={t("translated")}>
       <span className="sr-only">{t("language")}</span>
+      {/* Our own chevron with room around it: the browser's arrow sat flush against the edge. */}
       <select
-        className="max-w-[4.75rem] rounded-full border-2 border-ink bg-white px-1.5 py-1 text-xs font-bold sm:max-w-[7.5rem] sm:px-2"
+        className="max-w-[5.5rem] cursor-pointer appearance-none truncate rounded-full border-2 border-ink bg-white py-1 pr-6 pl-2.5 text-xs font-bold sm:max-w-[8rem] sm:pl-3 sm:pr-7"
         value={lang}
         onChange={(e) => {
           document.cookie = `dabba_lang=${e.target.value}; path=/; max-age=31536000; samesite=lax`;
@@ -42,6 +43,9 @@ export function LanguagePicker() {
           </option>
         ))}
       </select>
+      <svg aria-hidden="true" viewBox="0 0 12 12" className="pointer-events-none absolute right-2 h-2.5 w-2.5 sm:right-2.5">
+        <path d="M2 4.5 6 8l4-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </label>
   );
 }

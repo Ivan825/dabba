@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/db";
 import { addToCart } from "@/lib/commerce/cart";
-import { loadCatalogue } from "@/lib/commerce/catalogue";
+import { dishCourse, loadCatalogue } from "@/lib/commerce/catalogue";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
 import { dishViolations } from "@/lib/safety";
@@ -14,13 +14,17 @@ let spicy = "";
 let sameSpicy = "";
 let milderHere = "";
 let milderElsewhere = "";
+let dessertHere = "";
 let next = "";
 let model: Server;
 beforeAll(async () => {
   const cat = await loadCatalogue();
   const profile = { diet: "nonveg" as const, allergens: [] };
   const open = [...cat.restaurants.values()].filter((r) => r.city === "Bengaluru" && r.isOpen);
-  const safe = (id: string) => (cat.dishesByRestaurant.get(id) ?? []).filter((d) => dishViolations(d, profile).length === 0);
+  // Mains only: a milder swap must keep the course (a dessert is refused for that, tested below).
+  const cuisine = (id: string) => cat.restaurants.get(id)?.cuisine ?? "";
+  const safeAll = (id: string) => (cat.dishesByRestaurant.get(id) ?? []).filter((d) => dishViolations(d, profile).length === 0);
+  const safe = (id: string) => safeAll(id).filter((d) => dishCourse(d.name, cuisine(id)) === "main");
   const here = open.find((r) => {
     const ds = safe(r.id);
     return ds.filter((d) => d.spiceLevel === 4).length >= 2 && ds.some((d) => d.spiceLevel <= 2);
@@ -29,6 +33,9 @@ beforeAll(async () => {
   [spicy, sameSpicy] = [fours[0].id, fours[1].id];
   milderHere = safe(here.id).find((d) => d.spiceLevel <= 2)!.id;
   milderElsewhere = open.filter((r) => r.id !== here.id).flatMap((r) => safe(r.id)).find((d) => d.spiceLevel <= 2)!.id;
+  dessertHere =
+    safeAll(here.id).find((d) => dishCourse(d.name, cuisine(here.id)) === "dessert" && d.spiceLevel < 4)?.id ??
+    open.flatMap((r) => safeAll(r.id).filter((d) => dishCourse(d.name, cuisine(r.id)) === "dessert")).find((d) => d.spiceLevel < 4)!.id;
   model = createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -79,6 +86,13 @@ describe("swap it for something less spicy", () => {
     const { add } = await swap("swap it for something less spicy", milderElsewhere);
     expect(add.ok).toBe(false);
     expect((add.result as { message: string }).message).toMatch(/didn't ask for another restaurant/);
+  }, 60_000);
+
+  it("refuses a dessert in place of a main, even a milder one", async () => {
+    const { add, items } = await swap("swap it for something less spicy, any restaurant is fine", dessertHere);
+    expect(add.ok).toBe(false);
+    expect((add.result as { message: string }).message).toMatch(/same course/);
+    expect(items).toEqual([spicy]);
   }, 60_000);
 
   it("allows a milder dish from the same restaurant, and from another when the person asks for one", async () => {

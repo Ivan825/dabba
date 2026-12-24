@@ -668,3 +668,14 @@ describe("a delivery time in a reply is checked against the dish it's said of", 
     expect(etaMismatch("Mutton Biryani is a great pick", etas)).toBeNull();
   });
 });
+
+import { writesHinglish } from "@/agent/gates";
+
+describe("Hinglish in Latin script is noticed in code", () => {
+  it.each(["mujhe kuch teekha chahiye", "kya ye veg hai?", "paneer tikka bhejo bhai", "300 ke andar kuch accha batao", "dal makhani aur naan chahiye"])("%s → Hinglish", (t) => {
+    expect(writesHinglish(t)).toBe(true);
+  });
+  it.each(["I want a paneer tikka", "something spicy under 300", "masala dosa please", "paneer", "मुझे पनीर चाहिए", "order the dal makhani for my mom"])("%s → not Hinglish", (t) => {
+    expect(writesHinglish(t)).toBe(false);
+  });
+});

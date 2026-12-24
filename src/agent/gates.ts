@@ -807,6 +807,16 @@ export const swapRequest = (text: string) => /\b(?:swap|instead|replace|change|s
 
 const SCRIPT_NAMES: Record<string, string> = { "hi-IN": "Hindi (Devanagari)", "bn-IN": "Bengali", "pa-IN": "Punjabi (Gurmukhi)", "gu-IN": "Gujarati", "or-IN": "Odia", "ta-IN": "Tamil", "te-IN": "Telugu", "kn-IN": "Kannada", "ml-IN": "Malayalam", "ur-IN": "Urdu", "sat-IN": "Santali (Ol Chiki)", "mni-IN": "Manipuri (Meitei Mayek)" };
 /** The Indian script a message is mostly written in, if any: the reply should be in it too. */
+/** Hindi function words people type in Latin letters ("mujhe kuch teekha chahiye", "kya ye veg hai"). */
+const HINGLISH_WORDS = /\b(?:hai|hain|nahi|nahin|kya|kyu|kyun|mujhe|muje|humko|hume|chahiye|chaiye|karo|kar|kardo|karna|dena|dedo|bhejo|wala|wali|wale|aur|bhi|mein|mera|meri|mere|tum|aap|apna|kuch|kuchh|thoda|zyada|jyada|kam|accha|acha|theek|thik|haan|abhi|jaldi|sasta|teekha|tikha|khana|khaana|batao|bata|dikhao|lekin|par|toh|yaar|bhai|ke|ki|ka|ko|se)\b/g;
+/** The message is Hinglish in Latin script: at least three Hindi function words, and a good share of the words. */
+export function writesHinglish(text: string): boolean {
+  if (writtenScript(text)) return false;
+  const words = norm(text).split(" ").filter(Boolean);
+  const hindi = (norm(text).match(HINGLISH_WORDS) ?? []).length;
+  return hindi >= 2 && hindi / Math.max(words.length, 1) >= 0.25;
+}
+
 export function writtenScript(text: string): { lang: string; name: string; re: RegExp } | undefined {
   const letters = (text.match(/\p{L}/gu) ?? []).length;
   if (!letters) return undefined;

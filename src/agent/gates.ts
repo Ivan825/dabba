@@ -538,7 +538,7 @@ const DONT_ADD = /\b(?:don'?t|do not|dont|no need to|without)\s+(?:add|adding|or
 const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|checking|curious|want to see|wanna see)\b|\b(?:sirf|bas)\s+(?:dikhao|dikha do|dikhana|batao|bata do)\b|\bjust (?:the )?options\b|\bwhat are (?:my|the) options\b/;
 const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do|mangao|order karo|kar do)\b/;
 /** "How much if I double it?", "what if I add a dessert", "kitna hoga agar…": a question about a change, not the change. */
-const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
+const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|how much (?:would|will|does|do|is|are)\s+(?:a|an|another|one more|a second|an extra|two|three|2|3|ek aur|do)\s+[a-z ]{2,40}?\s*(?:cost|be|come to|add)?$|(?:ek aur|another|one more)\s+[a-z ]{2,40}\s+(?:ka|ki)\s+(?:kitna|price)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
 /** "Do you have paneer tikka?", "is biryani available", "got any jain dessert", "paneer milega?": asking, not ordering. */
 const ASKS_AVAILABLE = new RegExp(
   [

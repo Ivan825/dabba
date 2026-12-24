@@ -67,3 +67,12 @@ describe("availability questions, as a grid", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe("asking the price of more is not adding more", () => {
+  it.each(["how much would a second dosa cost?", "how much would another biryani be", "how much is one more naan", "how much would two lassis cost", "ek aur dosa ka kitna?"])("%s", (t) => {
+    expect(browseOnly(t)).toBe(true);
+  });
+  it.each(["add a second dosa", "one more naan please", "make it two lassis"])("%s still changes the cart", (t) => {
+    expect(browseOnly(t)).toBe(false);
+  });
+});

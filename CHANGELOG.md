@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **"How much would a second dosa cost?" could add a dosa.** Asking the price of more ("how much is one more naan", "how much would two lassis cost", "ek aur dosa ka kitna?") is now a question in code: Genie answers and adds nothing. "Add a second dosa" still adds.
 - **A price limit with the negation further back was thrown away.** "don't spend more than ₹300", "I won't pay above 300", "nothing over 300", "can't go above 300" and "shouldn't exceed ₹400" set no cap, because the floor step erased them. The leftover words even polluted search ("No dish here is 'biryani nothing'").
   - These are now rewritten to a plain cap before floors are stripped, so search matches "under 300" exactly.
   - Grid: 14 negations × 3 comparisons × 4 amount forms (168 sentences) must cap. Counts, times and head-counts ("don't add more than 10 pieces", "nothing over 30 min") must not.

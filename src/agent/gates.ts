@@ -503,14 +503,17 @@ export const asksMilder = (text: string) => MILDER.test(norm(text));
 const OTHER_RESTAURANT = /\b(?:another|other|different|any)\s+(?:restaurant|place|kitchen|hotel)\b|\bsomewhere else\b|\banywhere\b|\belsewhere\b|\bkahin aur\b|\bdoosr[ei]\s+(?:restaurant|jagah)\b/;
 export const allowsOtherRestaurant = (text: string) => OTHER_RESTAURANT.test(norm(text));
 
-export type MilderRef = { dishId: string; name: string; spiceLevel: number; restaurantId: string; restaurantName: string; sameRestaurantHasMilder: boolean };
+export type MilderRef = { dishId: string; name: string; spiceLevel: number; restaurantId: string; restaurantName: string; sameRestaurantHasMilder: boolean; course?: "dessert" | "drink" | "main" };
 
 /**
  * "Swap it for something less spicy": the dish added in its place must be milder than the one
  * being replaced, checked in code. And it stays at the same restaurant when that restaurant has a
  * milder dish that fits, unless the person asked for another one.
  */
-export function decideMilderSwap(dish: { name: string; spiceLevel: number; restaurantId: string }, ref: MilderRef, otherRestaurantOk: boolean): { allow: true } | { allow: false; reason: string } {
+export function decideMilderSwap(dish: { name: string; spiceLevel: number; restaurantId: string; course?: "dessert" | "drink" | "main" }, ref: MilderRef, otherRestaurantOk: boolean): { allow: true } | { allow: false; reason: string } {
+  if (ref.course && dish.course && dish.course !== ref.course) {
+    return { allow: false, reason: `Not added: ${dish.name} is a ${dish.course}, and ${ref.name} is a ${ref.course}. A milder swap keeps the same course: find a milder ${ref.course}, or ask the person if they really want a ${dish.course} instead.` };
+  }
   if (dish.spiceLevel >= ref.spiceLevel) {
     return { allow: false, reason: `Not added: the person asked for something less spicy than ${ref.name} (spice ${ref.spiceLevel}/5), and ${dish.name} is ${dish.spiceLevel}/5. Find a dish below ${ref.spiceLevel}/5, or tell them there isn't one and ask.` };
   }

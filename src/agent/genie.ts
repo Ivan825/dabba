@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { budgetKind, limitsFor } from "./budget";
 import { ownModelFor, type OwnModel } from "@/lib/own-model";
 import { SHORT_TOOL_DESCRIPTIONS } from "./short-tools";
 import { CompatError, compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
@@ -28,7 +29,7 @@ import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims } from "./gates";
 import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
-import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
+import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -198,7 +199,7 @@ async function spentTodayCents(userId: string) {
 }
 
 /** Genie's spend today across every account, so many throwaway guests can't drain the demo's budget. */
-async function siteSpentTodayCents() {
+export async function siteSpentTodayCents() {
   const [r] = await db
     .select({ micro: sql<number>`coalesce(sum(${schema.llmUsage.costMicroUsd}), 0)::bigint` })
     .from(schema.llmUsage)
@@ -361,19 +362,21 @@ export async function runGenieTurn(opts: {
     return { conversationId: conv.id, text: OFF_TOPIC_REPLY, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace };
   }
 
-  // Daily caps: per account (guests get half), and across the whole site.
-  const guest = actor.email.endsWith("@guest.twiggy.test");
-  const budgetCents = Number(process.env.GENIE_DAILY_BUDGET_CENTS ?? 150) / (guest ? 2 : 1);
-  const siteCents = Number(process.env.GENIE_SITE_DAILY_BUDGET_CENTS ?? 2000);
-  const overSite = (await siteSpentTodayCents()) >= siteCents;
-  const overAccount = !overSite && (await spentTodayCents(actor.id)) >= budgetCents;
+  // Daily caps: per account (guests get half), and across the whole site, where guests stop at
+  // their share so the rest stays for signed-in people and eval tokens (src/agent/budget.ts).
+  const kind = budgetKind(actor.email);
+  const caps = limitsFor(kind);
+  const overSite = (await siteSpentTodayCents()) >= caps.siteCents;
+  const overAccount = !overSite && (await spentTodayCents(actor.id)) >= caps.accountCents;
   if (opts.basicOnly || overSite || overAccount) {
     // No model this turn: answer in code instead of going quiet (see src/agent/fallback.ts).
     await guard(actor.id, opts.basicOnly ? "GENIE_NO_MODEL" : overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
     const why = opts.basicOnly
       ? "Genie's model isn't configured on this server"
       : overSite
-        ? "Genie is resting for today on the public demo, the shared daily budget is used up"
+        ? kind === "guest"
+          ? "Genie's guest allowance on the public demo is used up for today (the rest is kept for signed-in accounts); sign up to keep chatting with the full Genie"
+          : "Genie is resting for today on the public demo, the shared daily budget is used up"
         : "the usage limit for this account is reached for today";
     const limitsNow = applyMessageLimits(conv.limits ?? {}, limitsFromMessage(userText)).limits;
     const text = await basicReply(actor, userText, limitsNow, conv.pending ?? null, why, showBasicSearch);
@@ -468,6 +471,7 @@ export async function runGenieTurn(opts: {
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
       (writtenScript(userText) ? `\nThe person wrote in ${writtenScript(userText)!.name}. Reply in it, in its own script; keep dish and restaurant names as on the menu, and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
+      (limits.maxTotal && interpretQuery(userText, {}).filters.price_corrected ? `\nThey corrected the amount in this message; the limit in force is ${inr(limits.maxTotal)}. Say so in one short clause.` : "") +
       (actor.preferences.dislikes?.length ? `\nThey'd rather not have: ${actor.preferences.dislikes.join(", ")}. Don't suggest those unless asked; it's a preference, not an allergy.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +
       (allergiesUnknown ? "\nThis person's allergies were never given, so 'none' is not known. Before adding anything to the cart, ask whether they have any food allergies." : "") +
@@ -632,7 +636,7 @@ export async function runGenieTurn(opts: {
             milder = (await milderReference(actor, limits, String(args.dish_id ?? ""))) ?? milder;
           } else if (quantity > 0) {
             const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
-            const swap = d ? decideMilderSwap({ name: d.name, spiceLevel: d.spiceLevel, restaurantId: d.restaurantId }, milder, otherRestaurantOk) : { allow: true as const };
+            const swap = d ? decideMilderSwap({ name: d.name, spiceLevel: d.spiceLevel, restaurantId: d.restaurantId, course: dishCourse(d.name, (await getRestaurant(d.restaurantId).catch(() => null))?.cuisine) }, milder, otherRestaurantOk) : { allow: true as const };
             if (!swap.allow) {
               await guard(actor.id, "GENIE_MILDER_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, replacing: milder.dishId });
               const result = { error: "NEEDS_PERSON_CHOICE", message: swap.reason };
@@ -1085,7 +1089,10 @@ async function milderReference(actor: Actor, limits: SessionLimits, dishId?: str
   const cat = await loadCatalogue();
   const profile = { diet: stricterDiet(actor.diet, (limits.diet as Diet | undefined) ?? actor.diet), allergens: normaliseAllergens([...actor.allergens, ...(limits.avoidAllergens ?? [])]) };
   const sameRestaurantHasMilder = (cat.dishesByRestaurant.get(cart.restaurant.restaurant_id) ?? []).some((d) => d.spiceLevel < line.spice_level && dishViolations(d, profile).length === 0);
-  return { dishId: line.dish_id, name: line.name, spiceLevel: line.spice_level, restaurantId: cart.restaurant.restaurant_id, restaurantName: cart.restaurant.name, sameRestaurantHasMilder };
+  const course = dishCourse(line.name, cat.restaurants.get(cart.restaurant.restaurant_id)?.cuisine);
+  const sameCourse = (d: { name: string }) => dishCourse(d.name, cat.restaurants.get(cart.restaurant!.restaurant_id)?.cuisine) === course;
+  const sameRestaurantHasMilderSameCourse = (cat.dishesByRestaurant.get(cart.restaurant.restaurant_id) ?? []).some((d) => d.spiceLevel < line.spice_level && sameCourse(d) && dishViolations(d, profile).length === 0);
+  return { dishId: line.dish_id, name: line.name, spiceLevel: line.spice_level, restaurantId: cart.restaurant.restaurant_id, restaurantName: cart.restaurant.name, sameRestaurantHasMilder: sameRestaurantHasMilder && sameRestaurantHasMilderSameCourse, course };
 }
 
 /** For "double it": the dish's quantity in the cart now and twice that, if the message asks to double and the dish is there. */

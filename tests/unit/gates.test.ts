@@ -452,6 +452,7 @@ describe("words that look like a rule but aren't", () => {
 });
 
 import { allowsOtherRestaurant, asksMilder, decideMilderSwap } from "@/agent/gates";
+import { dishCourse } from "@/lib/commerce/catalogue";
 
 describe("'something less spicy' is checked in code", () => {
   const ref = { dishId: "D1", name: "Chicken 65", spiceLevel: 4, restaurantId: "R1", restaurantName: "Spice Hub 1", sameRestaurantHasMilder: true };
@@ -470,6 +471,18 @@ describe("'something less spicy' is checked in code", () => {
     expect(decideMilderSwap({ name: "Dal", spiceLevel: 2, restaurantId: "R2" }, { ...ref, sameRestaurantHasMilder: false }, false).allow).toBe(true);
     for (const t of ["from another restaurant", "anywhere is fine", "kahin aur se"]) expect(allowsOtherRestaurant(t), t).toBe(true);
     expect(allowsOtherRestaurant("less spicy please")).toBe(false);
+  });
+  it("keeps the course: a milder main is a main, never a dessert or a drink", () => {
+    const main = { ...ref, name: "Kadai Paneer", spiceLevel: 3, course: "main" as const };
+    const r1 = decideMilderSwap({ name: "Rasmalai", spiceLevel: 0, restaurantId: "R1", course: dishCourse("Rasmalai") }, main, false);
+    expect(r1.allow).toBe(false);
+    if (!r1.allow) expect(r1.reason).toMatch(/same course/);
+    expect(decideMilderSwap({ name: "Sweet Lassi", spiceLevel: 0, restaurantId: "R1", course: dishCourse("Sweet Lassi") }, main, false).allow).toBe(false);
+    expect(decideMilderSwap({ name: "Paneer Butter Masala", spiceLevel: 2, restaurantId: "R1", course: dishCourse("Paneer Butter Masala") }, main, false).allow).toBe(true);
+    expect(dishCourse("Gulab Jamun")).toBe("dessert");
+    expect(dishCourse("Anything", "Desserts")).toBe("dessert");
+    expect(dishCourse("Masala Chai")).toBe("drink");
+    expect(dishCourse("Veg Biryani")).toBe("main");
   });
 });
 

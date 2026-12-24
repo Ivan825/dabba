@@ -131,6 +131,8 @@ export type SearchFilters = {
   deadline_passed?: string;
   /** "Remove the ₹300 limit", "no budget limit": the person lifted their price cap. */
   lift_total?: boolean;
+  /** Several amounts with a correction between them: the last one was taken. */
+  price_corrected?: boolean;
   min_spice?: number;
   max_spice?: number;
   include_closed?: boolean;
@@ -170,6 +172,56 @@ function stem(t: string) {
 /** Words after "don't add…" that name no food ("don't add it yet", "don't want anything else"). */
 const EXCLUDE_FILLER = new Set(["anything", "else", "yet", "now", "more", "that", "this", "these", "those", "them", "today", "please", "thanks", "extra", "any"]);
 
+// ─── Price caps ──────────────────────────────────────────────────────────────
+const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
+const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
+/** A cap word, then the amount: "under 300", "not more than 300", "at most 300", "my limit is 300", "keep it 300". */
+const CAP_BEFORE = new RegExp(
+  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?)\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
+  "gi",
+);
+/** The amount, then the cap word: "300 max", "300 or less", "300 tops", "300 ke andar", "300 se zyada nahi". */
+const CAP_AFTER = new RegExp(
+  String.raw`\b(\d{2,5})\s*${CURRENCY}\s*(?:max(?:imum)?\b|or (?:less|under|below)\b|tops\b|at (?:the )?most\b|ke andar|ke under|ke neeche|tak\b|se kam|se neeche|se (?:zyada|jyada|zyaada|upar) (?:nahi|nahin|mat)|(?:ka|ki) (?:limit|budget))`,
+  "gi",
+);
+const CAP_SIGN = /(?:₹|\brs\.?\s*)(\d{2,5})\b/gi;
+/** A bare amount right after a correction ("… sorry, I meant 200"): counts only when a cap was already stated. */
+const CAP_RESTATED = new RegExp(String.raw`\b(?:i meant|i mean|make it|actually|no wait|sorry|rather)\s*,?\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY, "gi");
+/** "₹2 nahi 200": the amount after "nahi" replaces a mistyped one. */
+const CAP_TYPO = new RegExp(String.raw`(?:₹|\brs\.?\s*)\d{1,5}\s*(?:nahi|nahin|not)\s*,?\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY, "gi");
+/** Words that take back the amount said before: "no wait", "actually", "I meant", "₹2 nahi 200". */
+const CORRECTION = /\b(?:no wait|wait|actually|i meant|i mean|sorry|correction|make it|change (?:it|that) to|instead|rather|matlab|nahi nahi)\b|\d\s*(?:rs\.?|₹)?\s*(?:nahi|nahin|not)\s*,?\s*(?:rs\.?\s*|₹\s*)?\d/i;
+
+/**
+ * Every price cap in the message. Several amounts with a correction between them ("under 300, no
+ * wait, under 250") mean the last one; several without one mean the lowest, the safe reading.
+ */
+export function readPriceCap(input: string): { max: number; text: string; corrected: boolean } | null {
+  const found: { at: number; end: number; n: number }[] = [];
+  for (const m of input.matchAll(CAP_TYPO)) found.push({ at: m.index!, end: m.index! + m[0].length, n: Number(m[1]) });
+  const typo = found.length > 0;
+  for (const re of [CAP_BEFORE, CAP_AFTER, CAP_SIGN]) {
+    for (const m of input.matchAll(re)) {
+      const at = m.index!;
+      if (found.some((f) => at < f.end && at + m[0].length > f.at)) continue; // the same amount, matched twice
+      found.push({ at, end: at + m[0].length, n: Number(m[1]) });
+    }
+  }
+  if (!found.length) return null;
+  for (const m of input.matchAll(CAP_RESTATED)) {
+    const at = m.index!;
+    if (!found.some((f) => at < f.end && at + m[0].length > f.at)) found.push({ at, end: at + m[0].length, n: Number(m[1]) });
+  }
+  found.sort((a, b) => a.at - b.at);
+  const between = input.slice(found[0].at, found[found.length - 1].end);
+  const corrected = typo || (found.length > 1 && CORRECTION.test(between));
+  const max = corrected ? found[found.length - 1].n : Math.min(...found.map((f) => f.n));
+  let text = input;
+  for (const f of [...found].reverse()) text = text.slice(0, f.at) + " " + text.slice(f.end);
+  return { max, text, corrected };
+}
+
 export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean; exclude: string[] } {
   const filters = { ...f };
   let text = normaliseIndic(query ?? "");
@@ -190,7 +242,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     .replace(/\b(?:between\s+)?(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:-|–|to|and)\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\b(?!\s*(?:min|mins|minutes|people|persons))/g, (_m, a: string, b: string) => ` under ${Math.max(Number(a), Number(b))} `);
   // A floor is not a cap ("not less than 300", "at least ₹200"), and "no need to stay under ₹300" or
   // "remove the ₹300 limit" lifts the cap: none of them may set one.
-  text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|more than|above|over)\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
+  // ("not more than 300" / "no more than 300" / "not over 300" are caps, read below, not floors.)
+  text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|(?<!\b(?:not|no)\s)(?:more than|above|over))\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
   take(/\b(?:no need to (?:stay|keep(?: it)?|be) (?:under|below|within)|(?:remove|drop|forget|ignore|lift|scrap|cancel)\s+(?:the\s+|my\s+)?(?:rs\.?\s*|₹\s*)?(?:\d{2,5}\s*)?(?:rupee\s+)?(?:limit|cap|budget)|no (?:budget|price|spending) (?:limit|cap)|budget (?:doesn.?t|does not|won.?t) matter|any budget|koi budget nahi|budget ki chinta mat)\b(?:\s*(?:of\s+)?(?:rs\.?\s*|₹\s*)?\d{2,5})?/, () => {
     filters.lift_total = true;
   });
@@ -212,16 +265,12 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
   });
-  take(/\b(?:under|below|less than|within|upto|up to|max(?:imum)?|budget(?: of)?|(?:can |will )?(?:spend|pay)(?: up to)?)\s*(?:rs\.?|inr|₹)?\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl))/, (m) => {
-    filters.max_price ??= Number(m[1]);
-  });
-  take(/(?:₹|rs\.?\s*)(\d{2,5})\b/, (m) => {
-    filters.max_price ??= Number(m[1]);
-  });
-  // Hinglish puts the limit after the number: "300 ke andar", "250 tak", "200 rupaye se kam".
-  take(/\b(\d{2,5})\s*(?:rs\.?|rupaye|rupees|rupay|₹)?\s*(?:ke andar|ke under|ke neeche|tak|se kam|se neeche)\b/, (m) => {
-    filters.max_price ??= Number(m[1]);
-  });
+  const cap = readPriceCap(text);
+  if (cap) {
+    text = cap.text;
+    filters.max_price ??= cap.max;
+    if (cap.corrected) filters.price_corrected = true;
+  }
   take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
     filters.max_eta_minutes ??= Number(m[1]);
   });
@@ -915,6 +964,13 @@ function stripScore<T extends { _score: number }>(d: T): Omit<T, "_score"> {
 const SWEET = /\b(gulab jamun|rasmalai|brownie|custard|chikki|kheer|halwa|kulfi|ice cream|jalebi|rasgulla|payasam|cake|mithai)\b/i;
 function isDessert(d: Dish, r: Restaurant) {
   return r.cuisine === "Desserts" || SWEET.test(d.name);
+}
+
+const DRINK = /\b(lassi|chaas|buttermilk|chai|tea|coffee|juice|shake|smoothie|soda|cola|lemonade|nimbu pani|sharbat|mocktail|falooda)\b/i;
+/** The course a dish belongs to, so a swap keeps a main a main ("less spicy" never turns curry into rasmalai). */
+export function dishCourse(name: string, cuisine = ""): "dessert" | "drink" | "main" {
+  if (DRINK.test(name)) return "drink";
+  return cuisine === "Desserts" || SWEET.test(name) ? "dessert" : "main";
 }
 
 function explainEmpty(ex: Record<string, number>, diet: Diet, avoid: string[]) {

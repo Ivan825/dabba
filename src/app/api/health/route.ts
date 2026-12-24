@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { count } from "drizzle-orm";
-import { GENIE_MODEL, compatModelActive } from "@/agent/genie";
+import { budgetStatus } from "@/agent/budget";
+import { GENIE_MODEL, compatModelActive, siteSpentTodayCents } from "@/agent/genie";
 import { COMPAT, compatComplete, compatConfigured } from "@/agent/openai-compat";
 import { db, schema } from "@/db";
 import { json } from "@/lib/http";
@@ -18,7 +19,8 @@ export async function GET(req: Request) {
   const started = Date.now();
   try {
     const [[r], [d]] = await Promise.all([db.select({ n: count() }).from(schema.restaurants), db.select({ n: count() }).from(schema.dishes)]);
-    return json({ ...base, ok: r.n === 120 && d.n === 3000, restaurants: r.n, dishes: d.n, db_ms: Date.now() - started, ...dbPlace() });
+    const genie_budget = budgetStatus(await siteSpentTodayCents().catch(() => 0));
+    return json({ ...base, ok: r.n === 120 && d.n === 3000, restaurants: r.n, dishes: d.n, db_ms: Date.now() - started, genie_budget, ...dbPlace() });
   } catch {
     return json({ ...base, ok: false, error: "database unreachable" }, { status: 503 });
   }

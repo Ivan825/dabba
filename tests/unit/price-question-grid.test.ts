@@ -38,3 +38,32 @@ describe("asking what's available is browsing, not ordering", () => {
     expect(browseOnly(t)).toBe(false);
   });
 });
+
+describe("availability questions, as a grid", () => {
+  const DISHES = ["paneer tikka", "masala dosa", "veg biryani", "gulab jamun", "dal makhani"];
+  const ASK: ((d: string) => string)[] = [
+    (d) => `do you have ${d}`,
+    (d) => `is ${d} available`,
+    (d) => `${d} available`,
+    (d) => `is ${d} on the menu`,
+    (d) => `let me know if you have ${d}`,
+    (d) => `can you check if ${d} is available`,
+    (d) => `see if they have ${d}`,
+    (d) => `I'm wondering if you have ${d}`,
+    (d) => `${d} hai kya`,
+    (d) => `kya ${d} hai`,
+    (d) => `${d} milega`,
+    (d) => `${d} milta hai kya`,
+    (d) => `got any ${d}`,
+    (d) => `is there any ${d}`,
+  ];
+  const ORDER: ((d: string) => string)[] = [(d) => `order ${d}`, (d) => `add ${d}`, (d) => `get me ${d}`, (d) => `do you have ${d}? add two`, (d) => `${d} mangwa do`, (d) => `ek ${d} de do`, (d) => `${d} kar do order`];
+  it("every way of asking is browsing", () => {
+    const missed = DISHES.flatMap((d) => ASK.flatMap((a) => [a(d), `${a(d)}?`])).filter((t) => !browseOnly(t));
+    expect(missed).toEqual([]);
+  });
+  it("every way of ordering still orders", () => {
+    const wrong = DISHES.flatMap((d) => ORDER.map((o) => o(d))).filter((t) => browseOnly(t));
+    expect(wrong).toEqual([]);
+  });
+});

@@ -143,10 +143,21 @@ export type SearchFilters = {
 /** defaultBudget, when known, ranks dishes the person can usually afford first (it never hides any). */
 export type SearchUser = Profile & { address: Address; defaultBudget?: number; preferences?: { dislikes?: string[] } };
 
+export const HINGLISH_FILLER = [
+  "chahiye", "chaiye", "chahie", "chahye", "khana", "khaana", "khane", "khaane", "khaana", "karo", "kar", "kardo", "karna", "karde", "dena", "dedo", "de", "do", "dijiye",
+  "bhejo", "bhej", "bhejdo", "bhejna", "bhai", "bro", "yaar", "yar", "boss", "milega", "milegi", "milenge", "milta", "milti", "accha", "acha", "achha", "achchha", "abhi", "jaldi",
+  "wala", "wali", "wale", "waala", "waali", "mujhe", "muje", "mujhko", "hume", "humein", "humko", "mere", "mera", "meri", "liye", "liya", "ke", "ki", "ka", "ko", "se", "aur",
+  "ek", "kuch", "kuchh", "koi", "hai", "hain", "kya", "hoga", "plz", "pls", "lao", "laao", "lana", "mangwa", "mangwado", "mangao", "bhookh", "bhook", "lagi", "lag", "rahi", "raha",
+  "na", "bas", "sirf", "thoda", "zara", "toh", "to", "bhi", "wahi", "aaj", "raat", "subah", "dopahar", "shaam", "abhi", "please", "ji", "haan", "nahi", "order",
+];
+
 const STOP = new Set([
   "a", "an", "the", "some", "something", "me", "i", "want", "get", "order", "for", "of", "with", "and", "or", "to",
   "please", "food", "dish", "dishes", "from", "under", "in", "near", "my", "any", "nice", "good", "like", "would",
   "rs", "inr", "₹", "minutes", "mins", "min", "that", "arrives", "lunch", "dinner", "breakfast", "meal", "am", "is", "are", "be", "can", "you", "us", "we", "it", "make", "one", "two",
+  // Hinglish filler and request words: never names of food, so never "corrected" into one
+  // ("chahiye" was read as chaat, "khana" as kathi, "bhejo" as bhaji, "milega" as millet).
+  ...HINGLISH_FILLER,
 ]);
 const DIET_RANK: Record<Diet, number> = { nonveg: 0, eggetarian: 1, veg: 2, jain: 3 };
 

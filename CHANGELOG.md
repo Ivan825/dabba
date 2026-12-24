@@ -5,6 +5,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Hinglish filler words were "corrected" into dish names in search.** "chahiye" was read as chaat, "khana" as kathi, "bhejo" as bhaji, "milega" as millet and "accha" as aloo. So "masala dosa chahiye" found no masala dosa, and "khana" found nothing.
+  - Common Hinglish filler and request words (chahiye, khana, karo, bhejo, bhai, milega, wala, mujhe, de do, mangwa…) are now stop words, like "please" and "food".
+  - Grid test: 6 dishes × 10 Hinglish wrappers must give exactly the bare dish's results with no "read as" corrections, and "khana" / "veg khana" / "south indian khana" must find food. Both tests fail on the old code.
+- **More availability questions now count as browsing in code:** "X hai kya", "kya X hai", "X available?", "is X on the menu", "let me know if you have X", "check / see if X is available", "wondering if you have X". Grid: 5 dishes × 14 ways of asking, each with and without "?", must browse. 7 ways of ordering ("…add two", "mangwa do", "de do") must still order.
+- Red team 60/60, search eval unchanged and oracle 0 mismatches, re-run after the change.
 - **A question about the price became a limit that stuck.** "Is that under 250?" lowered the cap to ₹250. It voided the preview, was told to the model as the person's rule, and blocked the next add.
   - `priceQuestion` now recognises questions about the cart or total, in English ("is that / will my bill be / would everything be under / within / over N?") and Hinglish ("kya ye 250 se kam hai?"). They set no cap.
   - Code works out the answer from the cart ("the total is ₹272, ₹22 over ₹250") and gives it to Genie, so the sum can't be wrong.

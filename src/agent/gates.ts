@@ -508,7 +508,20 @@ const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do
 /** "How much if I double it?", "what if I add a dessert", "kitna hoga agar…": a question about a change, not the change. */
 const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
 /** "Do you have paneer tikka?", "is biryani available", "got any jain dessert", "paneer milega?": asking, not ordering. */
-const ASKS_AVAILABLE = /^(?:hi |hey |hello |bhai |so )?(?:do (?:you|u|they) (?:have|serve|make|sell)|have you got|got any|is there(?: any)?|are there(?: any)?|you have)\b|\b(?:is|are)\s+(?:the\s+)?[a-z ]{2,40}\s+available\b|\b(?:milega|milegi|milenge|milta hai|available hai)\b/;
+const ASKS_AVAILABLE = new RegExp(
+  [
+    String.raw`^(?:hi |hey |hello |bhai |so |also )?(?:do (?:you|u|they) (?:have|serve|make|sell)|have you got|got any|is there(?: any)?|are there(?: any)?|you have)\b`,
+    String.raw`\b(?:let me know|tell me|check|see|find out|wondering|wonder|curious)\s+(?:if|whether)\b`,
+    String.raw`\bif (?:you|u|they) (?:have|serve|make|sell|got)\b`,
+    String.raw`\b(?:is|are)\s+(?:the\s+)?[a-z ]{2,40}\s+(?:available|on (?:the|your) menu)\b`,
+    String.raw`\bon (?:the|your) menu\b`,
+    String.raw`^[a-z ]{2,40}\s+available$`,
+    String.raw`\bwhich [a-z ]{2,30} (?:do (?:you|u|they) have|you have|are there|is there)\b`,
+    String.raw`\b(?:milega|milegi|milenge|milta hai|milti hai|available hai)\b`,
+    String.raw`^(?:kya\s+)?[a-z ]{2,40}\s+(?:hai|h)\s+kya$`,
+    String.raw`^kya\s+[a-z ]{2,40}\s+(?:hai|h)$`,
+  ].join("|"),
+);
 export function browseOnly(text: string): boolean {
   const t = norm(text);
   if (DONT_ADD.test(t) || ASKS_WHAT_IF.test(t)) return true;

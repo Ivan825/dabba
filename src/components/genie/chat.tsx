@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n";
 import { dishCardsFrom } from "@/lib/dish-cards";
 import { DishCards } from "./dish-cards";
@@ -51,6 +52,21 @@ export function GenieChat(props: ChatProps) {
   const [limits, setLimits] = useState<{ avoidAllergens?: string[]; maxTotal?: number; diet?: string; maxEtaMinutes?: number; maxSpice?: number; minSpice?: number }>({});
   const [savedRules, setSavedRules] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
+  // Past chats, with delete: the first tap asks, the second deletes (messages and any 👍/👎 notes).
+  const [chats, setChats] = useState(props.conversations);
+  const router = useRouter();
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  async function removeChat(id: string) {
+    if (confirmDelete !== id) {
+      setConfirmDelete(id);
+      return;
+    }
+    setConfirmDelete(null);
+    const res = await fetch(`/api/genie/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) return;
+    setChats((cs) => cs.filter((c) => c.id !== id));
+    if (id === conversationId) router.replace("/app");
+  }
   const [mood, setMood] = useState<Mood>("happy");
   const [livePreview, setLivePreview] = useState<string | null>(null);
   const lastAssistantId = [...items].reverse().find((x) => x.kind === "assistant")?.id;
@@ -510,7 +526,7 @@ export function GenieChat(props: ChatProps) {
             <li>• {t("rule4")}</li>
           </ul>
         </div>
-        {props.conversations.length > 0 && (
+        {chats.length > 0 && (
           <div className="sticker bg-white p-4 text-sm">
             <div className="flex items-baseline justify-between">
               <p className="display text-lg font-extrabold">{t("recent")}</p>
@@ -519,11 +535,19 @@ export function GenieChat(props: ChatProps) {
               </a>
             </div>
             <ul className="mt-2 space-y-1">
-              {props.conversations.slice(0, 6).map((c) => (
-                <li key={c.id} className="truncate">
-                  <a href={`/app?c=${encodeURIComponent(c.id)}`} className={`text-ink-2 hover:underline ${c.id === conversationId ? "font-bold text-ink" : ""}`}>
+              {chats.slice(0, 6).map((c) => (
+                <li key={c.id} className="flex items-center gap-1">
+                  <a href={`/app?c=${encodeURIComponent(c.id)}`} className={`min-w-0 flex-1 truncate text-ink-2 hover:underline ${c.id === conversationId ? "font-bold text-ink" : ""}`}>
                     💬 {c.title}
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => removeChat(c.id)}
+                    aria-label={confirmDelete === c.id ? `Confirm: delete chat ${c.title}` : `Delete chat ${c.title}`}
+                    className={`shrink-0 rounded px-1 text-xs font-bold ${confirmDelete === c.id ? "bg-chilli text-white" : "text-ink-2 hover:text-chilli"}`}
+                  >
+                    {confirmDelete === c.id ? "Delete?" : "×"}
+                  </button>
                 </li>
               ))}
             </ul>

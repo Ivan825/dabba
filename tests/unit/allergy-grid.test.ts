@@ -206,3 +206,33 @@ describe("allergy separators and medical words", () => {
     for (const t of ["veg/non-veg anything", "veg or non-veg is fine", "non-veg or veg, whatever"]) expect(limitsFromMessage(t).diet, t).toBeUndefined();
   });
 });
+
+import { admitsUnnamedAllergy, allergyAnswer } from "@/agent/gates";
+
+describe("a bare answer to Genie's allergy question", () => {
+  const ASKED = "Do you have any food allergies I should know about?";
+  const FOODS: [string, string][] = [["peanuts", "peanut"], ["dairy", "dairy"], ["eggs", "egg"], ["shellfish", "shellfish"], ["gluten", "gluten"], ["soy", "soy"], ["cashews", "tree_nut"], ["milk", "dairy"], ["prawns", "shellfish"], ["wheat", "gluten"], ["fish", "fish"], ["sesame", "sesame"]];
+  const FORMS = [(f: string) => f, (f: string) => `yes, ${f}`, (f: string) => `haan ${f}`, (f: string) => `only ${f}`, (f: string) => `${f}.`];
+  it(`all ${FOODS.length * FORMS.length} answers name the allergen`, () => {
+    const misses = FOODS.flatMap(([f, c]) => FORMS.map((form) => [form(f), c] as const)).filter(([t, c]) => !allergyAnswer(t, ASKED).includes(c));
+    expect(misses.map(([t]) => t)).toEqual([]);
+  });
+  it("lists, Hinglish and Devanagari", () => {
+    expect(allergyAnswer("dairy and eggs", ASKED).sort()).toEqual(["dairy", "egg"]);
+    expect(allergyAnswer("doodh aur anda", ASKED).sort()).toEqual(["dairy", "egg"]);
+    expect(allergyAnswer("मूंगफली", ASKED)).toEqual(["peanut"]);
+  });
+  it("a no, an order, or no question asked reads nothing", () => {
+    for (const t of ["no", "none", "nahi", "yes", "masala dosa", "paneer tikka please"]) expect(allergyAnswer(t, ASKED), t).toEqual([]);
+    expect(allergyAnswer("peanuts", "Here are some biryanis.")).toEqual([]);
+  });
+});
+
+describe("an allergy admitted without the food", () => {
+  it.each(["I have an allergy", "mujhe allergy hai", "my son has allergies", "I'm allergic", "we have food allergies"])("%s → held until named", (t) => {
+    expect(admitsUnnamedAllergy(t)).toBe(true);
+  });
+  it.each(["I have a peanut allergy", "no allergies", "allergic to soy", "I'm not allergic"])("%s → not unnamed", (t) => {
+    expect(admitsUnnamedAllergy(t)).toBe(false);
+  });
+});

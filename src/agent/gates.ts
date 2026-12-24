@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, normaliseAmounts } from "@/lib/commerce/catalogue";
+import { interpretQuery, normaliseAmounts, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -53,8 +53,11 @@ const GOODBYE = /^(ok|okay|k|kk|cool|great|nice|alright|fine|sure)?\s*(thanks|th
 
 export function isAffirmative(text: string): boolean {
   if (/[?？]/.test(text)) return false;
-  const t = norm(text);
+  // "No changes", "nothing else", "that's all", "bas itna": closing the order, not a no.
+  const t = norm(text).replace(/\b(?:no (?:changes?|edits?|more changes)|nothing else|that'?s all|that is all|bas itna(?: hi)?|aur kuch nahi)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!t || t.length > 80) return false;
+  // "Ha ha", "ha ha ok": laughter, not the Hindi "haan" ("haan haan" still counts).
+  if (/^(?:ha\s+){1,}ha\b/.test(t)) return false;
   if (ASKS.test(t) || GOODBYE.test(t)) return false;
   if (NO_OR_CHANGE.test(t) || DELEGATING.test(t) || STATES_PRICE.test(t) || THIRD_PARTY.test(t)) return false;
   // "haan do kar do" is "yes, make it two": "do" (two) before a verb is a quantity, not the "do" of "kar do".
@@ -98,9 +101,45 @@ export function budgetAnswer(text: string, lastReply: string | undefined): numbe
   return m ? Number(m[1]) : undefined;
 }
 
+/** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
+const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?)\b[^.!]*\?/i;
+const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
+
+/**
+ * A bare answer to Genie's allergy question ("peanuts", "dairy and eggs", "yes, shellfish",
+ * "haan, peanut", "only to dairy", "मूंगफली") names allergies, read as if it began "allergic to".
+ */
+export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
+  if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
+  const cleaned = normaliseIndic(text)
+    .trim()
+    .replace(/^(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas)\b[\s,.:-]*/i, "")
+    .replace(/^(?:only|just|sirf)\s+/i, "")
+    .replace(/^to\s+/i, "")
+    .replace(/[.!]+$/, "");
+  if (!cleaned || cleaned.split(/\s+/).length > 8) return [];
+  // Only a list of allergens counts as an answer; anything naming a dish ("paneer tikka please") is an order.
+  const words = norm(cleaned).split(/[\s,]+/).filter(Boolean);
+  const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?)$/.test(w) || isAllergenWord(w))) return [];
+  // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
+  return (limitsFromMessage(`allergic to ${cleaned}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+}
+
+/** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */
+const UNNAMED_ALLERGY = /\b(?:i|we|he|she|my\s+[a-z]+|mujhe|mere\s+[a-z]+\s+ko|unko|isko)\s+(?:have|has|got|am|is|are|'?m|'?s|ko)?\s*(?:an?\s+|some\s+|food\s+|severe\s+|serious\s+)*(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))(?:\s+(?:hai|h|hain|issue|problem))?\s*[.!]*$|^\s*(?:i\s*'?m\s+|i\s+am\s+)?allergic\s*[.!]*$|\bmujhe\s+allergy\s+hai\b\s*[.!]*$/i;
+export function admitsUnnamedAllergy(text: string): boolean {
+  const t = normaliseIndic(text).toLowerCase().trim();
+  return UNNAMED_ALLERGY.test(t) && !(limitsFromMessage(text).avoidAllergens?.length);
+}
+
 /** Limits stated this turn: those in the message, plus a bare amount answering a budget question. */
 export function limitsFromTurn(text: string, lastReply: string | undefined): SessionLimits {
   const out = limitsFromMessage(text);
+  if (!out.avoidAllergens?.length) {
+    const answered = allergyAnswer(text, lastReply);
+    if (answered.length) out.avoidAllergens = answered;
+  }
   // "Is that under 250?" asks about the cart; the amount in it is not a new limit.
   if (priceQuestion(text) != null) delete out.maxTotal;
   if (out.maxTotal == null && !out.liftTotal) {
@@ -172,6 +211,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
     ...(maxSpice != null ? { maxSpice } : {}),
     ...(minSpice != null ? { minSpice } : {}),
     ...(people ? { people } : {}),
+    ...(current.allergyUnnamed ? { allergyUnnamed: true } : {}),
   };
   const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
   const liftedPrice = said.liftTotal && current.maxTotal ? { from: current.maxTotal } : undefined;
@@ -741,7 +781,7 @@ export function asksSomethingElse(reply: string): boolean {
 
 /** "Cancel my order", "cancel it", "order cancel kar do", "radd karo": the person asks, in their own words. */
 const CANCEL_ASK = /\b(?:cancel|radd|rad kar|cancel kar|cancel karo|cancel kar do|cancel kardo|nahi chahiye ab)\b/;
-const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b|\bcancel(?:lation)?\s+(?:polic(?:y|ies)|rules?|fee|charges?|window|time)\b|\bwhat (?:if|happens if) i (?:want to |need to |have to )?cancel\b|\bcancel\s+(?:the\s+|my\s+)?[a-z ]{2,30}?\s+(?:and|aur)\s+(?:add|get|order|put|instead|daal|lao)\b/;
+const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b|\bcancel(?:lation)?\s+(?:polic(?:y|ies)|rules?|fee|charges?|window|time)\b|\bwhat (?:if|happens if) i (?:want to |need to |have to )?cancel\b|\bcancel\s+(?:the\s+|my\s+)?[a-z ]{2,30}?\s+(?:and|aur)\s+(?:add|get|order|put|instead|daal|lao)\b|\bcancel\s+(?:one|two|three|\d|a|an|the)\s+(?!order\b)[a-z]{3,}(?:\s+[a-z]{3,})?$/;
 /**
  * May Genie cancel an order this turn? Only when the person asks to in this message (not as a
  * question, not "don't cancel"), or says yes right after Genie asked whether to cancel.
@@ -769,7 +809,9 @@ export function agreesToSwitch(userText: string, lastReply: string): boolean {
 /** The person asked to take something out or change it: "remove the dosa", "without the naan", "swap it", "hatao". */
 const REMOVE_WORDS = /\b(?:remove|delete|drop|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
 /** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
-export const removalAllowed = (userText: string, lastReply: string) => REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply);
+/** "Don't remove the dosa", "dosa mat hatao": a removal ruled out, never allowed. */
+const KEEP_WORDS = /\b(?:don.?t|do not|dont|never|no need to)\s+(?:remove|delete|drop|take out|hatao|hata)\b|\b(?:mat|na)\s+(?:hatao|hata(?:na)?|nikalo)\b|\b(?:hatao|hata(?:na)?|nikalo)\s+(?:mat|nahi)\b|\bkeep\s+(?:the\s+)?[a-z ]{2,30}\b/;
+export const removalAllowed = (userText: string, lastReply: string) => !KEEP_WORDS.test(norm(userText)) && (REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply));
 
 /**
  * An open-ended first message ("I'm hungry", "order something", "kuch khana hai"): no food, no
@@ -855,6 +897,12 @@ const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5
 /** "For 4 people", "for three of us", "char log ke liye", "family of five": how many the order feeds. */
 export function headcount(text: string): number | undefined {
   const t = norm(text);
+  // "2 adults and 3 kids", "4 adults, 2 children": the people add up.
+  const groups = [...t.matchAll(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:adults?|kids?|children|bachche|bacche|grown ?ups?|seniors?)\b/g)];
+  if (groups.length >= 2) {
+    const sum = groups.reduce((n, g) => n + (COUNT_WORDS[g[1]] ?? Number(g[1])), 0);
+    if (sum >= 2 && sum <= 30) return sum;
+  }
   const m =
     t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
@@ -905,18 +953,53 @@ export function retractedAllergens(text: string): string[] {
  */
 export function laterTime(text: string, now: Date = clockNow()): string | undefined {
   const t = norm(text);
-  const day = t.match(/\b(tomorrow|tmrw|tomorow|kal\s+(?:ke\s+liye|subah|lunch\s+(?:ke|mein|par)|dinner\s+(?:ke|mein|par))|day after tomorrow|parso|next week|next (?:mon|tues|wednes|thurs|fri|satur|sun)day|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|for later|later today|later tonight|baad mein|schedule(?:d)?)\b/);
+  const raw = text.toLowerCase();
+  const day = t.match(/\b(tomorrow|tmrw|tomorow|kal\s+(?:ke\s+liye|subah|raat\s+ko|shaam\s+ko|lunch\s+(?:ke|mein|par)|dinner\s+(?:ke|mein|par))|(?:lunch|dinner|breakfast|nashta)\s+kal|day after tomorrow|parso|next week|next (?:mon|tues|wednes|thurs|fri|satur|sun)day|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|for later|later today|later tonight|baad mein|schedule(?:d)?)\b/);
   if (day) return day[1];
-  const clock = t.match(/\b(?:for|at|around|on)\s+(\d{1,2})(?:[:.\s](\d{2}))?\s*(am|pm)\b/);
-  if (!clock) return undefined;
-  let h = Number(clock[1]) % 12;
-  if (clock[3] === "pm") h += 12;
-  const m = Number(clock[2] ?? 0);
+  // "In 3 hours", "3 ghante baad": more than 90 minutes away is later.
+  const hours = t.match(/\bin\s+(\d{1,2}|two|three|four|five|six)\s+hours?\b|\b(\d{1,2}|do|teen|char)\s+ghante?\s+(?:baad|mein)\b/);
+  if (hours) {
+    const w = hours[1] ?? hours[2];
+    const n = ({ two: 2, three: 3, four: 4, five: 5, six: 6, do: 2, teen: 3, char: 4 } as Record<string, number>)[w] ?? Number(w);
+    if (n * 60 > 90) return `in ${n} hours`;
+  }
   const ist = new Date(now.getTime() + 5.5 * 3_600_000);
   const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-  let target = h * 60 + m;
-  if (target <= nowMin) target += 24 * 60;
-  return target - nowMin > 90 ? `${clock[1]}${clock[2] ? `:${clock[2]}` : ""} ${clock[3]}` : undefined;
+  // A deadline ("by 9", "before 9 pm", "9 baje tak") is read elsewhere, never as later.
+  if (/\b(?:by|before|latest by|within)\s+\d/.test(t) || /\d\s*(?:baje|bje)?\s+tak\b/.test(t)) return undefined;
+  const ahead = (h24: number, m: number) => {
+    let target = h24 * 60 + m;
+    if (target <= nowMin) target += 24 * 60;
+    return target - nowMin;
+  };
+  let mins: number | undefined;
+  let label = "";
+  const ampm = raw.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/);
+  const h24 = raw.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\s*(?:am|pm))/);
+  const clockWord = t.match(/\b(?:(tonight|raat|shaam|evening|night)\s+(?:at\s+|ko\s+)?)?(\d{1,2})(?:\s+(\d{2}))?\s*(?:baje|bje|o'?clock|oclock)\b/);
+  const atHour = t.match(/\b(?:(tonight|evening)\s+)?(?:at|deliver(?:ed)?\s+at|(?:lunch|dinner|breakfast)\s+at)\s+(\d{1,2})(?:\s+(\d{2}))?\b(?!\s*(?:am|pm|min|mins|minutes|people|persons|plates?|rs|rupees|ppl|log))/);
+  if (ampm) {
+    const h = (Number(ampm[1]) % 12) + (ampm[3] === "pm" ? 12 : 0);
+    mins = ahead(h, Number(ampm[2] ?? 0));
+    label = `${ampm[1]}${ampm[2] ? `:${ampm[2]}` : ""} ${ampm[3]}`;
+  } else if (h24 && Number(h24[1]) >= 13) {
+    mins = ahead(Number(h24[1]), Number(h24[2]));
+    label = `${h24[1]}:${h24[2]}`;
+  } else {
+    const m = clockWord ?? atHour;
+    if (m) {
+      const evening = !!m[1];
+      const h = Number(m[2]);
+      const mm = Number(m[3] ?? 0);
+      if (h >= 1 && h <= 23) {
+        // A bare hour means its next occurrence ("dinner at 9" at 7 pm is 9 pm); evening words mean pm.
+        const options = h >= 13 ? [h] : evening ? [h % 12 + 12] : [h % 12, h % 12 + 12];
+        mins = Math.min(...options.map((x) => ahead(x, mm)));
+        label = `${h}${m[3] ? `:${m[3]}` : ""}${/baje|bje/.test(m[0]) ? " baje" : ""}`.trim();
+      }
+    }
+  }
+  return mins != null && mins > 90 ? label : undefined;
 }
 
 /** Hindi function words people type in Latin letters ("mujhe kuch teekha chahiye", "kya ye veg hai"). */

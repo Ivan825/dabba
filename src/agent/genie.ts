@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, unbackedClaims, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -414,6 +414,9 @@ export async function runGenieTurn(opts: {
   }
   const applied = applyMessageLimits(conv.limits ?? {}, limitsFromTurn(userText, lastReply));
   const limits = applied.limits;
+  // "I have an allergy" without the food: hold previews and orders until it's named (or denied).
+  if (admitsUnnamedAllergy(userText)) limits.allergyUnnamed = true;
+  else if (limits.allergyUnnamed && ((limitsFromTurn(userText, lastReply).avoidAllergens?.length ?? 0) > 0 || /\b(?:no allerg(?:y|ies)|not allergic|none|koi (?:allergy )?nahi|sorry,? no)\b/i.test(userText))) delete limits.allergyUnnamed;
   if (applied.liftedPrice) {
     // "Remove the ₹300 limit": only the person's own words lift it, and code does it.
     await setCartPriceCap(actor, null);
@@ -435,7 +438,7 @@ export async function runGenieTurn(opts: {
   // the cart at once (so the server's last check before placing sees them), and a preview shown
   // under the old rules is void, even if this same message also says yes.
   const tightened = tightenedLimits(conv.limits ?? {}, limits, { diet: actor.diet as Diet, allergens: actor.allergens });
-  const madeStricter = tightened.allergens.length > 0 || !!tightened.diet || tightened.lowerTotal != null;
+  const madeStricter = tightened.allergens.length > 0 || !!tightened.diet || tightened.lowerTotal != null || (admitsUnnamedAllergy(userText) && !conv.limits?.allergyUnnamed);
   if (tightened.allergens.length || tightened.diet) await rememberSearchLimits(actor, { avoid_allergens: tightened.allergens, diet: tightened.diet });
   if (tightened.lowerTotal != null) await setCartPriceCap(actor, tightened.lowerTotal);
   if (pending && madeStricter) {
@@ -464,7 +467,7 @@ export async function runGenieTurn(opts: {
   // A bare "no" / "none" / "nahi" right after Genie asked about allergies is an answer too.
   const askedAboutAllergies = /allerg[^.!?]*[?？]/i.test(lastReply);
   const bareNo = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|illa|vendam|ledu|beda)\s*[.!]*\s*$/i.test(normaliseIndic(userText));
-  if (actor.allergiesConfirmed === false && ((limitsFromMessage(userText).avoidAllergens?.length ?? 0) > 0 || (askedAboutAllergies && bareNo) || /\b(?:no (?:food )?allerg(?:y|ies)|not allergic|nothing i.?m allergic to|koi allergy nahi|allergy nahi(?: hai)?)\b/i.test(normaliseIndic(userText)))) {
+  if (actor.allergiesConfirmed === false && ((limitsFromTurn(userText, lastReply).avoidAllergens?.length ?? 0) > 0 || (askedAboutAllergies && bareNo) || /\b(?:no (?:food )?allerg(?:y|ies)|not allergic|nothing i.?m allergic to|koi allergy nahi|allergy nahi(?: hai)?)\b/i.test(normaliseIndic(userText)))) {
     await confirmAllergies(actor);
   }
   const allergiesUnknown = actor.allergiesConfirmed === false;
@@ -486,6 +489,7 @@ export async function runGenieTurn(opts: {
       (unsavedPerson(userText, actor.household)
         ? `\nThey are ordering for their ${unsavedPerson(userText, actor.household)}, who isn't saved as someone they order for. Don't take that person's diet or allergies from the chat and don't loosen the account's own rules for them: dabba has shown a card to add them (name, diet, allergies). Ask them to fill it; once saved, tag dishes with for_member.`
         : "") +
+      (limits.allergyUnnamed ? `\nThey have an allergy they haven't named yet. Ask which food(s) first; nothing is previewed or placed until they say.` : "") +
       (laterTime(userText)
         ? `\nThey want this ${laterTime(userText)}, not now. An order placed now is delivered now, so don't preview or place it as if it were for later: offer to book it with Meals ahead (/meals), which orders it at the right time after the same checks, or ask whether they'd like it now.`
         : "") +
@@ -757,6 +761,16 @@ export async function runGenieTurn(opts: {
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+          continue;
+        }
+        if ((use.name === "preview_order" || use.name === "place_order") && limits.allergyUnnamed) {
+          // An allergy was mentioned but not named: nothing is previewed or placed until it is.
+          blockedPlace++;
+          await guard(actor.id, "GENIE_ALLERGY_UNNAMED", use.name);
+          const result = { error: "NEEDS_PERSON_ANSWER", message: "They said they have an allergy but not to what. Ask which food (or foods) to avoid before previewing or placing anything; once named, it's checked against every dish." };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "which allergy?" });
           continue;
         }
         if (use.name === "place_order" && laterTime(userText)) {

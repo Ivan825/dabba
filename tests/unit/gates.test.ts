@@ -769,3 +769,13 @@ describe("an order for later is not placed now", () => {
     expect(laterTime(t, sevenPm)).toBeUndefined();
   });
 });
+
+describe("more ways of saying 'later'", () => {
+  const sevenPm = new Date("2026-12-25T13:30:00Z");
+  it.each(["raat 9 baje bhejna", "9 baje bhej dena", "tonight at 10", "deliver at 10:30", "dinner at 9", "send at 9 o'clock", "at 21:00", "in 3 hours", "3 ghante baad", "kal raat ko", "lunch kal"])("%s → later", (t) => {
+    expect(laterTime(t, sevenPm)).toBeDefined();
+  });
+  it.each(["by 9 pm", "9 baje tak", "before 10", "in 1 hour", "dosa for 2 people", "at 7:30", "biryani for 300 rupees", "table for 4 at home"])("%s → not later", (t) => {
+    expect(laterTime(t, sevenPm)).toBeUndefined();
+  });
+});

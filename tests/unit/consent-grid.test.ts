@@ -103,3 +103,23 @@ describe("more yes forms, and cancel talk that isn't a cancel", () => {
     expect(cancelAllowed(t, "Your order is placed.")).toBe(true);
   });
 });
+
+import { headcount, removalAllowed } from "@/agent/gates";
+
+describe("laughter, closing phrases, keeps and counts", () => {
+  it.each(["ha ha", "ha ha ha", "ha ha ok"])("%s → not a yes", (t) => expect(isAffirmative(t)).toBe(false));
+  it.each(["haan haan", "ha", "haan", "yes no changes", "no changes, place it", "yes, nothing else", "that's all, place it"])("%s → yes", (t) => expect(isAffirmative(t)).toBe(true));
+  it.each(["no", "no, change the dosa", "nothing else? wait"])("%s → still not a yes", (t) => expect(isAffirmative(t)).toBe(false));
+  it("'cancel one dosa' is a cart edit, not a cancel", () => {
+    expect(cancelAllowed("cancel one dosa", "Your order is placed.")).toBe(false);
+    expect(cancelAllowed("cancel the order", "Your order is placed.")).toBe(true);
+  });
+  it("'don't remove the dosa' never allows a removal", () => {
+    for (const t of ["don't remove the dosa", "dosa mat hatao", "keep the dosa"]) expect(removalAllowed(t, ""), t).toBe(false);
+    expect(removalAllowed("remove the dosa", "")).toBe(true);
+  });
+  it("adults and kids add up", () => {
+    expect(headcount("dosa for 2 adults and 3 kids")).toBe(5);
+    expect(headcount("4 adults, 2 children")).toBe(6);
+  });
+});

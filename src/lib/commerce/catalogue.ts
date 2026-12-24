@@ -375,7 +375,7 @@ const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|k
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
 /** A cap word, then the amount: "under 300", "not more than 300", "at most 300", "my limit is 300", "keep it 300". */
 const CAP_BEFORE = new RegExp(
-  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?|around|approx(?:imately)?\.?|about|roughly|lagbhag|takriban|(?:set|change|update|make|raise|lower|increase|reduce|bump|move|put)\s+(?:my|the|our)\s+(?:limit|budget|cap|max)\s+(?:to|at)|(?:my\s+|the\s+)?(?:limit|budget|cap)\s+is\s+now|new\s+(?:limit|budget)(?:\s+is)?|budget\s+(?:hai|h|rakho|rakhna))\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
+  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?|around|approx(?:imately)?\.?|about|roughly|lagbhag|takriban|(?:set|change|update|make|raise|lower|increase|reduce|bump|move|put)\s+(?:my|the|our)\s+(?:limit|budget|cap|max)\s+(?:to|at)|(?:my\s+|the\s+)?(?:limit|budget|cap)\s+is\s+now|new\s+(?:limit|budget)(?:\s+is)?|budget\s+(?:hai|h|rakho|rakhna))\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY + String.raw`|\bfor\s+${CURRENCY}\s*([1-9]\d{2,4})\b(?!\s*(?:min|mins|minutes|people|persons|ppl|log|guests?|kids|adults|plates?|pieces?|pcs|items?|hours?))`,
   "gi",
 );
 /** The amount, then the cap word: "300 max", "300 or less", "300 tops", "300 ke andar", "300 se zyada nahi". */
@@ -1290,7 +1290,7 @@ const REACTIONS: RegExp[] = [
   // "peanut chikki se allergy hai"
   /\b([a-z]{3,15} [a-z]{3,15})\s+se\s+allergy\b/g,
   // Hinglish: "kathal khane se gala band ho jata hai", "prawn se khujli hoti hai", "doodh se problem hoti hai"
-  /\b([a-z]{3,15})\s+(?:khane se|khaane se|khake|kha ke|khaa ke|se)\s+(?:mera\s+|meri\s+|mujhe\s+)?(?:gala band|gala sooj|khujli|rash|daane|ulti|saans|soojan|sujan|reaction|problem|takleef|dikkat|allergy|acidity|jalan|gas)\b/g,
+  /\b([a-z]{3,15})\s+(?:khane se|khaane se|khake|kha ke|khaa ke|se)\s+(?:mera\s+|meri\s+|mujhe\s+)?(?:gala band|gala sooj|khujli|rash|daane|ulti|saans|soojan|sujan|reaction|problem|takleef|takleef|dikkat|allergy|acidity|jalan|gas|parhez|parhej|parhaiz|perhez)\b/g,
   // "doctor ne baingan mana kiya hai", "doctor ne doodh band karwaya"
   /\b(?:doctor|dr)\s+ne\s+([a-z]{3,15}(?: [a-z]{3,15})?)\s+(?:mana|band)\s+(?:kiya|kar diya|karwaya|bola|kaha)\b/g,
   // "doodh suit nahi karta"

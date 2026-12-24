@@ -83,3 +83,17 @@ describe("Genie never answers with silence", () => {
     expect(r.text.trim().length).toBeGreaterThan(0);
   }, 60_000);
 });
+
+describe("an allergy mentioned but not named holds the order", () => {
+  it("'I have an allergy': a preview is refused until the food is named", async () => {
+    next = { name: "preview_order", args: {} };
+    silentFinal = false;
+    const { runGenieTurn } = await import("@/agent/genie");
+    const [u] = await db.insert(schema.users).values({ email: `gu-${crypto.randomUUID()}@test.local`, name: "G", diet: "veg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const r = await runGenieTurn({ actor, userText: "I have an allergy", emit: () => {} } as never);
+    const call = r.toolCalls.find((c) => c.name === "preview_order")!;
+    expect(call.ok).toBe(false);
+    expect((call.result as { error: string }).error).toBe("NEEDS_PERSON_ANSWER");
+  }, 60_000);
+});

@@ -88,3 +88,11 @@ describe("amounts in k and in words", () => {
     for (const t of ["5k run then food", "biryani for two", "two fifty-gram packs"]) expect(limitsFromMessage(t).maxTotal, t).toBeUndefined();
   });
 });
+
+describe("'for N' as a price", () => {
+  it("'masala dosa for 300' caps; 'for 3 people' / 'for 30 min' don't", () => {
+    expect(limitsFromMessage("masala dosa for 300").maxTotal).toBe(300);
+    expect(limitsFromMessage("biryani for ₹450").maxTotal).toBe(450);
+    for (const t of ["dosa for 3 people", "dosa for 30 min", "biryani for 2", "party for 150 guests"]) expect(limitsFromMessage(t).maxTotal, t).toBeUndefined();
+  });
+});

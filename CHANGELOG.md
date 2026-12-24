@@ -5,6 +5,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A bare answer to Genie's allergy question set nothing in code.** "peanuts", "dairy and eggs", "yes, shellfish", "haan, peanut", "only to dairy", "doodh aur anda" and "मूंगफली" left the cart unbound and an open preview standing.
+  - `allergyAnswer` reads such an answer as allergies when Genie's last reply asked about them, but only when it lists allergens and nothing else. "Masala dosa" or "paneer tikka please" in reply is an order.
+  - The answer takes the normal path: binds the cart, voids an open preview, confirms the account's allergies.
+  - Grid: 12 foods × 5 answer forms.
+- **"I have an allergy" without the food didn't hold the order.** "Mujhe allergy hai", "my son has allergies" and "I'm allergic" now void an open preview and set a hold. `preview_order` and `place_order` are refused with "which food?" until it's named (or denied). Whole-turn test.
+- **More "later" forms are read:** "raat 9 baje bhejna", "9 o'clock", "tonight at 10", "deliver at 10:30", "dinner at 9" (a bare hour means its next occurrence), "21:00", "in 3 hours", "3 ghante baad", "kal raat ko", "lunch kal". "By / before / tak" stay deadlines; "table for 4" is never a time.
+- **Hindi disclosures:** "dairy se parhez hai", "दूध से परहेज़ / दिक्कत है" and "मूंगफली से तकलीफ़ होती है" now set the allergy.
+- **Consent and edits:**
+  - "Ha ha" is laughter, not a yes ("haan haan" still is).
+  - "Yes, no changes", "no changes, place it" and "yes, nothing else" are yeses.
+  - "Cancel one dosa" is a cart edit, not a cancel.
+  - "Don't remove the dosa", "dosa mat hatao" and "keep the dosa" never allow a removal.
+- **Counts and prices:** "2 adults and 3 kids" is 5 people. "Masala dosa for 300" caps at ₹300, while "for 3 people" or "for 30 min" don't.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Allergies written with separators or medical words set nothing, and the food became a search word.** "allergic to peanuts/dairy", "Allergic: peanuts", "Allergy - peanuts", "allergic (peanuts)", "w/o peanuts", "anaphylactic to peanuts", "I'm celiac", "eggless", "hold the peanuts". "lemon rice, allergic to peanuts/dairy" showed peanut dishes with a note calling them safe.
   - `allergySyntax` rewrites these to plain forms before any reader runs: / and + join lists, ":" "-" "(" follow the allergy word, anaphylactic means allergic, celiac means gluten, eggless means no egg, "hold/skip the X" means no X.
   - "Veg or non-veg" (any separator) now sets no diet rule rather than a veg one.

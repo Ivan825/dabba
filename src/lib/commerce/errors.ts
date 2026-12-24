@@ -28,7 +28,8 @@ export type ErrorCode =
   | "PASSKEY_REQUIRED"
   | "CANNOT_CANCEL"
   | "INVALID_INPUT"
-  | "FORBIDDEN";
+  | "FORBIDDEN"
+  | "SOLD_OUT";
 
 export class CommerceError extends Error {
   constructor(
@@ -74,4 +75,5 @@ export const HTTP_STATUS: Record<ErrorCode, number> = {
   CANNOT_CANCEL: 409,
   INVALID_INPUT: 400,
   FORBIDDEN: 403,
+  SOLD_OUT: 409,
 };

@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { partnerOrders, partnerSetSoldOut } from "@/lib/partner";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Confirmation } from "@/lib/mcp-elicit";
@@ -366,6 +367,30 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
     },
     ({ order_id, reason }) => run(() => cancelOrder(actor, order_id, reason)),
   );
+
+  // A restaurant partner's own token also gets the kitchen tools (customers never see these).
+  if (actor.role === "partner" && actor.partnerRestaurantId) {
+    server.registerTool(
+      "partner_orders",
+      {
+        title: "Kitchen: today's orders",
+        description: "Orders for your restaurant in the last 24 hours: dishes, who each is for, status and minutes to delivery. First names only; no addresses.",
+        inputSchema: strictArgs({}),
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      () => run(async () => ({ orders: await partnerOrders(actor) })),
+    );
+    server.registerTool(
+      "partner_set_sold_out",
+      {
+        title: "Kitchen: mark a dish sold out or back",
+        description: "Mark one of your dishes sold out until the end of today (sold_out: true), or back in stock (false). Customers and assistants stop seeing it at once. Confirm with the person first.",
+        inputSchema: strictArgs({ dish_id: z.string().max(20), sold_out: z.boolean() }),
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      },
+      ({ dish_id, sold_out }) => run(() => partnerSetSoldOut(actor, dish_id, sold_out)),
+    );
+  }
 
   // The in-chat card (MCP Apps). Self-contained HTML; needs no network access of its own.
   registerAppResource(

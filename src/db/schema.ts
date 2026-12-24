@@ -757,3 +757,18 @@ export const supportTickets = pgTable(
   },
   (t) => [index("support_tickets_status_idx").on(t.status, t.updatedAt), index("support_tickets_user_idx").on(t.userId)],
 );
+
+/** A restaurant partner marked this dish sold out until a time (the end of the day by default). */
+export const soldOut = pgTable(
+  "sold_out",
+  {
+    dishId: text("dish_id")
+      .primaryKey()
+      .references(() => dishes.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id").notNull(),
+    until: timestamp("until", { withTimezone: true }).notNull(),
+    byUserId: uuid("by_user_id"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("sold_out_restaurant_idx").on(t.restaurantId)],
+);

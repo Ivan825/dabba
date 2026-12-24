@@ -49,6 +49,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Restaurant partner board and partner MCP tools.**
+  - A partner account (`role = 'partner'` plus its restaurant) gets a kitchen board at `/partner`: the last 24 hours of orders with dishes, who each is for, status and minutes to delivery. It refreshes every 15 s and shows first names only, never an address or email.
+  - The board's menu has sold-out switches, which last until the end of the day (IST).
+  - A sold-out dish disappears from search at once (within 15 s on other servers). Menus list it under "sold out today". Adding or raising it is refused with `SOLD_OUT`, while removing it still works. Preview and the placing transaction check the database directly, so a cart holding it can't be placed.
+  - Over MCP, the partner's own token gets `partner_orders` and `partner_set_sold_out`. Customers' tools are unchanged.
+  - Every sold-out change is audited.
+  - Migration 0033. Tested; red team 59/59 and oracle 0 mismatches re-run.
 - **Help requests, a staff support console, and an append-only audit log.**
   - Customers ask for help at `/help`, or with "Get help with this order" on an order's page, and read replies there. Requests can only be about their own orders, with at most 5 open at once.
   - Staff (`users.role = 'staff'`, never an assistant's token) work a queue at `/admin`: open / answered / closed, reply, close, or cancel the order while it still can be. They see a first name only, never the email or address. The page also shows 24-hour figures for orders, rule blocks and open requests.

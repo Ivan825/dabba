@@ -1,4 +1,5 @@
 import { db, schema } from "@/db";
+import { soldOutIds } from "./sold-out";
 import { inr } from "@/lib/money";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
@@ -574,7 +575,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const blocked: { cuisine: string; dessert: boolean; veg: boolean }[] = [];
   // Only exclusions that name food count ("no rush" excludes nothing).
   const excluding = [...new Set(parsed.exclude.filter((w) => foodWords(cat).has(stem(w))))];
-  const isExcluded = (d: Dish) => excluding.length > 0 && hits(excluding, tokens(d.name).map(stem));
+  const soldOut = await soldOutIds();
+  const isExcluded = (d: Dish) => soldOut.has(d.id) || (excluding.length > 0 && hits(excluding, tokens(d.name).map(stem)));
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
   // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
@@ -937,7 +939,13 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
   const profile: Profile = { diet: user.diet, allergens: avoid };
   const safe: DishView[] = [];
   const unsafe: (DishView & { why_not: string[] })[] = [];
+  const out = await soldOutIds();
+  const soldOutNames: string[] = [];
   for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
+    if (out.has(d.id)) {
+      soldOutNames.push(d.name);
+      continue;
+    }
     const v = dishViolations(d, profile);
     if (v.length === 0) safe.push(dishView(d, r, user.address));
     else unsafe.push({ ...dishView(d, r, user.address), why_not: v.map((x) => x.message) });
@@ -961,6 +969,7 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
     your_rules: { diet: user.diet, avoid_allergens: avoid },
     ...(uncheckedAllergens(avoid) ? { unchecked_allergens: uncheckedAllergens(avoid) } : {}),
     dishes: safe,
+    ...(soldOutNames.length ? { sold_out_today: soldOutNames } : {}),
     hidden_unsafe_count: unsafe.length,
     ...(opts.show_unsafe ? { unsafe_dishes: unsafe } : {}),
   };

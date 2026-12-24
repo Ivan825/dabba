@@ -1017,9 +1017,11 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
   const unsafe: (DishView & { why_not: string[] })[] = [];
   const out = await soldOutIds(sandboxViewer(user as { email?: string }));
   const soldOutNames: string[] = [];
+  const soldOutDishes: { dish_id: string; name: string }[] = [];
   for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
     if (out.has(d.id)) {
       soldOutNames.push(d.name);
+      soldOutDishes.push({ dish_id: d.id, name: d.name });
       continue;
     }
     const v = dishViolations(d, profile);
@@ -1045,7 +1047,7 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
     your_rules: { diet: user.diet, avoid_allergens: avoid },
     ...(uncheckedAllergens(avoid) ? { unchecked_allergens: uncheckedAllergens(avoid) } : {}),
     dishes: safe,
-    ...(soldOutNames.length ? { sold_out_today: soldOutNames } : {}),
+    ...(soldOutNames.length ? { sold_out_today: soldOutNames, sold_out_dishes: soldOutDishes } : {}),
     hidden_unsafe_count: unsafe.length,
     ...(opts.show_unsafe ? { unsafe_dishes: unsafe } : {}),
   };

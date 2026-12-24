@@ -44,6 +44,7 @@ describe("restaurant partner", () => {
       const found = await searchRestaurants(other, { query: dish.name, limit: 20 });
       expect(found.restaurants.flatMap((x) => x.top_dishes).some((d) => d.dish_id === dish.id)).toBe(false);
       expect((await getMenu(other, r.id)).sold_out_today).toContain(dish.name);
+      expect((await getMenu(other, r.id)).sold_out_dishes).toContainEqual({ dish_id: dish.id, name: dish.name }); // what "tell me when it's back" watches
       await expect(addToCart(other, { dish_id: dish.id })).rejects.toMatchObject({ code: "SOLD_OUT" });
       await expect(previewOrder(other)).rejects.toMatchObject({ code: "SOLD_OUT" });
       await addToCart(other, { dish_id: dish.id, mode: "set", quantity: 0 }); // removing it is fine

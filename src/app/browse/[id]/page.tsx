@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AddButton } from "@/components/add-button";
+import { BackInStock } from "@/components/back-in-stock";
 import { EmbedSnippet } from "@/components/embed-snippet";
 import { StartGroupButton } from "@/components/start-group-button";
 import { DishArt, Spice, TiffinCart, VegMark } from "@/components/genie/pieces";
@@ -39,6 +40,7 @@ export default async function Menu({ params }: { params: Promise<{ id: string }>
             <EmbedSnippet restaurantId={r.restaurant_id} origin={process.env.APP_URL && !process.env.APP_URL.includes("localhost") ? process.env.APP_URL : "https://dabba-lake.vercel.app"} />
           </div>
           {menu.closed_notice && <p className="sticker mt-4 bg-steel p-3 font-semibold">{menu.closed_notice}</p>}
+          <BackInStock restaurantId={r.restaurant_id} soldOut={menu.sold_out_dishes ?? []} />
           <h2 className="display mt-6 text-2xl font-extrabold">Safe for you ({menu.dishes.length})</h2>
           <ul className="mt-3 space-y-2">
             {menu.dishes.map((d) => (

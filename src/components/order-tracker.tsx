@@ -10,6 +10,8 @@ export type OrderView = {
   restaurant: { restaurant_id: string; name: string };
   items: { dish_id: string; name: string; quantity: number; line_total: number }[];
   total: number;
+  gst_included?: number;
+  payment?: { method: string; label: string; status: string };
   deliver_to: string;
   placed_at: string;
   eta_minutes: number;
@@ -100,6 +102,12 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
       <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-ink/30 px-4 py-3 text-sm">
         <span className="text-ink-2">
           {o.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")} · <b>₹{o.total}</b> → {o.deliver_to}
+          {o.payment && (
+            <span className="block text-xs text-muted">
+              {o.payment.label} · {o.payment.status}
+              {o.gst_included ? ` · incl. ₹${o.gst_included} GST` : ""}
+            </span>
+          )}
         </span>
         {o.can_cancel && !cancelled && (
           <button

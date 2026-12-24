@@ -204,6 +204,13 @@
       "when": 1798111141099,
       "tag": "0028_uneven_mastermind",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798111402135,
+      "tag": "0029_minor_nitro",
+      "breakpoints": true
     }
   ]
 }

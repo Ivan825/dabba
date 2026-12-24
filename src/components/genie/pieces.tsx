@@ -22,6 +22,7 @@ export type Preview = {
   restaurant: { name: string };
   items: { name: string; quantity: number; line_total: number }[];
   total: number;
+  gst_included?: number;
   eta_minutes: number;
   deliver_to: string;
   budget: number;

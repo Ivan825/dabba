@@ -9,6 +9,7 @@ export function Checkout() {
   const [yeses, setYeses] = useState(0);
   const [stepUp, setStepUp] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [payment, setPayment] = useState<"cod" | "upi">("cod");
 
   async function doPreview() {
     setError("");
@@ -31,6 +32,7 @@ export function Checkout() {
         confirmation_id: preview.confirmation_id,
         acknowledgements: preview.required_acknowledgements.filter((a) => a !== "HIGH_VALUE"),
         ...(stepUp ? { step_up_code: stepUp } : {}),
+        payment,
       }),
     });
     const j = await r.json();
@@ -52,6 +54,18 @@ export function Checkout() {
         </button>
       ) : (
         <>
+          <fieldset className="sticker bg-white p-4 text-sm">
+            <legend className="px-1 font-bold">Pay with</legend>
+            <label className="mr-4 inline-flex items-center gap-2">
+              <input type="radio" name="payment" checked={payment === "cod"} onChange={() => setPayment("cod")} /> Cash on delivery
+            </label>
+            <label className="inline-flex items-center gap-2">
+              <input type="radio" name="payment" checked={payment === "upi"} onChange={() => setPayment("upi")} /> UPI <span className="text-muted">(simulated: no money moves)</span>
+            </label>
+            <p className="mt-2 text-xs text-muted">
+              ₹{preview.total.toLocaleString("en-IN")} includes ₹{(preview.gst_included ?? 0).toLocaleString("en-IN")} GST (5%, already in the menu prices).
+            </p>
+          </fieldset>
           <PreviewCard p={preview} yesesNeeded={preview.required_acknowledgements.includes("HIGH_VALUE") ? 2 - yeses : 1} live onYes={place} onChange={() => setPreview(null)} />
           {yeses > 0 && <p className="rounded-lg border-2 border-ink bg-haldi px-3 py-2 text-sm font-bold">Sure? That&apos;s ₹{preview.total.toLocaleString("en-IN")}. Tap yes once more.</p>}
         </>

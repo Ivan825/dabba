@@ -32,3 +32,22 @@ describe("saved dabbas", () => {
     for (const i of (await viewCart(actor)).items) expect(i.dish_id === b.dish_id && unsafeB).toBe(false);
   });
 });
+
+import { previewOrder, placeOrder, cancelOrder } from "@/lib/commerce/orders";
+
+describe("simulated payment and GST on the bill", () => {
+  it("records cash or UPI, shows the GST inside the total, refuses anything else, and marks a cancelled UPI as refunded", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `pay-${crypto.randomUUID()}@test.local`, name: "P", diet: "nonveg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const r = (await searchRestaurants(actor, { limit: 1, max_price: 400 })).restaurants[0];
+    await addToCart(actor, { dish_id: r.top_dishes[0].dish_id });
+    const p = await previewOrder(actor);
+    expect(p.gst_included).toBe(Math.round((p.subtotal * 0.05) / 1.05));
+    await expect(placeOrder(actor, { confirmation_id: p.confirmation_id, payment: "card" })).rejects.toThrow(/cod.*upi/);
+    const placed = await placeOrder(actor, { confirmation_id: p.confirmation_id, payment: "upi" });
+    expect(placed.payment).toMatchObject({ method: "upi", status: "paid (simulated)" });
+    expect(placed.total).toBe(p.total); // GST is inside the price, never added on top
+    const cancelled = await cancelOrder(actor, placed.order_id, "test");
+    expect(cancelled.payment.status).toBe("refunded (simulated)");
+  });
+});

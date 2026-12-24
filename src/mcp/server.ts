@@ -284,6 +284,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
           .max(64)
           .optional()
           .describe("Only above ₹2,000: the step_up_code from the first place_order call, sent after the person confirmed a second time."),
+        payment: z.enum(["cod", "upi"]).optional().describe('Optional: "cod" (cash on delivery, the default) or "upi" (simulated; no money moves).'),
         user_said: z
           .string()
           .max(300)

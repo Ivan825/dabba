@@ -282,6 +282,8 @@ export const orders = pgTable(
     lines: jsonb("lines").$type<OrderLine[]>().notNull(),
     subtotal: integer("subtotal").notNull(),
     deliveryFee: integer("delivery_fee").notNull(),
+    /** Simulated payment: "cod" (cash on delivery) or "upi" (a mock UPI step; no money moves). */
+    paymentMethod: text("payment_method").$type<"cod" | "upi">().notNull().default("cod"),
     total: integer("total").notNull(),
     address: jsonb("address").$type<Address>().notNull(),
     /** Longest prep time among the items, in minutes. */

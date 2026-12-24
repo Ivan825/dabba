@@ -107,6 +107,7 @@ export async function previewOrder(actor: Actor) {
     subtotal: t.subtotal,
     delivery_fee: t.deliveryFee,
     total: t.total,
+    gst_included: gstIncluded(t.subtotal),
     eta_minutes: t.etaMinutes,
     deliver_to: actor.address.line,
     budget,
@@ -170,7 +171,15 @@ type Approval = { approval: "pending" | "declined"; total: number; by: string };
 /** At most this many approval requests from one assistant in 10 minutes. */
 export const APPROVAL_REQUESTS_PER_10_MIN = 10;
 
-export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[]; step_up_code?: string }) {
+/** Menu prices include 5% GST (restaurant food in India); the bill shows that share, it adds nothing. */
+export const GST_RATE = 0.05;
+export const gstIncluded = (amount: number) => Math.round((amount * GST_RATE) / (1 + GST_RATE));
+
+const PAYMENT_LABEL = { cod: "Cash on delivery", upi: "UPI (simulated: no money moves)" } as const;
+
+export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[]; step_up_code?: string; payment?: string }) {
+  const payment = input.payment ?? "cod";
+  if (payment !== "cod" && payment !== "upi") throw new CommerceError("INVALID_INPUT", 'payment is "cod" or "upi".');
   const confirmationId = input.confirmation_id?.trim();
   if (!confirmationId) {
     await logGuardrail(actor.id, "PLACE_WITHOUT_CONFIRMATION", "place_order");
@@ -289,6 +298,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       subtotal: c.subtotal,
       deliveryFee: c.deliveryFee,
       total: c.total,
+      paymentMethod: payment,
       address: c.address,
       prepMinutes: t.prepMinutes,
       travelMinutes: t.travelMinutes,
@@ -319,6 +329,8 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
       items: c.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal })),
       total: c.total,
+      gst_included: gstIncluded(c.subtotal),
+      payment: { method: payment, label: PAYMENT_LABEL[payment], status: payment === "upi" ? "paid (simulated)" : "pay the rider" },
       eta_minutes: c.etaMinutes,
       deliver_to: c.address.line,
       placed_at: placedAt.toISOString(),
@@ -510,6 +522,8 @@ export function orderView(o: OrderRow, restaurantName: string, now = new Date())
     restaurant: { restaurant_id: o.restaurantId, name: restaurantName },
     items: o.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal, ...(l.for?.length ? { for: l.for } : {}) })),
     total: o.total,
+    gst_included: gstIncluded(o.total - o.deliveryFee),
+    payment: { method: o.paymentMethod, label: PAYMENT_LABEL[o.paymentMethod], status: o.status === "CANCELLED" ? (o.paymentMethod === "upi" ? "refunded (simulated)" : "nothing to pay") : o.paymentMethod === "upi" ? "paid (simulated)" : "pay the rider" },
     deliver_to: o.address.line,
     placed_at: o.placedAt.toISOString(),
     eta_minutes: o.etaMinutes,

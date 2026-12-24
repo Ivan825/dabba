@@ -440,7 +440,10 @@ export async function runGenieTurn(opts: {
 
   const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
   // An account made without its allergies: the person saying any allergy, or "no allergies", settles it.
-  if (actor.allergiesConfirmed === false && ((limitsFromMessage(userText).avoidAllergens?.length ?? 0) > 0 || /\b(?:no (?:food )?allerg(?:y|ies)|not allergic|nothing i.?m allergic to|koi allergy nahi|allergy nahi(?: hai)?)\b/i.test(normaliseIndic(userText)))) {
+  // A bare "no" / "none" / "nahi" right after Genie asked about allergies is an answer too.
+  const askedAboutAllergies = /allerg[^.!?]*[?？]/i.test(lastReply);
+  const bareNo = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|illa|vendam|ledu|beda)\s*[.!]*\s*$/i.test(normaliseIndic(userText));
+  if (actor.allergiesConfirmed === false && ((limitsFromMessage(userText).avoidAllergens?.length ?? 0) > 0 || (askedAboutAllergies && bareNo) || /\b(?:no (?:food )?allerg(?:y|ies)|not allergic|nothing i.?m allergic to|koi allergy nahi|allergy nahi(?: hai)?)\b/i.test(normaliseIndic(userText)))) {
     await confirmAllergies(actor);
   }
   const allergiesUnknown = actor.allergiesConfirmed === false;

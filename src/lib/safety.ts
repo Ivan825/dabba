@@ -309,3 +309,17 @@ export function sanitiseUntrustedText(raw: string, maxLength = 280): SanitisedTe
   if (text.length > maxLength) text = text.slice(0, maxLength - 1).trimEnd() + "…";
   return { text, flagged: removed.length > 0, removed };
 }
+
+/**
+ * A profile edit's allergy changes applied to what is stored now: what the edit added and removed
+ * (compared with the list it started from), so an allergy saved elsewhere since is never dropped.
+ * `removed` lists allergies the edit would take away: those need the person to confirm.
+ */
+export function mergeAllergenEdit(current: readonly string[], sent: readonly string[], base?: readonly string[]): { next: string[]; removed: string[] } {
+  const cur = normaliseAllergens([...current]);
+  const s = normaliseAllergens([...sent]);
+  const b = base ? normaliseAllergens([...base]) : cur;
+  const added = s.filter((a) => !b.includes(a));
+  const removed = b.filter((a) => !s.includes(a) && cur.includes(a));
+  return { next: normaliseAllergens([...cur.filter((a) => !removed.includes(a)), ...added]), removed };
+}

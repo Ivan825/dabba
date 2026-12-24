@@ -966,7 +966,7 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
 export { dietAllows };
 
 const FILLER = /^(?:the|any|eating|having|khane|khaane|kha|khake|khaa)\s+|\s+(?:khane|khaane|khake|kha ke|khaa ke|se)$/g;
-const SYMPTOM = String.raw`(?:a\s+)?(?:rash(?:es)?|hives|itch(?:y|ing)?|sick|ill|nause(?:a|ous)|vomit(?:ing)?|throw up|breathless|wheez(?:y|ing)|swell(?:ing)?|swollen|puffy|a reaction|reactions?|an allergic reaction|anaphyla(?:xis|ctic)|acidity|heartburn|acid reflux|reflux|gas|an upset stomach|a stomach ache|stomach aches?|indigestion)`;
+const SYMPTOM = String.raw`(?:a\s+)?(?:rash(?:es)?|hives|itch(?:y|ing)?|sick|ill|nause(?:a|ous)|vomit(?:ing)?|throw up|breathless|wheez(?:y|ing)|swell(?:ing)?|swollen|puffy|a reaction|reactions?|an allergic reaction|allerg(?:y|ies)|an allergy|anaphyla(?:xis|ctic)|acidity|heartburn|acid reflux|reflux|gas|an upset stomach|a stomach ache|stomach aches?|indigestion)`;
 const REACTIONS: RegExp[] = [
   // "prawns make my throat swell", "peanuts give me hives", "egg makes me sick"
   new RegExp(String.raw`\b([a-z]{3,15}(?: [a-z]{3,15})?)\s+(?:make|makes|made|give|gives|gave)\s+(?:me\s+|my\s+(?:throat|lips?|face|skin|tongue)\s+)` + String.raw`(?:${SYMPTOM}|swell|close up|itch)\b`, "g"),
@@ -980,12 +980,16 @@ const REACTIONS: RegExp[] = [
   // "doctor said no dairy", "doctor told me to avoid peanuts", "I'm not allowed to eat egg"
   /\b(?:my\s+)?(?:doctor|dr)\s+(?:said|says|told me|has told me|asked me)\s+(?:not to (?:eat|have)|to avoid|to stay away from|no)\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
   /\b(?:i.?m|i am)\s+not\s+(?:allowed|supposed|meant)\s+to\s+(?:eat|have)\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
+  // "peanut chikki se allergy hai"
+  /\b([a-z]{3,15} [a-z]{3,15})\s+se\s+allergy\b/g,
   // Hinglish: "kathal khane se gala band ho jata hai", "prawn se khujli hoti hai", "doodh se problem hoti hai"
   /\b([a-z]{3,15})\s+(?:khane se|khaane se|khake|kha ke|khaa ke|se)\s+(?:mera\s+|meri\s+|mujhe\s+)?(?:gala band|gala sooj|khujli|rash|daane|ulti|saans|soojan|sujan|reaction|problem|takleef|dikkat|allergy|acidity|jalan|gas)\b/g,
   // "doctor ne baingan mana kiya hai", "doctor ne doodh band karwaya"
   /\b(?:doctor|dr)\s+ne\s+([a-z]{3,15}(?: [a-z]{3,15})?)\s+(?:mana|band)\s+(?:kiya|kar diya|karwaya|bola|kaha)\b/g,
   // "doodh suit nahi karta"
   /\b([a-z]{3,15})\s+suit\s+nahi[n]?\s+(?:karta|karti|hota|hoti)\b/g,
+  // The allergy said after the dish: "egg biryani, I'm allergic", "paneer tikka, I am allergic to it"
+  /\b([a-z]{3,15}(?: [a-z]{3,15})?)\s*[,.]?\s+(?:i.?m|i am|main|mujhe)\s+(?:allergic|allergy hai)(?:\s+to\s+(?:it|that|this|them))?\b/g,
 ];
 const NOT_FOOD = new Set(["that", "this", "it", "spicy", "spice", "oil", "food", "everything", "anything", "something", "which", "what", "they", "them"]);
 
@@ -1004,7 +1008,9 @@ export function readReactions(input: string): { text: string; foods: string[] } 
       if (/\b(?:spicy|spice|teekha|tikha|mirchi?|chilli|chili|hot)\b/.test(food)) return " not spicy, ";
       if (!food || NOT_FOOD.has(food)) return m;
       foods.push(food);
-      return ` no ${food}, `;
+      // "Egg biryani" names an allergen inside a dish: ban the allergen words it contains.
+      const allergenWords = food.split(" ").filter((w) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)));
+      return allergenWords.length ? allergenWords.map((w) => ` no ${w}, `).join("") : ` no ${food}, `;
     });
   }
   return { text, foods: [...new Set(foods)] };

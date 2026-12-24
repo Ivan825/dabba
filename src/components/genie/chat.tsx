@@ -311,6 +311,7 @@ export function GenieChat(props: ChatProps) {
                 onClick={async () => {
                   const body = {
                     allergens: [...new Set([...props.allergens, ...(limits.avoidAllergens ?? [])])],
+                    allergens_base: props.allergens,
                     ...(limits.diet ? { diet: limits.diet } : {}),
                   };
                   const r = await fetch("/api/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

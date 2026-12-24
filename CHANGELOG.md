@@ -5,6 +5,9 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **An allergy could be dropped by an old profile tab.** Saving sent the whole list the page had loaded, which replaced what was stored, so an allergy saved from another tab since was deleted. Now an edit applies only its own changes to the current list. **Removing an allergy needs confirming** (`CONFIRM_REMOVE`, with a "Yes, remove / Keep it" prompt), since dishes with it then show everywhere. Genie's "Save to my profile" sends its starting list too.
+- **A bare "no" to Genie's allergy question didn't count,** so for an account made without allergies, Genie could keep asking. Now "no", "none", "nahi" or "illa" right after Genie asked settles it.
+- **An allergy said after the dish wasn't read.** "Egg biryani gives me allergies", "egg biryani, I'm allergic", "paneer tikka, I am allergic to it" and "peanut chikki se allergy hai" now ban the allergen named inside the dish (egg; paneer means dairy; peanut).
 - **Rate limits only counted per server instance.** On Vercel each instance, and each cold start, granted the full allowance. Every limit (login, signup, the evaluation endpoint, `/mcp`, Genie, translation, the tool console, OAuth and more) is now counted in Postgres in fixed windows, shared by every instance, with the instance's own count as a cheap first gate. If the database is unreachable the request is allowed and logged: a limiter must not take the site down. Old windows are cleared nightly. Tested: a fresh instance can't grant the allowance again, and a new window starts a new count.
 - **Phones and tablets, found by the new click-through:**
   - The header was 67–122 px wider than a phone: the language picker is narrower there, and "Get started" moves off the phone header (sign-in links to sign-up).

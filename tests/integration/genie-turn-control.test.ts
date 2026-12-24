@@ -94,5 +94,16 @@ describe("turn control in code", () => {
     expect(trace.some((t) => t.kind === "tool" && t.name === "add_to_cart")).toBe(true);
     expect(trace.some((t) => t.kind === "guard" && t.code === "GENIE_OPEN_ENDED_BLOCKED")).toBe(true);
   }, 60_000);
+
+  it("a bare 'no' to Genie's allergy question settles it, so Genie stops asking", async () => {
+    script = () => ({ role: "assistant", content: "Before I add anything: do you have any food allergies?" });
+    const [u] = await db.insert(schema.users).values({ email: `ask-${crypto.randomUUID()}@test.local`, name: "A", diet: "veg", allergens: [], allergiesConfirmed: false, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const { runGenieTurn } = await import("@/agent/genie");
+    const t1 = await runGenieTurn({ actor, userText: "a dosa please" });
+    expect((await db.select().from(schema.users).where(eq(schema.users.id, u.id)))[0].allergiesConfirmed).toBe(false);
+    await runGenieTurn({ actor: (await loadActor(u.id))!, conversationId: t1.conversationId, userText: "no" });
+    expect((await db.select().from(schema.users).where(eq(schema.users.id, u.id)))[0].allergiesConfirmed).toBe(true);
+  }, 60_000);
 });
 

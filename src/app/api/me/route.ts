@@ -5,7 +5,7 @@ import { body, withActor } from "@/lib/api";
 import { CITIES, defaultAddress, localityProblem } from "@/lib/geo";
 import { destroySession } from "@/lib/auth";
 import { baseUrl, json } from "@/lib/http";
-import { DIETS, normaliseAllergens } from "@/lib/safety";
+import { DIETS, mergeAllergenEdit, normaliseAllergens } from "@/lib/safety";
 import { deleteAccount, deletionRefused, loadActor, profileSummary } from "@/lib/commerce/users";
 
 export const GET = withActor(async (_req, actor) => json({ ...profileSummary(actor), email: actor.email, address: actor.address, household: actor.household }));
@@ -14,6 +14,10 @@ const Patch = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   diet: z.enum(DIETS).optional(),
   allergens: z.array(z.string().max(40)).max(20).optional(),
+  /** The allergy list this edit started from: only the person's own changes are applied on top of what is stored now. */
+  allergens_base: z.array(z.string().max(40)).max(20).optional(),
+  /** Removing an allergy must be confirmed: dishes with it start showing everywhere. */
+  confirm_remove: z.boolean().optional(),
   budget: z.number().int().min(50).max(100000).optional(),
   city: z.enum(CITIES).optional(),
   locality: z.string().max(60).optional(),
@@ -29,6 +33,19 @@ export const PATCH = withActor(async (req, actor) => {
   const parsed = Patch.safeParse(await body(req));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: parsed.error.issues[0]?.message }, { status: 400 });
   const d = parsed.data;
+  // Allergies: apply what this edit added and removed to the list stored now, so an allergy saved
+  // from another tab since this page opened is never dropped; a removal needs confirming.
+  let allergens: string[] | undefined;
+  if (d.allergens) {
+    const { next, removed } = mergeAllergenEdit(actor.allergens, d.allergens, d.allergens_base);
+    if (removed.length && !d.confirm_remove) {
+      return json(
+        { error: "CONFIRM_REMOVE", remove: removed, message: `Removing ${removed.join(", ").replace(/_/g, " ")} means Genie and every connected assistant will start showing dishes with it. Confirm to remove.` },
+        { status: 409 },
+      );
+    }
+    allergens = next;
+  }
   const badLocality = localityProblem(d.city ?? (actor.address.city as (typeof CITIES)[number]), d.locality);
   if (badLocality) return json(badLocality, { status: 400 });
   const address =
@@ -40,7 +57,7 @@ export const PATCH = withActor(async (req, actor) => {
     .set({
       ...(d.name ? { name: d.name } : {}),
       ...(d.diet ? { diet: d.diet } : {}),
-      ...(d.allergens ? { allergens: normaliseAllergens(d.allergens), allergiesConfirmed: true } : {}),
+      ...(allergens ? { allergens, allergiesConfirmed: true } : {}),
       ...(d.budget ? { defaultBudget: d.budget } : {}),
       ...(address ? { address } : {}),
       ...(d.household ? { household: d.household.map((m) => ({ name: m.name, diet: m.diet, allergens: normaliseAllergens(m.allergens) })) } : {}),

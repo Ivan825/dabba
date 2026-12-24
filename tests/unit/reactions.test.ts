@@ -57,3 +57,13 @@ describe("more ways of ruling a food out", () => {
     expect(interpretQuery("don't add it yet", {}).exclude).toEqual([]);
   });
 });
+
+describe("the allergy said after the dish", () => {
+  it.each([
+    ["egg biryani gives me allergies", ["egg"]],
+    ["egg biryani, I'm allergic", ["egg"]],
+    ["prawns give me an allergy", ["shellfish"]],
+    ["paneer tikka, i am allergic to it", ["dairy"]],
+    ["peanut chikki se allergy hai", ["peanut"]],
+  ] as const)("%s → %s", (t, want) => expect(limitsFromMessage(t).avoidAllergens).toEqual(want));
+});

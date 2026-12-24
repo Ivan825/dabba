@@ -153,7 +153,7 @@ export async function resolveMetadataClient(
   if (!isMetadataClientId(url)) return { error: "Not a valid client metadata URL." };
   const [cached] = await db.select().from(schema.oauthClients).where(eq(schema.oauthClients.id, url)).limit(1);
   if (cached && Date.now() - cached.createdAt.getTime() < CIMD_CACHE_MS) return { id: cached.id, name: cached.name, redirectUris: cached.redirectUris };
-  if (!rateLimit(`cimd:${new URL(url).hostname}`, 20, 60_000)) return { error: "Too many metadata fetches for this host; try again in a minute." };
+  if (!(await rateLimit(`cimd:${new URL(url).hostname}`, 20, 60_000))) return { error: "Too many metadata fetches for this host; try again in a minute." };
   let doc: unknown;
   try {
     doc = await fetcher(url);

@@ -11,7 +11,7 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const actor = await requestActor(req);
   if (!actor) return json({ error: "UNAUTHENTICATED" }, { status: 401 });
-  if (!rateLimit(`genie:${actor.id}`, 20, 60_000)) return json({ error: "RATE_LIMITED", message: "Slow down a little." }, { status: 429 });
+  if (!(await rateLimit(`genie:${actor.id}`, 20, 60_000))) return json({ error: "RATE_LIMITED", message: "Slow down a little." }, { status: 429 });
   const { message, conversation_id, voice, confirms } = (await req.json().catch(() => ({}))) as { message?: string; conversation_id?: string; voice?: boolean; confirms?: string };
   if (!message?.trim()) return json({ error: "INVALID_INPUT", message: "message is required." }, { status: 400 });
 

@@ -18,7 +18,7 @@ const Signup = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!rateLimit(`signup:${clientIp(req)}`, 10, 60_000)) return json({ error: "RATE_LIMITED", message: "Too many sign-ups; wait a minute." }, { status: 429 });
+  if (!(await rateLimit(`signup:${clientIp(req)}`, 10, 60_000))) return json({ error: "RATE_LIMITED", message: "Too many sign-ups; wait a minute." }, { status: 429 });
   const parsed = Signup.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: parsed.error.issues[0]?.message ?? "Check the form.", issues: parsed.error.issues }, { status: 400 });
   const d = parsed.data;

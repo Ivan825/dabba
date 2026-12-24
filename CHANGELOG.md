@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Rate limits only counted per server instance.** On Vercel each instance, and each cold start, granted the full allowance. Every limit (login, signup, the evaluation endpoint, `/mcp`, Genie, translation, the tool console, OAuth and more) is now counted in Postgres in fixed windows, shared by every instance, with the instance's own count as a cheap first gate. If the database is unreachable the request is allowed and logged: a limiter must not take the site down. Old windows are cleared nightly. Tested: a fresh instance can't grant the allowance again, and a new window starts a new count.
 - **Phones and tablets, found by the new click-through:**
   - The header was 67–122 px wider than a phone: the language picker is narrower there, and "Get started" moves off the phone header (sign-in links to sign-up).
   - The nav links didn't fit at tablet width: they show from 1024 px, with the swipeable row below that.

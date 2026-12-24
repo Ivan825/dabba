@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db, schema } from "@/db";
 import { loadActor, type Actor } from "@/lib/commerce/users";
@@ -96,7 +96,11 @@ const buckets = new Map<string, number[]>();
  * A sliding-window limit kept in memory. On serverless each instance has its own window,
  * so this is a speed bump against scripts, not a hard quota (see ARCHITECTURE.md).
  */
-export function rateLimit(key: string, max: number, windowMs: number): boolean {
+/** For tests: forget this instance's own counts, as a fresh instance would. */
+export const resetLocalRateLimits = () => buckets.clear();
+
+/** This instance's own count: a fast first gate that needs no database. */
+function localLimit(key: string, max: number, windowMs: number): boolean {
   const now = Date.now();
   const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
   if (hits.length >= max) {
@@ -107,6 +111,28 @@ export function rateLimit(key: string, max: number, windowMs: number): boolean {
   buckets.set(key, hits);
   if (buckets.size > 10_000) buckets.clear();
   return true;
+}
+
+/**
+ * Rate limit shared by every server instance: counted in Postgres in fixed windows, so serverless
+ * instances (and cold starts) can't each grant the full allowance. This instance's own count runs
+ * first as a cheap gate. If the database can't be reached, the request is allowed (logged): a
+ * limiter must never take the site down.
+ */
+export async function rateLimit(key: string, max: number, windowMs: number): Promise<boolean> {
+  if (!localLimit(key, max, windowMs)) return false;
+  const windowStart = new Date(Math.floor(Date.now() / windowMs) * windowMs);
+  try {
+    const [row] = await db
+      .insert(schema.rateLimits)
+      .values({ key, windowStart, count: 1 })
+      .onConflictDoUpdate({ target: [schema.rateLimits.key, schema.rateLimits.windowStart], set: { count: sql`${schema.rateLimits.count} + 1` } })
+      .returning({ count: schema.rateLimits.count });
+    return row.count <= max;
+  } catch (e) {
+    console.error("shared rate limit unavailable; allowing:", (e as Error).message);
+    return true;
+  }
 }
 
 export function clientIp(req: Request) {

@@ -10,7 +10,7 @@ export function OPTIONS() {
 
 /** Token endpoint: authorization_code + PKCE. Accepts form-encoded or JSON bodies. */
 export async function POST(req: Request) {
-  if (!rateLimit(`oauth-token:${clientIp(req)}`, 60, 60_000)) return json({ error: "slow_down" }, { status: 429, headers: cors });
+  if (!(await rateLimit(`oauth-token:${clientIp(req)}`, 60, 60_000))) return json({ error: "slow_down" }, { status: 429, headers: cors });
   const type = req.headers.get("content-type") ?? "";
   const p: Record<string, string> = type.includes("application/json")
     ? ((await req.json().catch(() => ({}))) as Record<string, string>)

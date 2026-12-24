@@ -10,7 +10,7 @@ export function OPTIONS() {
 
 /** Dynamic client registration (RFC 7591). Public clients only; PKCE is required at /oauth/authorize. */
 export async function POST(req: Request) {
-  if (!rateLimit(`oauth-register:${clientIp(req)}`, 30, 60_000)) return json({ error: "slow_down" }, { status: 429, headers: cors });
+  if (!(await rateLimit(`oauth-register:${clientIp(req)}`, 30, 60_000))) return json({ error: "slow_down" }, { status: 429, headers: cors });
   const b = (await req.json().catch(() => ({}))) as { client_name?: string; redirect_uris?: unknown };
   const uris = Array.isArray(b.redirect_uris) ? b.redirect_uris.filter((u): u is string => typeof u === "string") : [];
   if (uris.length === 0 || uris.length > 10 || !uris.every(validRedirectUri)) {

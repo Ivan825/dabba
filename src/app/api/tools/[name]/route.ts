@@ -14,7 +14,7 @@ export const POST = withActor<{ params: Promise<{ name: string }> }>(async (req,
   if (origin && origin !== base && !base.startsWith(origin)) return json({ error: "FORBIDDEN", message: "Cross-origin calls are not allowed." }, { status: 403 });
   const { name } = await params;
   if (!isConsoleTool(name)) return json({ error: "NOT_FOUND", message: `No tool called ${name}.` }, { status: 404 });
-  if (!rateLimit(`console:${actor.id}`, 60, 60_000)) return json({ error: "RATE_LIMITED", message: "At most 60 tool calls a minute; wait a little." }, { status: 429 });
+  if (!(await rateLimit(`console:${actor.id}`, 60, 60_000))) return json({ error: "RATE_LIMITED", message: "At most 60 tool calls a minute; wait a little." }, { status: 429 });
   const args = await body(req);
   if (!args || typeof args !== "object" || Array.isArray(args)) return json({ error: "INVALID_INPUT", message: "Send the tool's arguments as a JSON object." }, { status: 400 });
   return json(await callConsoleTool(actor, name, args));

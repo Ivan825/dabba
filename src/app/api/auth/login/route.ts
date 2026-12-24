@@ -9,7 +9,7 @@ import { clearFailures, lockedFor, recordFailure } from "@/lib/login-guard";
 const Login = z.object({ email: z.string().trim().toLowerCase().max(120), password: z.string().max(200) });
 
 export async function POST(req: Request) {
-  if (!rateLimit(`login:${clientIp(req)}`, 20, 60_000)) return json({ error: "RATE_LIMITED", message: "Too many attempts; wait a minute." }, { status: 429 });
+  if (!(await rateLimit(`login:${clientIp(req)}`, 20, 60_000))) return json({ error: "RATE_LIMITED", message: "Too many attempts; wait a minute." }, { status: 429 });
   const parsed = Login.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({ error: "INVALID_INPUT", message: "Email and password are required." }, { status: 400 });
   const wait = await lockedFor(parsed.data.email);

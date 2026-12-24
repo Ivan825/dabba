@@ -8,7 +8,7 @@ import { errorResponse, json } from "@/lib/http";
  * so calling it early or often changes nothing. Rate-limited as a speed bump.
  */
 export async function POST(req: Request) {
-  if (!rateLimit(`meals-run:${clientIp(req)}`, 12, 60_000)) return json({ error: "RATE_LIMITED", message: "Too many calls; try again in a minute." }, { status: 429 });
+  if (!(await rateLimit(`meals-run:${clientIp(req)}`, 12, 60_000))) return json({ error: "RATE_LIMITED", message: "Too many calls; try again in a minute." }, { status: 429 });
   try {
     const r = await processDueRuns();
     return json({ processed: r.processed, placed: r.results.filter((x) => x.status === "placed").length, held: r.results.filter((x) => x.status === "needs_you").length });

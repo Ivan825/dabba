@@ -42,7 +42,7 @@ async function handle(incoming: Request): Promise<Response> {
       },
     );
   }
-  if (!rateLimit(`mcp:${actor.id}`, 240, 60_000)) {
+  if (!(await rateLimit(`mcp:${actor.id}`, 240, 60_000))) {
     return Response.json({ jsonrpc: "2.0", error: { code: -32002, message: "Too many requests; slow down." }, id: null }, { status: 429, headers: cors });
   }
 

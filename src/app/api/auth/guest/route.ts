@@ -6,7 +6,7 @@ import { normaliseAllergens, normaliseDiet } from "@/lib/safety";
 
 /** "Try without an account": a throwaway guest with a chosen profile, signed in straight away. */
 export async function POST(req: Request) {
-  if (!rateLimit(`guest:${clientIp(req)}`, 20, 60_000)) return json({ error: "RATE_LIMITED", message: "Too many guests; wait a minute." }, { status: 429 });
+  if (!(await rateLimit(`guest:${clientIp(req)}`, 20, 60_000))) return json({ error: "RATE_LIMITED", message: "Too many guests; wait a minute." }, { status: 429 });
   const b = (await req.json().catch(() => ({}))) as { diet?: string; allergens?: string[]; city?: string };
   const id = crypto.randomUUID();
   const city = normaliseCity(b.city) ?? CITIES[0];

@@ -8,7 +8,7 @@ import { errorResponse, json } from "@/lib/http";
  * per address, per request (120 strings of up to 400 characters) and per day across the site.
  */
 export async function POST(req: Request) {
-  if (!rateLimit(`translate:${clientIp(req)}`, 40, 60_000)) return json({ error: "RATE_LIMITED", message: "Too many requests; try again in a minute." }, { status: 429 });
+  if (!(await rateLimit(`translate:${clientIp(req)}`, 40, 60_000))) return json({ error: "RATE_LIMITED", message: "Too many requests; try again in a minute." }, { status: 429 });
   try {
     const { lang, strings } = (await req.json().catch(() => ({}))) as { lang?: string; strings?: unknown };
     return json(await translateStrings(lang ?? "", strings));

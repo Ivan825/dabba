@@ -72,7 +72,8 @@ async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): 
           method: "POST",
           headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
           body: JSON.stringify(build(p)),
-          signal: signal ?? AbortSignal.timeout(60_000),
+          // Always a time limit, even inside a chat turn that has its own signal: a stalled model must not hold the turn.
+          signal: AbortSignal.any([AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 60_000), ...(signal ? [signal] : [])]),
         });
       } catch (e) {
         if (signal?.aborted) throw e;
@@ -80,8 +81,13 @@ async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): 
         break;
       }
       if (r.ok) {
-        if (p.name === "primary") primaryRestingUntil = 0;
-        return { json: await r.json(), provider: p };
+        const json = await r.json().catch(() => undefined);
+        if (json && typeof json === "object") {
+          if (p.name === "primary") primaryRestingUntil = 0;
+          return { json, provider: p };
+        }
+        last = new CompatError(502, `model API sent an unreadable response (${p.name})`);
+        break;
       }
       last = new CompatError(r.status, `model API ${r.status} (${p.name}): ${(await r.text()).slice(0, 200)}`);
       if (r.status === 429 && attempt === 0 && list.length === 1) {

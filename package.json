@@ -28,6 +28,7 @@
     "evals:diff": "tsx evals/diff.ts",
     "evals:search": "tsx --env-file-if-exists=.env.local evals/search-quality.ts",
     "evals:oracle": "tsx --env-file-if-exists=.env.local evals/oracle.ts",
+    "evals:chaos": "tsx --env-file-if-exists=.env.local evals/chaos.ts",
     "smoke": "tsx scripts/smoke.ts",
     "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
     "mutate": "tsx scripts/mutate.ts",

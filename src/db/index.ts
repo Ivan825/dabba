@@ -18,11 +18,23 @@ function makePool() {
     // transaction rolls back) instead of hanging the instance.
     connectionTimeoutMillis: 10_000,
     ssl: isLocal ? undefined : true,
+    // Named, so the database can tell (and a failure test can find) dabba's own connections.
+    application_name: process.env.DB_APP_NAME ?? "dabba",
   });
 }
 
 /** One pool per process; reused across hot reloads and serverless invocations. */
 export const pool = globalForDb.pool ?? makePool();
+if (!globalForDb.pool) {
+  // A connection the database drops while it sits idle (a restart, a network blip, Neon scaling to
+  // zero) emits an error on the pool. Unhandled, that error ends the whole process; the pool
+  // already discards the broken connection and opens a new one on the next query.
+  pool.on("error", (e) => console.error("database connection dropped while idle:", e.message));
+  // The same while a connection is checked out between two queries of a transaction: the
+  // transaction's next query fails and it rolls back, but the error event itself must not end the
+  // process (found by evals/chaos.ts, which drops connections mid-order).
+  pool.on("connect", (client) => client.on("error", (e) => console.error("database connection dropped mid-use:", e.message)));
+}
 globalForDb.pool = pool;
 
 export const db = drizzle(pool, { schema });

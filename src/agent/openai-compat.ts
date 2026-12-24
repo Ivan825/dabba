@@ -25,6 +25,78 @@ export const COMPAT = () => ({
 });
 export const compatConfigured = () => !!(COMPAT().key && COMPAT().model);
 
+/** An optional second OpenAI-compatible provider (e.g. Groq), used when the first is rate-limited or down. */
+export const COMPAT_BACKUP = () => ({
+  key: process.env.LLM_FALLBACK_API_KEY ?? "",
+  model: process.env.LLM_FALLBACK_MODEL ?? "",
+  baseUrl: (process.env.LLM_FALLBACK_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
+});
+type Provider = { key: string; model: string; baseUrl: string; name: "primary" | "backup" };
+
+/** A provider refused or failed; status 0 means it couldn't be reached. Genie treats it like any model outage. */
+export class CompatError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CompatError";
+  }
+  get rateLimited() {
+    return this.status === 429;
+  }
+}
+
+/** After the main provider is rate-limited or down, the backup answers for 10 minutes. */
+let primaryRestingUntil = 0;
+function providers(): Provider[] {
+  const main = { ...COMPAT(), name: "primary" as const };
+  const backup = { ...COMPAT_BACKUP(), name: "backup" as const };
+  const list = [main, backup].filter((p) => p.key && p.model);
+  return primaryRestingUntil > Date.now() ? list.sort((a) => (a.name === "backup" ? -1 : 1)) : list;
+}
+
+/**
+ * One chat-completions request, with failover: a 429, a 5xx or no answer from one provider moves
+ * on to the next. A short per-minute limit gets one retry after a pause when there is no backup.
+ */
+async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): Promise<{ json: unknown; provider: Provider }> {
+  const list = providers();
+  if (!list.length) throw new CompatError(0, "no OpenAI-compatible provider is configured");
+  let last: CompatError | undefined;
+  for (const p of list) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let r: Response;
+      try {
+        r = await fetch(`${p.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
+          body: JSON.stringify(build(p)),
+          signal: signal ?? AbortSignal.timeout(60_000),
+        });
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        last = new CompatError(0, `model API unreachable (${p.name})`);
+        break;
+      }
+      if (r.ok) {
+        if (p.name === "primary") primaryRestingUntil = 0;
+        return { json: await r.json(), provider: p };
+      }
+      last = new CompatError(r.status, `model API ${r.status} (${p.name}): ${(await r.text()).slice(0, 200)}`);
+      if (r.status === 429 && attempt === 0 && list.length === 1) {
+        const wait = Math.min(5, Number(r.headers.get("retry-after")) || 2);
+        await new Promise((res) => setTimeout(res, wait * 1000));
+        continue;
+      }
+      break;
+    }
+    if (!last || (last.status !== 0 && last.status !== 429 && last.status < 500)) throw last;
+    if (p.name === "primary") primaryRestingUntil = Date.now() + 10 * 60_000;
+  }
+  throw last!;
+}
+
 const asText = (c: unknown): string =>
   typeof c === "string" ? c : Array.isArray(c) ? c.map((b) => (b && typeof b === "object" && "text" in b ? String((b as { text: unknown }).text) : JSON.stringify(b))).join("\n") : JSON.stringify(c ?? "");
 
@@ -52,7 +124,8 @@ export function toChat(system: string, messages: readonly Msg[], opts: { gemini?
       const calls = blocks
         .filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use")
         .map((b) => {
-          const extra = b.compat_extra ?? (opts.gemini ? SIGNATURE_PLACEHOLDER : undefined);
+          // Only Gemini reads signatures; another provider might refuse the unknown field.
+          const extra = opts.gemini ? (b.compat_extra ?? SIGNATURE_PLACEHOLDER) : undefined;
           return { id: b.id, type: "function" as const, function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) }, ...(extra ? { extra_content: extra } : {}) };
         });
       out.push({ role: "assistant", content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
@@ -90,15 +163,8 @@ export function plainSchema(s: unknown): unknown {
 
 /** A JSON answer from the OpenAI-compatible model (for small structured jobs such as translation). */
 export async function compatJson(system: string, user: string, maxTokens = 8000): Promise<unknown> {
-  const { key, model, baseUrl } = COMPAT();
-  const r = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({ model, messages: [{ role: "system", content: system }, { role: "user", content: user }], response_format: { type: "json_object" }, max_tokens: maxTokens }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!r.ok) throw new Error(`model API ${r.status}`);
-  const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+  const { json } = await postChat((p) => ({ model: p.model, messages: [{ role: "system", content: system }, { role: "user", content: user }], response_format: { type: "json_object" }, max_tokens: maxTokens }));
+  const j = json as { choices?: { message?: { content?: string } }[] };
   return JSON.parse(j.choices?.[0]?.message?.content ?? "null");
 }
 
@@ -106,20 +172,12 @@ export type CompatReply = { content: Block[]; stop_reason: "tool_use" | "end_tur
 
 /** One model call through the OpenAI-compatible API, returned in Anthropic's shape. */
 export async function compatComplete(args: { system: string; messages: readonly Msg[]; tools: readonly Tool[]; maxTokens?: number; signal?: AbortSignal }): Promise<CompatReply> {
-  const { key, model, baseUrl } = COMPAT();
-  const r = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      model,
-      messages: toChat(args.system, args.messages, { gemini: baseUrl.includes("generativelanguage.googleapis.com") }),
-      ...(args.tools.length ? { tools: args.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: plainSchema(t.input_schema) } })) } : {}),
-      max_tokens: args.maxTokens ?? 4000,
-    }),
-    signal: args.signal ?? AbortSignal.timeout(60_000),
-  });
-  if (!r.ok) throw new Error(`model API ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const j = (await r.json()) as {
+  const tools = args.tools.length ? { tools: args.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: plainSchema(t.input_schema) } })) } : {};
+  const { json } = await postChat(
+    (p) => ({ model: p.model, messages: toChat(args.system, args.messages, { gemini: p.baseUrl.includes("generativelanguage.googleapis.com") || /^gemini/i.test(p.model) }), ...tools, max_tokens: args.maxTokens ?? 4000 }),
+    args.signal,
+  );
+  const j = json as {
     choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string }; extra_content?: unknown }[] } }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
@@ -151,3 +209,8 @@ export function forAnthropic<T>(messages: T[]): T[] {
     return { ...m, content: c.map((b) => (b && typeof b === "object" && "compat_extra" in b ? (({ compat_extra: _x, ...rest }) => (void _x, rest))(b as Record<string, unknown>) : b)) };
   });
 }
+
+/** For tests: forget that the main provider was resting. */
+export const resetCompatProviders = () => {
+  primaryRestingUntil = 0;
+};

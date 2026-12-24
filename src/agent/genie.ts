@@ -5,7 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
-import { compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
+import { CompatError, compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
 import { normaliseIndic } from "@/lib/hindi";
 import { ENGLISH_NAME, translate, type Lang } from "@/lib/i18n/dictionary";
 import { inr } from "@/lib/money";
@@ -725,11 +725,13 @@ export async function runGenieTurn(opts: {
   } catch (e) {
     if (!signal?.aborted) {
       console.error("genie turn failed", e);
-      infraError = e instanceof Anthropic.APIError ? `${e.status ?? "network"} ${e.name}` : String((e as Error).message ?? e).slice(0, 120);
+      infraError = e instanceof Anthropic.APIError ? `${e.status ?? "network"} ${e.name}` : e instanceof CompatError ? `${e.status || "network"} ${e.name}` : String((e as Error).message ?? e).slice(0, 120);
+      // A model outage from either provider: the same honest messages and the same code-written answer.
+      const modelDown = e instanceof Anthropic.APIError || e instanceof CompatError;
       const message =
-        e instanceof Anthropic.RateLimitError
+        e instanceof Anthropic.RateLimitError || (e instanceof CompatError && e.rateLimited)
           ? "Genie is busy right now. Try again in a moment."
-          : e instanceof Anthropic.APIError
+          : modelDown
             ? "Genie could not reach the model. Try again."
             : "Something went wrong. Try again.";
       const fromTools = !finalText.trim() && toolCalls.length > 0 ? replyFromTools(toolCalls) : "";
@@ -738,7 +740,7 @@ export async function runGenieTurn(opts: {
         codeWrote = true;
         finalText = fromTools;
         emit({ type: "text", delta: fromTools });
-      } else if (!finalText.trim() && toolCalls.length === 0 && e instanceof Anthropic.APIError) {
+      } else if (!finalText.trim() && toolCalls.length === 0 && modelDown) {
         // The model failed before doing anything: answer in code rather than with an error alone.
         const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now", showBasicSearch).catch(() => "");
         if (text) {

@@ -35,7 +35,7 @@ beforeAll(async () => {
   process.env.ANTHROPIC_API_KEY ??= "test-key-not-used";
   process.env.LLM_BASE_URL = `http://127.0.0.1:${await listen(compat)}`;
   process.env.LLM_API_KEY = "test-compat-key";
-  process.env.LLM_MODEL = "test-model";
+  process.env.LLM_MODEL = "gemini-test-model";
   process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "100000000";
   process.env.GENIE_DAILY_BUDGET_CENTS = "100000000";
 });

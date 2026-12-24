@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A Gemini outage or rate limit showed "Something went wrong".** Errors from the OpenAI-compatible provider weren't treated as a model outage, so the code-written answer never ran. Now they take the same path as a Claude outage: "Genie is busy" for a rate limit, a real code-written answer with dish cards when the model fails before doing anything, and an account of what happened if tools already ran. A short per-minute limit gets one retry. An optional **backup provider** (`LLM_FALLBACK_*`, Groq by default) takes over when the main one returns 429 or 5xx or can't be reached, and answers for 10 minutes. Thought signatures go to Gemini only. Tested with fake providers: hand-over to the backup, and the code-written answer when there's no backup.
 - **Diets as people say them.**
   - "I'm vegan" and "plant-based" set nothing, so paneer and ghee got past the code checks. They now mean veg with dairy avoided.
   - "I don't eat meat", "no non-veg" and "meat nahi khata" set nothing either. Now they mean veg.

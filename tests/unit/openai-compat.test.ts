@@ -45,9 +45,9 @@ describe("Gemini thought signatures", () => {
     const calls = toChat("S", hist, { gemini: true }).flatMap((m) => ("tool_calls" in m && m.tool_calls) || []);
     expect(calls.map((c) => c.extra_content)).toEqual([{ google: { thought_signature: "SIG" } }, { google: { thought_signature: "skip_thought_signature_validator" } }]);
   });
-  it("adds no placeholder for other providers, and Claude never sees the field", () => {
+  it("sends no signatures to other providers (they may refuse the field), and Claude never sees it", () => {
     const calls = toChat("S", hist).flatMap((m) => ("tool_calls" in m && m.tool_calls) || []);
-    expect(calls[1].extra_content).toBeUndefined();
+    expect(calls.map((c) => c.extra_content)).toEqual([undefined, undefined]);
     expect(JSON.stringify(forAnthropic(hist))).not.toContain("compat_extra");
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { SaveCartButton } from "@/components/saved-carts";
 import { useT } from "@/components/i18n";
 import { utteranceFor } from "@/lib/speech";
 import { useEffect, useState } from "react";
@@ -158,11 +159,14 @@ export function TiffinCart({ cart, onClear, onAdjust }: { cart: Cart | null; onC
               ⚠ {w}
             </p>
           ))}
-          {onClear && (
-            <button className="text-xs font-bold underline" onClick={onClear}>
-              {t("emptyCart")}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {onClear && (
+              <button className="text-xs font-bold underline" onClick={onClear}>
+                {t("emptyCart")}
+              </button>
+            )}
+            <SaveCartButton />
+          </div>
         </div>
       )}
     </div>

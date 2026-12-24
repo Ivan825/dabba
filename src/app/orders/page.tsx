@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SavedCarts } from "@/components/saved-carts";
+import { listSavedCarts } from "@/lib/commerce/saved-carts";
 import { redirect } from "next/navigation";
 import { GenieMascot } from "@/components/genie-mascot";
 import { OrderAgain } from "@/components/order-again";
@@ -14,7 +16,7 @@ export const metadata = { title: "Your orders" };
 export default async function Orders() {
   const actor = await currentActor();
   if (!actor) redirect("/login?next=/orders");
-  const [orders, waiting] = await Promise.all([listOrders(actor, 20), waitingApprovals(actor)]);
+  const [orders, waiting, saved] = await Promise.all([listOrders(actor, 20), waitingApprovals(actor), listSavedCarts(actor)]);
   const live = orders.filter((o) => !["DELIVERED", "CANCELLED"].includes(o.status));
   const past = orders.filter((o) => ["DELIVERED", "CANCELLED"].includes(o.status));
 
@@ -23,6 +25,12 @@ export default async function Orders() {
       <SiteNav active="/orders" />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10">
         <h1 className="display text-5xl font-extrabold">Your dabbas</h1>
+        <section className="mt-6">
+          <h2 className="display text-2xl font-extrabold">Saved for later</h2>
+          <div className="mt-3">
+            <SavedCarts initial={saved} />
+          </div>
+        </section>
         {waiting.length > 0 && (
           <section id="waiting" className="mt-6 sticker bg-haldi/40 p-5">
             <h2 className="display text-2xl font-extrabold">Waiting for your OK</h2>

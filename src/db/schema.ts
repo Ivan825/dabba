@@ -686,3 +686,19 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
+
+/** A cart saved for later ("Friday thali"), restored through the normal cart checks. */
+export const savedCarts = pgTable(
+  "saved_carts",
+  {
+    id: text("id").primaryKey(), // sc_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    restaurantId: text("restaurant_id").notNull(),
+    items: jsonb("items").$type<{ dishId: string; quantity: number }[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("saved_carts_user_idx").on(t.userId)],
+);

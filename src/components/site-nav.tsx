@@ -34,7 +34,7 @@ export async function SiteNav({ active }: { active?: string }) {
       ];
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
-      <nav className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
+      <nav className="mx-auto flex max-w-[96rem] items-center gap-4 px-4 py-2.5 lg:px-6">
         <Link href="/" dir="ltr" translate="no" className="flex items-center gap-2 mr-2" title="dabba home">
           <GenieAvatar size={38} />
           <span className="display text-[1.7rem] font-extrabold leading-none">
@@ -42,7 +42,7 @@ export async function SiteNav({ active }: { active?: string }) {
           </span>
           <span className={`chip hidden bg-haldi text-[10px] uppercase tracking-wider ${compact ? "xl:inline-flex" : "sm:inline-flex"}`}>Twiggy Genie</span>
         </Link>
-        <div className={`hidden min-w-0 items-center md:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1"}`}>
+        <div className={`hidden min-w-0 items-center md:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1 xl:gap-2"}`}>
           {links.map((l) => (
             <Link
               key={l.href}
@@ -53,7 +53,8 @@ export async function SiteNav({ active }: { active?: string }) {
             </Link>
           ))}
         </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        {/* The controls keep a clear gap from the links, however many links there are. */}
+        <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l-2 border-ink/10 pl-4 xl:gap-3 xl:pl-6">
           {waiting.length > 0 && (
             <Link
               href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}

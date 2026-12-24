@@ -3,7 +3,7 @@ import { db, pool, schema } from "@/db";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { viewCart } from "@/lib/commerce/cart";
 import { CommerceError } from "@/lib/commerce/errors";
-import { addGroupItem, closeGroup, createGroup, groupView, tableFit } from "@/lib/commerce/groups";
+import { addGroupItem, closeGroup, createGroup, groupView, markGuestDone, tableFit } from "@/lib/commerce/groups";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
 
@@ -31,8 +31,27 @@ describe("group orders", () => {
     const view = await groupView(g.id);
     const d = view.dishes[0];
     const after = await addGroupItem(g.id, { guest_name: "Priya", dish_id: d.dish_id, quantity: 2 });
-    expect(after.guests).toEqual([{ name: "Priya", items: [{ name: d.name, quantity: 2, dish_id: d.dish_id, price: d.price * 2 }], total: d.price * 2 }]);
+    expect(after.guests).toEqual([{ name: "Priya", items: [{ name: d.name, quantity: 2, dish_id: d.dish_id, price: d.price * 2 }], total: d.price * 2, done: false }]);
     expect((await viewCart(h)).items[0]).toMatchObject({ dish_id: d.dish_id, quantity: 2 });
+  });
+
+  it("shows who is done picking, and when everyone is", async () => {
+    const h = await host("nonveg");
+    const r = await openRestaurantWith(() => true);
+    const g = await createGroup(h, r.id);
+    const d = (await groupView(g.id)).dishes[0];
+    await expect(markGuestDone(g.id, "Nobody")).rejects.toThrow(/Pick something first/);
+    await addGroupItem(g.id, { guest_name: "Asha", dish_id: d.dish_id });
+    await addGroupItem(g.id, { guest_name: "Ravi", dish_id: d.dish_id });
+    await markGuestDone(g.id, "Asha");
+    let v = await groupView(g.id);
+    expect(v.guests.map((x) => [x.name, x.done])).toEqual([["Asha", true], ["Ravi", false]]);
+    expect(v.everyone_done).toBe(false);
+    await markGuestDone(g.id, "Ravi");
+    expect((await groupView(g.id)).everyone_done).toBe(true);
+    await markGuestDone(g.id, "Ravi", false);
+    v = await groupView(g.id);
+    expect(v.everyone_done).toBe(false);
   });
 
   it("applies the guest's own allergies and diet", async () => {

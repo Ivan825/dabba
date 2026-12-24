@@ -435,6 +435,8 @@ export const groupOrders = pgTable("group_orders", {
     .notNull()
     .references(() => restaurants.id),
   status: text("status").$type<"open" | "closed">().notNull().default("open"),
+  /** Guests who said "I'm done picking", so the host knows when to place it. */
+  doneGuests: text("done_guests").array().notNull().default([]),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

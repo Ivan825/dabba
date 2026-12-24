@@ -1,0 +1,1 @@
+ALTER TABLE "group_orders" ADD COLUMN "done_guests" text[] DEFAULT '{}' NOT NULL;

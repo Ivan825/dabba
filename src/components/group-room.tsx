@@ -10,7 +10,8 @@ type View = {
   restaurant: { name: string; cuisine: string; rating: number };
   rules_note: string;
   dishes: { dish_id: string; name: string; price: number; veg_type: string; spice_level: number; allergens: string[] }[];
-  guests: { name: string; items: { name: string; quantity: number; price: number }[]; total: number }[];
+  guests: { name: string; items: { name: string; quantity: number; price: number }[]; total: number; done?: boolean }[];
+  everyone_done?: boolean;
   total: number;
 };
 const DIETS = ["nonveg", "eggetarian", "veg", "jain"];
@@ -128,6 +129,7 @@ export function GroupRoom({ id, initial, isHost }: { id: string; initial: View; 
                 <li key={g.name}>
                   <p className="font-bold">
                     {g.name} <span className="font-mono text-xs text-ink-2">₹{g.total}</span>
+                    {g.done && <span className="chip ml-2 bg-mint text-[11px]">done ✓</span>}
                   </p>
                   <p className="text-xs text-ink-2">{g.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}</p>
                 </li>
@@ -135,7 +137,25 @@ export function GroupRoom({ id, initial, isHost }: { id: string; initial: View; 
             </ul>
           )}
           <p className="mt-3 border-t-2 border-dashed border-ink/30 pt-2 text-right display text-2xl font-extrabold">₹{v.total}</p>
+          {v.everyone_done && (
+            <p role="status" className="mt-2 rounded-lg bg-mint px-2 py-1 text-center text-sm font-bold">
+              Everyone&apos;s done picking.
+            </p>
+          )}
         </div>
+        {!isHost && name.trim() && v.guests.some((g) => g.name === name.trim()) && (
+          <button
+            type="button"
+            className="btn btn-ghost w-full"
+            onClick={async () => {
+              const mine = v.guests.find((g) => g.name === name.trim());
+              await fetch(`/api/groups/${v.id}/done`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ guest_name: name.trim(), done: !mine?.done }) });
+              void refresh();
+            }}
+          >
+            {v.guests.find((g) => g.name === name.trim())?.done ? "Not done yet, I'll pick more" : "I'm done picking ✓"}
+          </button>
+        )}
         {isHost ? (
           <a href="/checkout" className="btn btn-primary w-full">
             Review & place the order →

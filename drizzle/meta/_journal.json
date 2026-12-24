@@ -197,6 +197,13 @@
       "when": 1798110704969,
       "tag": "0027_common_mole_man",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798111141099,
+      "tag": "0028_uneven_mastermind",
+      "breakpoints": true
     }
   ]
 }

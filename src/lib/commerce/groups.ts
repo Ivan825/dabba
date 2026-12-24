@@ -57,7 +57,8 @@ export async function groupView(id: string, guest: { diet?: string; allergens?: 
     expires_at: g.expiresAt.toISOString(),
     rules_note: `Dishes shown fit your choices and ${host.name.split(" ")[0]}'s (diet ${host.diet}${host.allergens.length ? `, no ${host.allergens.join(", ")}` : ""}), because it is one order to one table.`,
     dishes,
-    guests: [...byGuest.entries()].map(([name, list]) => ({ name, items: list, total: list.reduce((s, x) => s + x.price, 0) })),
+    guests: [...byGuest.entries()].map(([name, list]) => ({ name, items: list, total: list.reduce((s, x) => s + x.price, 0), done: (g.doneGuests ?? []).includes(name) })),
+    everyone_done: byGuest.size > 0 && [...byGuest.keys()].every((n) => (g.doneGuests ?? []).includes(n)),
     total: items.length ? (await viewCart(host)).total : 0,
   };
 }
@@ -130,4 +131,18 @@ export async function tableFit(id: string, extraGuests: { diet?: string; allerge
     })
     .sort((a, b) => b.worst_served.count - a.worst_served.count || b.rating - a.rating);
   return { members: members.map((m) => ({ name: m.name, diet: m.diet, allergens: m.allergens })), current: g.restaurantId, best: ranked.slice(0, 3) };
+}
+
+/** A guest says they've finished picking (or takes it back). Only names that have picked count. */
+export async function markGuestDone(id: string, guestName: string, done = true) {
+  const { g, open } = await loadGroup(id);
+  if (!open) throw new CommerceError("CONFIRMATION_EXPIRED", "This group order is closed.", "Ask the host for a new link.");
+  const name = guestName.trim().slice(0, 40);
+  const picked = await db.select({ n: schema.groupItems.guestName }).from(schema.groupItems).where(eq(schema.groupItems.groupId, g.id));
+  if (!picked.some((p) => p.n === name)) throw new CommerceError("INVALID_INPUT", "Pick something first, then say you're done.");
+  const set = new Set(g.doneGuests ?? []);
+  if (done) set.add(name);
+  else set.delete(name);
+  await db.update(schema.groupOrders).set({ doneGuests: [...set] }).where(eq(schema.groupOrders.id, g.id));
+  return { done: [...set] };
 }

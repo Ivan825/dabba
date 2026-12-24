@@ -314,7 +314,7 @@ export function ToolChip({ t }: { t: ToolTrace }) {
         {t.ok === undefined && <span className="animate-blink">▍</span>}
       </button>
       {open && (
-        <pre className="code-block mt-1 max-h-64 overflow-auto text-[11px]">
+        <pre className="code-block mt-1 max-h-64 overflow-auto text-[11px]" tabIndex={0} role="region" aria-label="Tool call details">
           {`→ ${t.name}(${JSON.stringify(t.input, null, 1)})\n\n← ${JSON.stringify(t.result, null, 1)?.slice(0, 3000) ?? "…"}`}
         </pre>
       )}

@@ -34,15 +34,15 @@ export async function SiteNav({ active }: { active?: string }) {
       ];
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
-      <nav className="mx-auto flex max-w-[96rem] items-center gap-4 px-4 py-2.5 lg:px-6">
-        <Link href="/" dir="ltr" translate="no" className="flex items-center gap-2 mr-2" title="dabba home">
+      <nav className="mx-auto flex max-w-[96rem] items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 lg:px-6">
+        <Link href="/" dir="ltr" translate="no" className="mr-1 flex shrink-0 items-center gap-1.5 sm:mr-2 sm:gap-2" title="dabba home">
           <GenieAvatar size={38} />
-          <span className="display text-[1.7rem] font-extrabold leading-none">
+          <span className="display text-2xl font-extrabold leading-none sm:text-[1.7rem]">
             dabba<span className="text-chilli">.</span>
           </span>
           <span className={`chip hidden bg-haldi text-[10px] uppercase tracking-wider ${compact ? "xl:inline-flex" : "sm:inline-flex"}`}>Twiggy Genie</span>
         </Link>
-        <div className={`hidden min-w-0 items-center md:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1 xl:gap-2"}`}>
+        <div className={`hidden min-w-0 items-center lg:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1 xl:gap-2"}`}>
           {links.map((l) => (
             <Link
               key={l.href}
@@ -54,7 +54,7 @@ export async function SiteNav({ active }: { active?: string }) {
           ))}
         </div>
         {/* The controls keep a clear gap from the links, however many links there are. */}
-        <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l-2 border-ink/10 pl-4 xl:gap-3 xl:pl-6">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:border-l-2 lg:border-ink/10 lg:pl-4 xl:gap-3 xl:pl-6">
           {waiting.length > 0 && (
             <Link
               href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}
@@ -78,7 +78,7 @@ export async function SiteNav({ active }: { active?: string }) {
               <Link href="/login" className="btn btn-ghost btn-sm">
                 {t("signIn")}
               </Link>
-              <Link href="/signup" className="btn btn-primary btn-sm">
+              <Link href="/signup" className="btn btn-primary btn-sm hidden sm:inline-flex">
                 {t("getStarted")}
               </Link>
             </>
@@ -86,7 +86,7 @@ export async function SiteNav({ active }: { active?: string }) {
         </div>
       </nav>
       <CommandPalette signedIn={!!actor} />
-      <div className="md:hidden flex gap-1 overflow-x-auto px-3 pb-2">
+      <div className="lg:hidden flex gap-1 overflow-x-auto px-3 pb-2">
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={`chip ${active === l.href ? "bg-ink text-paper" : ""}`}>
             {l.label}

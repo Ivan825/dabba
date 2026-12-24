@@ -52,3 +52,8 @@ evals/results/partial-*.json
 .mutate-backup.json
 evals/candidates/
 public/_dev/
+
+# Playwright
+/test-results/
+/playwright-report/
+/e2e/.auth/

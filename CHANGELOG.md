@@ -5,6 +5,12 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Phones and tablets, found by the new click-through:**
+  - The header was 67–122 px wider than a phone: the language picker is narrower there, and "Get started" moves off the phone header (sign-in links to sign-up).
+  - The nav links didn't fit at tablet width: they show from 1024 px, with the swipeable row below that.
+  - The home page mascot was a fixed 340 px, wider than a 320 px screen: it now scales.
+  - A long button now wraps, and the browse cards truncate long names instead of widening the page.
+  - The Genie page had no `<main>` landmark. Scrolling boxes (tables, code, tool results) couldn't be reached by keyboard; they are now focusable and named.
 - **Transactions could leak database connections when a connection died** (found by the failure-injection run). drizzle sends `BEGIN` before its own try/finally, so a connection that died at `BEGIN` was never returned to the pool. After a burst of failures, 4–10 connections stayed checked out, and enough of those would starve the server. Every transaction now takes and releases its own connection, and a broken one is destroyed instead of reused. The chaos run now also checks that no connection is left checked out.
 - **An account made without its allergies was treated as having none.** `/api/eval/token` with no `allergens` field set `[]`. Now that account is marked unconfirmed:
   - every tool answer carries `allergies_not_given` with a notice to ask, and Genie asks before adding anything;
@@ -38,6 +44,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Browser click-through of the live site** (`pnpm e2e`, Playwright). At 320, 375, 768 and 1280 px wide, every public page and every signed-in page (as a demo account, signed in once) must load with no console error, scroll no wider than the screen, and pass axe (WCAG 2.1 A/AA). The tool console must also run a search. It runs in the Live site workflow after every successful production deploy, daily, and on demand, and keeps traces when it fails. Locally: 69 checks pass.
+- **Conditional consent is never a yes**, tested on its own: 15 phrasings ("yes if it's under ₹300", "ok as long as it's veg", "haan agar 300 se kam hai", "place it if it's still open") don't confirm a preview, and `place_order` refuses one in `user_said` (`NOT_A_YES`). Plain yeses still work.
 - **Passkey for big orders.** On the profile, add a passkey (WebAuthn: fingerprint, face or device PIN). After that, approving an order above ₹2,000 that an assistant asked for also needs a passkey tap, so a signed-in browser alone can't approve it. It is enforced in `decideApproval` (`PASSKEY_REQUIRED`), not only in the page. Challenges last 5 minutes and work once, each one bound to that order. Without a passkey, the two taps work as before. Tested: refused without a verified tap, approved with one, a fake answer refused, and people without a passkey unaffected.
 - **An assistant can't flood the person with approval requests.** For assistants set to "approve each order on dabba", each one gets at most 10 approval requests in 10 minutes. The 11th is refused (`DELEGATION_LIMIT`), and the assistant is told the earlier requests are waiting.
 - **When only closed restaurants have it,** search names them and their listed hours (`closed_matches`), and its note says they can't take orders right now, whatever their hours say (the data's open/closed flag decides), so offer something open.

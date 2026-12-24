@@ -26,7 +26,7 @@ export function VerifyForm() {
               <p className="mt-1 text-sm">
                 {res.type === "dabba-receipt+jwt" ? "A receipt for a placed order" : "A checkout: exactly what the person was shown"}, signed by key <code>{res.kid}</code>.
               </p>
-              <pre className="code-block mt-3 max-h-96 overflow-auto">{JSON.stringify(res.claims, null, 2)}</pre>
+              <pre className="code-block mt-3 max-h-96 overflow-auto" tabIndex={0} role="region" aria-label="Receipt contents">{JSON.stringify(res.claims, null, 2)}</pre>
             </>
           ) : (
             <p className="mt-1 text-sm">{res.error}</p>

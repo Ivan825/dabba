@@ -109,7 +109,7 @@ export function ToolConsole({ tools }: { tools: Tool[] }) {
           )}
         </div>
         {last && (
-          <pre aria-label="Result" className="mt-3 max-h-[28rem] overflow-auto rounded-lg border-2 border-ink bg-paper-2 p-3 text-xs" translate="no">
+          <pre aria-label="Result" tabIndex={0} role="region" className="mt-3 max-h-[28rem] overflow-auto rounded-lg border-2 border-ink bg-paper-2 p-3 text-xs" translate="no">
             {pretty(last.result)}
           </pre>
         )}

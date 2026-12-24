@@ -25,7 +25,7 @@ export function Snippet({ title, code }: { title: string; code: string }) {
         <span className="text-sm font-bold">{title}</span>
         <CopyButton text={code} />
       </div>
-      <pre className="code-block rounded-none">{code}</pre>
+      <pre className="code-block rounded-none" tabIndex={0} role="region" aria-label="Code">{code}</pre>
     </div>
   );
 }

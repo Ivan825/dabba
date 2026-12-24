@@ -29,7 +29,7 @@ export function LanguagePicker() {
     <label className="flex items-center" title={t("translated")}>
       <span className="sr-only">{t("language")}</span>
       <select
-        className="max-w-[7.5rem] rounded-full border-2 border-ink bg-white px-2 py-1 text-xs font-bold"
+        className="max-w-[4.75rem] rounded-full border-2 border-ink bg-white px-1.5 py-1 text-xs font-bold sm:max-w-[7.5rem] sm:px-2"
         value={lang}
         onChange={(e) => {
           document.cookie = `dabba_lang=${e.target.value}; path=/; max-age=31536000; samesite=lax`;

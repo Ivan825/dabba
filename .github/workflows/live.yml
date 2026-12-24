@@ -7,9 +7,12 @@ on:
   schedule:
     - cron: "30 3 * * *" # 09:00 IST
   workflow_dispatch:
+  # Every successful Vercel deploy of main: click through the site that just went live.
+  deployment_status:
 
 jobs:
   smoke:
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -23,3 +26,28 @@ jobs:
       - run: pnpm smoke
         env:
           BASE_URL: https://dabba-lake.vercel.app
+
+  e2e:
+    # Phone (320, 375), tablet and desktop: every page loads with no console error, nothing scrolls
+    # sideways, and axe finds no WCAG 2.1 A/AA violation; signed in as a demo account, the tool
+    # console runs a search. Runs after a successful production deploy, daily, and on demand.
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+        env:
+          BASE_URL: https://dabba-lake.vercel.app
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/

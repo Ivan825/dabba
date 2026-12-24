@@ -7,6 +7,8 @@ import { POST as mcpPost } from "@/app/mcp/route";
 import { actorFromBearer } from "@/lib/auth";
 import { allowedHosts, hostAllowed } from "@/lib/origin";
 import { createTwiggyServer } from "@/mcp/server";
+import { loadCatalogue } from "@/lib/commerce/catalogue";
+import { dishViolations } from "@/lib/safety";
 
 afterAll(async () => {
   await pool.end();
@@ -55,4 +57,17 @@ describe("MCP surface", () => {
     if (before === undefined) delete process.env.MCP_ALLOWED_HOSTS;
     else process.env.MCP_ALLOWED_HOSTS = before;
   });
+
+  it("place_order refuses a conditional yes in user_said", async () => {
+    const { c } = await client();
+    const cat = await loadCatalogue();
+    const dish = [...cat.restaurants.values()].filter((r) => r.city === "Bengaluru" && r.isOpen).flatMap((r) => cat.dishesByRestaurant.get(r.id) ?? []).find((d) => dishViolations(d, { diet: "veg", allergens: ["peanut"] }).length === 0 && d.price < 400)!;
+    await c.callTool({ name: "add_to_cart", arguments: { dish_id: dish.id } });
+    const p = JSON.parse(((await c.callTool({ name: "preview_order", arguments: {} })).content as { text: string }[])[0].text);
+    expect(p.confirmation_id).toMatch(/^cnf_/); // a real preview, so the refusal below is about the words
+    const r = await c.callTool({ name: "place_order", arguments: { confirmation_id: p.confirmation_id, user_said: "yes if it's under ₹300" } });
+    expect(r.isError).toBe(true);
+    expect((r.structuredContent as { error: string }).error).toBe("NOT_A_YES");
+  });
 });
+

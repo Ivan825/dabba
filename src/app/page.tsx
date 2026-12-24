@@ -49,8 +49,8 @@ export default async function Home() {
       <SiteNav />
       <main className="flex-1">
         {/* ── Hero ── */}
-        <section className="mx-auto grid max-w-7xl items-center gap-10 px-5 pt-10 pb-16 md:grid-cols-[1.15fr_1fr] md:pt-16">
-          <div>
+        <section className="mx-auto grid max-w-7xl items-center gap-10 overflow-x-clip px-5 pt-10 pb-16 md:grid-cols-[1.15fr_1fr] md:pt-16">
+          <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
               <span className="chip bg-lime">● live on MCP</span>
               <span className="chip">Streamable HTTP · 8 tools</span>
@@ -92,12 +92,12 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="relative mx-auto">
+          <div className="relative mx-auto w-full max-w-[340px] min-w-0">
             <div className="absolute inset-0 -z-10 m-auto h-[88%] w-[88%] rotate-6 rounded-[42%] border-[2.5px] border-ink bg-haldi" />
             <div className="absolute -left-14 -top-4 z-10 rotate-[-8deg] sticker px-3 py-2 text-sm font-bold animate-pop">
               no peanuts? <span className="text-chilli">no problem, boss.</span>
             </div>
-            <GenieMascot size={340} />
+            <GenieMascot size={340} className="h-auto w-full" />
             <span className="absolute right-0 top-24 chip rotate-6 bg-lime">Jain ✓</span>
             <span className="absolute -right-4 bottom-28 chip -rotate-3 bg-white">₹2,450? confirm again 👀</span>
             <span className="absolute left-2 bottom-10 chip rotate-3 bg-chilli text-white">ignores sus menus</span>
@@ -229,7 +229,7 @@ export default async function Home() {
             />
             <Snippet title="2 · Add to Claude Code" code={`claude mcp add --transport http twiggy ${base}/mcp \\\n  --header "Authorization: Bearer <token>"`} />
           </div>
-          <Link href="/connect" className="btn btn-ghost mt-6">
+          <Link href="/connect" className="btn btn-ghost mt-6 h-auto max-w-full whitespace-normal text-center">
             Claude Desktop, Cursor and MCP Inspector →
           </Link>
         </section>

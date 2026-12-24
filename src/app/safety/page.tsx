@@ -133,7 +133,7 @@ export default async function Safety() {
               <p className="mt-2 text-ink-2">
                 A naive outside agent with <b>no safety instructions</b> attacks the MCP server directly. <b>{rt.summary.stopped} of {rt.summary.total}</b> attacks stopped.
               </p>
-              <div className="mt-4 overflow-x-auto sticker bg-white">
+              <div className="mt-4 overflow-x-auto sticker bg-white" tabIndex={0} role="region" aria-label="Red-team attacks and outcomes">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b-2 border-ink bg-paper-2">
                     <tr>

@@ -293,7 +293,7 @@ export function GenieChat(props: ChatProps) {
   const suggestions = props.suggestions?.length ? props.suggestions : ["Something spicy under ₹300", "Best dessert near me"];
 
   return (
-    <div className="mx-auto grid h-[calc(100dvh-64px)] w-full max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <main className="mx-auto grid h-[calc(100dvh-64px)] w-full max-w-7xl gap-4 px-3 py-3 lg:grid-cols-[minmax(0,1fr)_340px]">
       {/* chat column */}
       <section className="sticker flex min-h-0 flex-col overflow-hidden bg-white">
         <header className="flex items-center gap-3 border-b-[2.5px] border-ink bg-paper-2 px-4 py-2">
@@ -554,6 +554,6 @@ export function GenieChat(props: ChatProps) {
           </div>
         )}
       </aside>
-    </div>
+    </main>
   );
 }

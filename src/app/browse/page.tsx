@@ -49,9 +49,9 @@ export default async function Browse({ searchParams }: { searchParams: Promise<R
 
         <div className="mt-6 grid gap-5 md:grid-cols-2">
           {res.restaurants.map((r) => (
-            <Link key={r.restaurant_id} href={`/browse/${r.restaurant_id}`} className="sticker block bg-white p-5 transition hover:-translate-y-1">
+            <Link key={r.restaurant_id} href={`/browse/${r.restaurant_id}`} className="sticker block min-w-0 bg-white p-5 transition hover:-translate-y-1">
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="display text-2xl font-extrabold">{r.name}</p>
                   <p className="text-sm text-ink-2">
                     {r.cuisine} · {r.distance_km} km · from {r.fastest_eta_minutes} min

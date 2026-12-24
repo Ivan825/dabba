@@ -93,7 +93,7 @@ export default async function Connect() {
             {activity.length === 0 ? (
               <p className="mt-4 text-sm text-muted">Nothing yet. Connect an assistant above, or chat with Genie.</p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
+              <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Recent tool calls">
                 <table className="w-full text-left text-sm">
                   <thead className="text-xs uppercase tracking-wide text-muted">
                     <tr>

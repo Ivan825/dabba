@@ -679,3 +679,24 @@ describe("Hinglish in Latin script is noticed in code", () => {
     expect(writesHinglish(t)).toBe(false);
   });
 });
+
+import { relativeQuantity as relQty, undoToQuantity } from "@/agent/gates";
+
+describe("undoing a quantity change", () => {
+  it.each([
+    ["just kidding, go back to one", 1],
+    ["back to 2 please", 2],
+    ["make it 1 again", 1],
+    ["keep it one only", 1],
+    ["wapas ek kar do", 1],
+    ["nahi nahi, wapas do", 2],
+  ])("%s → %i", (t, n) => {
+    expect(undoToQuantity(t)).toBe(n);
+    expect(relQty(t, 4)).toBe(n);
+  });
+  it("leaves other messages and same-number undos alone", () => {
+    expect(undoToQuantity("I'll be back in an hour")).toBeUndefined();
+    expect(undoToQuantity("add one more")).toBeUndefined();
+    expect(relQty("go back to one", 1)).toBeUndefined();
+  });
+});

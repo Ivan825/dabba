@@ -509,7 +509,20 @@ const ONE_LESS = /\b(one less|1 less|one fewer|minus one|remove one|take one (?:
  * whatever number the model sends. "One less" of a single dish is left to the model (remove it,
  * or did they mean something else?).
  */
+/** "Just kidding, go back to one", "make it 1 again", "wapas ek kar do": undo to the number said. */
+const BACK_TO = /\b(?:(?:go|change it|put it|set it|take it)\s+)?back\s+to\s+(\d{1,2}|one|two|three|four|ek|do|teen|char)\b|\b(?:make it|keep it|just)\s+(\d{1,2}|one|two|three|ek|do|teen)\s+(?:again|only|hi)\b|\bwapas\s+(\d{1,2}|ek|do|teen|char)\b/;
+const SMALL_NUMBER: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, ek: 1, do: 2, teen: 3, char: 4 };
+export function undoToQuantity(message: string): number | undefined {
+  const m = norm(message).match(BACK_TO);
+  const w = m?.slice(1).find((g) => g != null);
+  if (!w) return undefined;
+  const n = SMALL_NUMBER[w] ?? Number(w);
+  return n >= 1 && n <= 20 ? n : undefined;
+}
+
 export function relativeQuantity(message: string, current: number): number | undefined {
+  const back = undoToQuantity(message);
+  if (back && back !== current) return back;
   const doubled = doubledQuantity(message, current);
   if (doubled) return doubled;
   if (current >= 2 && HALVING.test(message)) return Math.max(1, Math.floor(current / 2));

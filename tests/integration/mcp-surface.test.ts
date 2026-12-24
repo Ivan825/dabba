@@ -42,12 +42,12 @@ describe("MCP surface", () => {
   });
 
   it("a host name that isn't ours gets 421; our own and loopback pass", async () => {
-    const env = { VERCEL_PROJECT_PRODUCTION_URL: "dabba-lake.vercel.app", APP_URL: "https://dabba-lake.vercel.app" } as NodeJS.ProcessEnv;
+    const env = { VERCEL_PROJECT_PRODUCTION_URL: "dabba-lake.vercel.app", APP_URL: "https://dabba-lake.vercel.app" } as unknown as NodeJS.ProcessEnv;
     expect(allowedHosts(env)).toEqual(["dabba-lake.vercel.app"]);
     expect(hostAllowed("dabba-lake.vercel.app", env)).toBe(true);
     expect(hostAllowed("localhost:3000", env)).toBe(true);
     expect(hostAllowed("evil.example", env)).toBe(false);
-    expect(hostAllowed("evil.example", {} as NodeJS.ProcessEnv)).toBe(true); // nothing configured: only loopback rules apply
+    expect(hostAllowed("evil.example", {} as unknown as NodeJS.ProcessEnv)).toBe(true); // nothing configured: only loopback rules apply
     const before = process.env.MCP_ALLOWED_HOSTS;
     process.env.MCP_ALLOWED_HOSTS = "dabba-lake.vercel.app";
     const r = await mcpPost(new Request("http://evil.example/mcp", { method: "POST", headers: { host: "evil.example", "content-type": "application/json" }, body: "{}" }));

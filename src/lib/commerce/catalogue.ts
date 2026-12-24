@@ -138,7 +138,7 @@ export type SearchFilters = {
 };
 
 /** defaultBudget, when known, ranks dishes the person can usually afford first (it never hides any). */
-export type SearchUser = Profile & { address: Address; defaultBudget?: number };
+export type SearchUser = Profile & { address: Address; defaultBudget?: number; preferences?: { dislikes?: string[] } };
 
 const STOP = new Set([
   "a", "an", "the", "some", "something", "me", "i", "want", "get", "order", "for", "of", "with", "and", "or", "to",
@@ -582,6 +582,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // A word that names nothing on any menu ("pizza", "momos") is set aside, but not forgotten:
   // results that ignore it must say so, or "veg momos" quietly becomes Veg Manchurian.
   const notOnAnyMenu: string[] = [];
+  const dislikes = (user.preferences?.dislikes ?? []).map((w) => w.toLowerCase().trim()).filter((w) => w.length >= 3);
   const qTokens = parsed.tokens.flatMap((t) => {
     const st = stem(t);
     if ([...vocab].some((w) => w === st || (st.length >= 4 && w.startsWith(st)))) return [t];
@@ -665,7 +666,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
         excluded.eta++;
         continue;
       }
-      matches.push({ ...dishView(d, r, user.address), _score: score });
+      // A saved dislike ranks the dish last (it is never hidden: asking for it by name still finds it).
+      const disliked = dislikes.find((w) => d.name.toLowerCase().includes(w) && !qTokens.some((q) => w.includes(q) || q.includes(w)));
+      matches.push({ ...dishView(d, r, user.address), _score: disliked ? score - 100 : score, ...(disliked ? { disliked } : {}) });
     }
     if (matches.length === 0) continue;
     if (!isOpen(r) && !f.include_closed) {
@@ -877,7 +880,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...publicDescription(r),
       matching_dish_count: dishes.length,
       ...(qTokens.length ? { matched_on: matchedOn(qTokens, dishes.map((d) => d.name), r) } : {}),
-      top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) })),
+      top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) + ((d as { disliked?: string }).disliked ? ` · ranked last: they'd rather not have ${(d as { disliked?: string }).disliked}` : "") })),
     })),
     hidden_by_your_rules: excluded,
     ...(results.length === 0 && closedMatches.length

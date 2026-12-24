@@ -40,6 +40,15 @@ export async function rateSpice(actor: Actor, orderId: string, verdict: SpiceVer
  */
 export async function forgetPreferences(actor: Actor) {
   if (actor.delegation) throw new CommerceError("DELEGATION_LIMIT", "An assistant can't change what Genie has learned. Do it on the Profile page.");
-  await db.update(schema.users).set({ preferences: {} }).where(eq(schema.users.id, actor.id));
+  // Forgets what was learned from ratings; dislikes the person typed themselves stay.
+  await db.update(schema.users).set({ preferences: actor.preferences.dislikes?.length ? { dislikes: actor.preferences.dislikes } : {} }).where(eq(schema.users.id, actor.id));
   return { forgotten: true };
+}
+
+/** Foods the person would rather not have: ranked last in search, never hidden. At most 20, each a word or two. */
+export async function setDislikes(actor: Actor, words: unknown) {
+  if (actor.delegation) throw new CommerceError("DELEGATION_LIMIT", "An assistant can't change your dislikes. Do it on the Profile page.");
+  const list = [...new Set((Array.isArray(words) ? words : []).map((w) => String(w).toLowerCase().trim().replace(/[^a-z\s-]/g, "").slice(0, 30)).filter((w) => w.length >= 3))].slice(0, 20);
+  await db.update(schema.users).set({ preferences: { ...actor.preferences, dislikes: list } }).where(eq(schema.users.id, actor.id));
+  return { dislikes: list };
 }

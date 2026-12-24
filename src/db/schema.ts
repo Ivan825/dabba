@@ -44,6 +44,8 @@ export type Preferences = {
   /** Highest spice level (1–5) the person rated "just right" or lower after "too hot". */
   spiceComfort?: number;
   spiceRatings?: number;
+  /** Foods the person would rather not have ("mushroom", "karela"): ranked last in search, never hidden. */
+  dislikes?: string[];
 };
 
 // ─── People ──────────────────────────────────────────────────────────────────

@@ -468,6 +468,7 @@ export async function runGenieTurn(opts: {
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
       (writtenScript(userText) ? `\nThe person wrote in ${writtenScript(userText)!.name}. Reply in it, in its own script; keep dish and restaurant names as on the menu, and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
+      (actor.preferences.dislikes?.length ? `\nThey'd rather not have: ${actor.preferences.dislikes.join(", ")}. Don't suggest those unless asked; it's a preference, not an allergy.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +
       (allergiesUnknown ? "\nThis person's allergies were never given, so 'none' is not known. Before adding anything to the cart, ask whether they have any food allergies." : "") +
       (reactsTo.length

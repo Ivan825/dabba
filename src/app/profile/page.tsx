@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
 import { AddressBook } from "@/components/address-book";
 import { DeleteAccount } from "@/components/delete-account";
+import { DislikesEditor } from "@/components/dislikes-editor";
 import { listAddresses } from "@/lib/addresses";
 import { LOCALITIES } from "@/lib/geo";
 import { PasskeySetup } from "@/components/passkey-setup";
@@ -47,6 +48,10 @@ export default async function Profile() {
         <p className="mt-1 text-ink-2">Family or flatmates with their own diet and allergies. A dish you order for someone must fit their rules, checked by the server.</p>
         <div className="sticker mt-4 bg-white p-6">
           <HouseholdEditor initial={actor.household} />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">Foods you&apos;d rather not have</h2>
+        <div className="sticker mt-4 bg-white p-6">
+          <DislikesEditor initial={actor.preferences.dislikes ?? []} />
         </div>
         <h2 className="display mt-10 text-3xl font-extrabold">What Genie has learned</h2>
         <div className="sticker mt-4 bg-white p-6">

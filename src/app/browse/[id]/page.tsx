@@ -42,8 +42,10 @@ export default async function Menu({ params }: { params: Promise<{ id: string }>
           <h2 className="display mt-6 text-2xl font-extrabold">Safe for you ({menu.dishes.length})</h2>
           <ul className="mt-3 space-y-2">
             {menu.dishes.map((d) => (
-              <li key={d.dish_id} className="sticker flex items-center gap-3 bg-white px-4 py-3">
-                <DishArt name={d.name} />
+              <li key={d.dish_id} className="sticker flex items-center gap-2 bg-white px-3 py-3 sm:gap-3 sm:px-4">
+                <span className="hidden shrink-0 min-[360px]:block">
+                  <DishArt name={d.name} />
+                </span>
                 <VegMark type={d.veg_type} />
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">{d.name}</p>
@@ -51,8 +53,10 @@ export default async function Menu({ params }: { params: Promise<{ id: string }>
                     <Spice level={d.spice_level} /> · ★ {d.rating} · {d.eta_minutes} min {d.allergens.length ? `· contains ${d.allergens.join(", ").replaceAll("_", " ")}` : ""}
                   </p>
                 </div>
-                <b className="font-mono">₹{d.price}</b>
-                {r.is_open && <AddButton dishId={d.dish_id} />}
+                <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  <b className="font-mono">₹{d.price}</b>
+                  {r.is_open && <AddButton dishId={d.dish_id} />}
+                </span>
               </li>
             ))}
           </ul>

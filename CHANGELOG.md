@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A restaurant's menu scrolled sideways on 320px phones** (by 11px: the dish picture, veg mark, price and Add button didn't fit). Below 360px the picture is hidden and the price sits above the Add button. Found by adding the menu, `/help`, `/offline` and the embed card to the Playwright and axe pages; all pass at every width, in light and dark.
 - **Dark mode: highlighted headline words were unreadable** (light text over the lime marker; axe can't measure text over a gradient). In dark mode the highlighted words are now lime text with no bar behind them.
 - **An allergy could be dropped by an old profile tab.** Saving sent the whole list the page had loaded, which replaced what was stored, so an allergy saved from another tab since was deleted. Now an edit applies only its own changes to the current list. **Removing an allergy needs confirming** (`CONFIRM_REMOVE`, with a "Yes, remove / Keep it" prompt), since dishes with it then show everywhere. Genie's "Save to my profile" sends its starting list too.
 - **A bare "no" to Genie's allergy question didn't count,** so for an account made without allergies, Genie could keep asking. Now "no", "none", "nahi" or "illa" right after Genie asked settles it.

@@ -5,6 +5,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A fish allergy didn't keep "Fish Fry" out.** Allergies the menu data doesn't record (fish, sesame, mustard, celery, or anything a person names, like "chicken" or "baingan") used to get only an "unchecked" notice.
+  - Code now also checks the dish's name: whole words, plurals and common Indian names (machhli, pomfret, surmai, til, sarson, murgh, baingan, khumb, aloo…). A dish named after what they avoid is refused with that reason ("Fish Fry is named after fish, and they avoid fish…"), in search, menus, add_to_cart, preview and placing. Dishes whose name says nothing are still reported as unchecked.
+  - Tastes such as "not too spicy" or "mild" are no longer stored as allergies.
+  - Tested, with a new red-team attack (an MCP add of Fish Fry for a fish allergy). Red team 60/60, oracle 0 mismatches and search eval unchanged after the change.
 - **More price wordings now set a limit in code.**
   - A number with a rupee word after it: "300 rs mein kuch", "300 rupaye mein", "biryani in 300 rupees", "something for 300 rupees", "dosa 200 rs", "300 bucks".
   - Rough amounts: "around / approx / about / roughly / lagbhag 300". Unit exclusions still apply, so "around 30 min" and "about 300 calories" set nothing.

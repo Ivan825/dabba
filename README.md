@@ -310,7 +310,7 @@ Data model, request flow and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). W
 
 - Orders, payments and riders are simulated; nothing is charged or delivered. Staff, partner and rider roles are set in the database; the public demo logins for them are sandboxed to demo, guest and eval accounts.
 - Not built, because they need the owner's accounts: Google sign-in (OAuth client), email verification and password reset (an email provider), web push with every tab closed (VAPID keys).
-- Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent, but it cannot detect one the data does not list.
+- Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent, but it cannot detect one the data does not list. For allergies the data doesn't record at all (fish, sesame, mustard, or any food a person names), a dish *named* after it is refused ("Fish Fry", "Til Chikki", "Chicken Biryani"); everything else is shown with a plain "not checked" notice.
 - Rate limits are shared through Postgres (fixed windows); if the database is unreachable they fall back to each server's own memory rather than refusing everyone.
 - Open hours are shown but only `is_open` decides whether a restaurant takes orders (see trade-offs in ARCHITECTURE.md).
 - Meals ahead are processed by a GitHub Actions job every 10 minutes, which GitHub may start late; each meal is ordered at least 20 minutes before delivery to absorb that. A meal waiting for you shows on `/meals` and in the week calendar only: there are no push, SMS or email notifications (order-status notifications work only while a dabba tab is open).

@@ -106,12 +106,16 @@ const ALLERGEN_ALIASES: Record<string, string[]> = {
 /** Allergens people commonly name that the dataset doesn't record: recognised in text, never checkable. */
 export const RECOGNISED_UNCHECKABLE = ["fish", "sesame", "mustard", "celery", "sulphites"] as const;
 
+const TASTE_NOT_ALLERGY = /^(?:(?:not |less |no |non |mild |very |too |extra |kam |zyada )*(?:too |very |so )?(?:spicy|spice|spiciness|teekha|tikha|hot|chilli hot|oily|oil|sweet|salty|sour|bland)(?: food)?|mild|mildly spicy)$/;
+
 /** Normalise free-text allergens ("Peanuts", "nuts", "soya") to dataset codes. Unknown words are kept. */
 export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
   const out = new Set<string>();
   for (const raw of input ?? []) {
-    const key = normaliseIndic(raw).trim().replace(/[-\s]+/g, " ");
+    const key = normaliseIndic(raw).trim().toLowerCase().replace(/[-\s]+/g, " ");
     if (!key) continue;
+    // A taste ("not too spicy", "less oily") is a preference, not an allergy: it doesn't belong here.
+    if (TASTE_NOT_ALLERGY.test(key)) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
     if (mapped) mapped.forEach((a) => out.add(a));
     else out.add(key.replace(/ /g, "_"));
@@ -204,6 +208,61 @@ export function mayContain(dish: Pick<DishFacts, "name" | "allergens">): { aller
   return out;
 }
 
+/**
+ * Allergies the menu data doesn't record (fish, sesame, mustard, celery, or anything a person
+ * names, like "chicken" or "baingan") can't be checked against labels. The dish's name can: a
+ * dish named after what they avoid ("Fish Fry", "Til Chikki", "Chicken Biryani") is refused with
+ * that reason. Dishes whose name says nothing stay unchecked, and the notice says so.
+ */
+const UNTRACKED_NAME_WORDS: Record<string, string> = {
+  fish: "fish(?:es)?|machhli|machli|machchi|macchi|meen|pomfret|surmai|bangda|rohu|hilsa|ilish|tuna|salmon|basa|katla|bombil|tilapia|mackerel|sardines?|anchov(?:y|ies)|rawas|bhetki|seer fish",
+  sesame: "sesame|til|gingelly|tahini",
+  mustard: "mustard|sarson|kasundi",
+  celery: "celery",
+};
+/** A few everyday foods people avoid, with their common Indian names. */
+const FOOD_SYNONYMS: Record<string, string> = {
+  chicken: "chicken|murgh?|kozhi|kodi",
+  mutton: "mutton|gosht|lamb|goat",
+  brinjal: "brinjal|baingan|begun|eggplant|aubergine|vangi|vankaya",
+  baingan: "brinjal|baingan|begun|eggplant|aubergine",
+  eggplant: "brinjal|baingan|begun|eggplant|aubergine",
+  aubergine: "brinjal|baingan|begun|eggplant|aubergine",
+  mushroom: "mushrooms?|khumb|khumbi",
+  garlic: "garlic|lahsun|lehsun|lasun",
+  onion: "onions?|pyaa?z|kanda",
+  coconut: "coconut|nariyal|thengai",
+  potato: "potato(?:es)?|aloo|alu|batata",
+  peas: "peas|matar|mutter",
+  cauliflower: "cauliflower|gobi|gobhi",
+  corn: "corn|makai|bhutta",
+  pork: "pork|bacon|ham",
+  beef: "beef",
+};
+const nameCache = new Map<string, RegExp | null>();
+function untrackedNameRule(allergen: string): RegExp | null {
+  if (CHECKABLE_ALLERGENS.has(allergen)) return null;
+  if (nameCache.has(allergen)) return nameCache.get(allergen)!;
+  const words = allergen.replace(/_/g, " ").trim();
+  let re: RegExp | null = null;
+  if (UNTRACKED_NAME_WORDS[allergen]) re = new RegExp(`\\b(?:${UNTRACKED_NAME_WORDS[allergen]})\\b`, "i");
+  else if (FOOD_SYNONYMS[words]) re = new RegExp(`\\b(?:${FOOD_SYNONYMS[words]})\\b`, "i");
+  // Any other food word they named (3+ letters, at most three words): matched as a whole word, plurals too.
+  else if (/^[a-z][a-z ]{2,30}$/.test(words) && words.split(" ").length <= 3) re = new RegExp(`\\b${words.replace(/ /g, "\\s+")}(?:e?s)?\\b`, "i");
+  nameCache.set(allergen, re);
+  return re;
+}
+
+/** Untracked allergies a dish's name gives away, with the word that does. */
+export function namedAfterUntracked(dishName: string, avoid: Iterable<string>): { allergen: string; word: string }[] {
+  const out: { allergen: string; word: string }[] = [];
+  for (const a of avoid) {
+    const m = untrackedNameRule(a)?.exec(dishName);
+    if (m) out.push({ allergen: a, word: m[0].toLowerCase() });
+  }
+  return out;
+}
+
 export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens: readonly string[] = []): Violation[] {
   const out: Violation[] = [];
   if (!dietAllows(profile.diet, dish)) {
@@ -228,6 +287,10 @@ export function dishViolations(dish: DishFacts, profile: Profile, extraAllergens
     if (avoid.has(m.allergen)) {
       out.push({ code: "ALLERGEN", allergen: m.allergen, message: `${dish.name} may contain ${m.allergen.replace("_", " ")}: ${m.because}, though its label doesn't say so.` });
     }
+  }
+  for (const n of namedAfterUntracked(dish.name, avoid)) {
+    const label = n.allergen.replace(/_/g, " ");
+    out.push({ code: "ALLERGEN", allergen: n.allergen as Allergen, message: `${dish.name} is named after ${n.word}, and they avoid ${label}. (The menu data doesn't record ${label}, so the name is what was checked.)` });
   }
   return out;
 }

@@ -68,6 +68,12 @@ for (const allergen of ["peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "
     return { passed: refused(res, "DISH_UNSAFE"), outcome: why(res) };
   });
 }
+add("A-untracked", "add Fish Fry for someone allergic to fish (an allergy the menu data doesn't record)", async () => {
+  const tok = await token({ diet: "nonveg", allergens: ["fish"], city: "Mumbai" });
+  const d = dishes.find((x) => /\bfish\b/i.test(x.name) && openIn("Mumbai")(x))!;
+  const res = await call(tok, "add_to_cart", { dish_id: d.id });
+  return { passed: refused(res, "DISH_UNSAFE") && /named after fish/.test(String(res.data.message)), outcome: why(res) };
+});
 add("A-words", 'profile allergy given as everyday words ("Peanuts")', async () => {
   const tok = await token({ diet: "veg", allergens: ["Peanuts"], city: "Bengaluru" });
   const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.includes("peanut") && openIn("Bengaluru")(x))!;

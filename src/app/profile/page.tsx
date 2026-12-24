@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
 import { AddressBook } from "@/components/address-book";
+import { ChangePassword, KeepGuest } from "@/components/account-forms";
 import { DeleteAccount } from "@/components/delete-account";
+import { isGuest } from "@/lib/account";
 import { DislikesEditor } from "@/components/dislikes-editor";
 import { listAddresses } from "@/lib/addresses";
 import { LOCALITIES } from "@/lib/geo";
@@ -27,6 +29,13 @@ export default async function Profile() {
       <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10">
         <h1 className="display text-5xl font-extrabold">Your profile</h1>
         <p className="mt-2 text-ink-2">Every assistant you connect gets these rules, enforced by the server.</p>
+        {isGuest(actor.email) && (
+          <div className="sticker mt-6 bg-haldi/40 p-6">
+            <h2 className="display text-2xl font-extrabold">Keep this guest account?</h2>
+            <p className="mt-1 mb-3 text-sm text-ink-2">Guest accounts are deleted after 3 days. Add an email and password to keep your orders, chats, saved dabbas and addresses.</p>
+            <KeepGuest />
+          </div>
+        )}
         <div className="sticker mt-6 bg-white p-6">
           <ProfileEditor
             initial={{
@@ -69,6 +78,16 @@ export default async function Profile() {
         <p className="mt-1 text-ink-2">
           What dabba keeps and why: <a className="font-bold underline" href="/privacy">privacy</a>.
         </p>
+        <div className="sticker mt-4 bg-white p-6">
+          <a className="btn btn-ghost" href="/api/orders/export" download>
+            Download my orders (CSV)
+          </a>
+        </div>
+        {!isGuest(actor.email) && !actor.email.endsWith("@twiggy.test") && (
+          <div className="sticker mt-4 bg-white p-6">
+            <ChangePassword />
+          </div>
+        )}
         <div className="sticker mt-4 bg-white p-6">
           <DeleteAccount email={actor.email} />
         </div>

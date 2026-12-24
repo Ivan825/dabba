@@ -5,6 +5,15 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Allergies written with separators or medical words set nothing, and the food became a search word.** "allergic to peanuts/dairy", "Allergic: peanuts", "Allergy - peanuts", "allergic (peanuts)", "w/o peanuts", "anaphylactic to peanuts", "I'm celiac", "eggless", "hold the peanuts". "lemon rice, allergic to peanuts/dairy" showed peanut dishes with a note calling them safe.
+  - `allergySyntax` rewrites these to plain forms before any reader runs: / and + join lists, ":" "-" "(" follow the allergy word, anaphylactic means allergic, celiac means gluten, eggless means no egg, "hold/skip the X" means no X.
+  - "Veg or non-veg" (any separator) now sets no diet rule rather than a veg one.
+  - Grid: 3 pairs × 10 separator shapes, plus the medical and Hinglish words.
+- **Amounts in "k" or in words set no price limit, and "2k" was searched as a word.** "under 2k", "budget 2k", "2k tak", "under 1.5k", "party food for 10 under 5k", "under three hundred", "under a thousand", "under two fifty" (250), "fifteen hundred max", "my budget: 300", "INR 300 budget", "max. 400", "<300". `normaliseAmounts` turns them into numbers before every price reader and the budget-answer check ("2k" in reply to "what's your budget?" now caps).
+- **An order "for 9 pm", "for tomorrow" or "kal ke liye" could be placed now.** `laterTime` recognises a later day, or a clock time more than 90 minutes away. Nothing is placed that turn, and Genie offers Meals ahead, which books it for that time after the same checks, or asks if they want it now. "By 8 pm" stays a deadline.
+- **Talking about cancelling unlocked the cancel gate:** "what's your cancel policy", "what if I want to cancel", "cancel policy kya hai", "cancel the paneer and add dosa". None of them is a cancel request now.
+- **"Haan bhej do" and "Yes, I confirm the amount" count as a yes;** "haan bill bhejo" doesn't.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Safety regression, fixed within the hour: "no peanuts, I'm allergic" set no allergy.** The reaction reader turned it into "no no peanuts". Separately, the new denial pattern ("no peanut allergy") let its food list run across a comma, so "no peanuts, mujhe allergy hai" read as a denial. A search for "lemon rice, no peanuts, I'm allergic" showed peanut dishes.
   - Denial lists no longer cross punctuation.
   - The reaction reader drops a leading "no".

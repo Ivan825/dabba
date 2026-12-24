@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, unbackedClaims, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -486,6 +486,9 @@ export async function runGenieTurn(opts: {
       (unsavedPerson(userText, actor.household)
         ? `\nThey are ordering for their ${unsavedPerson(userText, actor.household)}, who isn't saved as someone they order for. Don't take that person's diet or allergies from the chat and don't loosen the account's own rules for them: dabba has shown a card to add them (name, diet, allergies). Ask them to fill it; once saved, tag dishes with for_member.`
         : "") +
+      (laterTime(userText)
+        ? `\nThey want this ${laterTime(userText)}, not now. An order placed now is delivered now, so don't preview or place it as if it were for later: offer to book it with Meals ahead (/meals), which orders it at the right time after the same checks, or ask whether they'd like it now.`
+        : "") +
       (writesHinglish(userText) ? `\nThe person wrote Hinglish in Latin letters. Reply the same way (Hinglish, Latin script, short), keeping dish names as on the menu and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
       (await priceQuestionLine(actor, userText)) +
@@ -754,6 +757,16 @@ export async function runGenieTurn(opts: {
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+          continue;
+        }
+        if (use.name === "place_order" && laterTime(userText)) {
+          // "For 9 pm" / "for tomorrow": placing now would deliver now. Nothing is placed; Meals ahead books it.
+          blockedPlace++;
+          await guard(actor.id, "GENIE_LATER_ORDER", "place_order", { when: laterTime(userText) });
+          const result = { error: "NEEDS_PERSON_CHOICE", message: `They want it ${laterTime(userText)}, and an order placed now is delivered now. Don't place it. Offer to book it for that time with Meals ahead (/meals), or ask if they want it now instead.` };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "for later" });
           continue;
         }
         if (use.name === "place_order") {

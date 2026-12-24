@@ -749,3 +749,23 @@ describe("a typed bill with no preview gets previewed in the same turn", () => {
     expect(followUpNudge({ ...base, reply: "Added. Want a drink with it?" })).toBeUndefined();
   });
 });
+
+import { laterTime } from "@/agent/gates";
+
+describe("an order for later is not placed now", () => {
+  // 7:00 pm IST = 13:30 UTC
+  const sevenPm = new Date("2026-12-25T13:30:00Z");
+  it.each([
+    ["biryani for tomorrow", "tomorrow"],
+    ["kal ke liye dal", "kal ke liye"],
+    ["paneer for 9 pm", "9 pm"],
+    ["dinner at 10:30 pm", "10:30 pm"],
+    ["lunch next friday", "next friday"],
+    ["order it for later", "for later"],
+  ])("%s → %s", (t, label) => {
+    expect(laterTime(t, sevenPm)).toBe(label);
+  });
+  it.each(["biryani now", "dosa for 7:45 pm", "by 8 pm please", "paneer for 2 people", "kal raat ka khana tha woh accha tha? biryani do"])("%s → now", (t) => {
+    expect(laterTime(t, sevenPm)).toBeUndefined();
+  });
+});

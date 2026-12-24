@@ -209,6 +209,24 @@ const LABEL_QUESTION = new RegExp(
   "g",
 );
 
+/**
+ * Allergy forms people type that the readers don't otherwise see: "allergic to peanuts/dairy",
+ * "peanuts + dairy", "w/o peanuts", "Allergic: peanuts", "allergy - peanuts", "allergic (peanuts)",
+ * "anaphylactic to peanuts", "I'm celiac", "eggless", "hold the peanuts". Rewritten to the plain
+ * forms ("allergic to peanuts and dairy", "no peanuts"), so every reader below applies.
+ */
+export function allergySyntax(input: string): string {
+  return input
+    .replace(/\bw\/o\b/g, "without")
+    .replace(/([a-z])\s*[/+]\s*(?=[a-z])/g, "$1 and ")
+    .replace(/\b(?:anaphyla(?:ctic|xis)|anaphylactic\s+reaction)\b(?:\s+(?:to|from|with))?/g, "allergic to")
+    .replace(/\b(allergic(?:\s+to)?|allerg(?:y|ies)|allergens?)\s*(?::|\s[-–—]|\()\s*/g, (_m, w: string) => (/^allergic/.test(w) ? "allergic to " : "allergies: "))
+    .replace(/\)/g, " ")
+    .replace(/\b(?:i\s*'?m|i\s+am|i\s+have|im)\s+(?:a\s+)?(?:c[o]?eliac|coeliac)\b|\b(?:c[o]?eliac|coeliac)(?:\s+disease)?\b/g, " allergic to gluten ")
+    .replace(/\begg[-\s]?less\b/g, " no egg, ")
+    .replace(/\b(?:hold|skip|leave out|minus)\s+the\s+/g, "no ");
+}
+
 // ─── Allergy lists ───────────────────────────────────────────────────────────
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
 const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
@@ -326,6 +344,32 @@ const NEGATED_CAP = new RegExp(
   "gi",
 );
 
+const UNITS: Record<string, number> = { one: 1, a: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20 };
+const TENS: Record<string, number> = { ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const UNIT_WORDS = Object.keys(UNITS).join("|");
+const TEN_WORDS = Object.keys(TENS).join("|");
+/**
+ * Amounts as Indians type them: "2k", "1.5k", "three hundred", "two fifty" (250), "a thousand",
+ * "fifteen hundred", "budget: 300", "max. 400", "<300", "INR 300 budget". Written as plain digits
+ * and cap words, so every price reader (and search, which then ignores them) sees a number.
+ */
+export function normaliseAmounts(input: string): string {
+  return input
+    .replace(/\b(\d{1,2}(?:\.\d{1,2})?)\s*k\b(?!\s*(?:m|km|cal|g)\b)/gi, (_m, n: string) => String(Math.round(Number(n) * 1000)))
+    .replace(new RegExp(String.raw`\b(${UNIT_WORDS})\s+thousand\b`, "gi"), (_m, u: string) => String(UNITS[u.toLowerCase()] * 1000))
+    .replace(new RegExp(String.raw`\b(${UNIT_WORDS})\s+hundred(?:\s+(?:and\s+)?(${TEN_WORDS})(?:[\s-]+(${UNIT_WORDS}))?)?\b`, "gi"), (_m, u: string, t?: string, v?: string) =>
+      String(UNITS[u.toLowerCase()] * 100 + (t ? TENS[t.toLowerCase()] : 0) + (v && UNITS[v.toLowerCase()] < 10 ? UNITS[v.toLowerCase()] : 0)),
+    )
+    // Indian shorthand: "two fifty" = 250, "one fifty" = 150 (only after a price word, so "two fifty-gram packs" stays).
+    .replace(new RegExp(String.raw`\b(under|below|within|upto|up to|max|budget|around|about|for|less than|tak)\s+(${UNIT_WORDS})\s+(fifty|twenty five|seventy five)\b`, "gi"), (_m, w: string, u: string, t: string) =>
+      `${w} ${UNITS[u.toLowerCase()] * 100 + (t.startsWith("fifty") ? 50 : t.startsWith("twenty") ? 25 : 75)}`,
+    )
+    .replace(/\b(budget|limit|max(?:imum)?|cap)\s*[.:=]\s*/gi, "$1 ")
+    .replace(/(?:^|\s)<\s*=?\s*(?=(?:rs\.?\s*|₹\s*)?\d)/g, " under ")
+    .replace(/\b(?:inr|rs\.?|₹)\s*(\d{2,5})\s+(?:budget|limit|max)\b/gi, " budget $1 ")
+    .replace(/\b(\d{2,5})\s+(?:budget|limit)\b(?!\s+(?:is|hai|of))/gi, " budget $1 ");
+}
+
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
@@ -396,7 +440,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   };
   // Amounts as people write them: "₹1,500" and "1,00,000" are numbers; "50% off" is never a price;
   // "budget 200-300" or "between 200 and 300" caps at the top of the range.
-  text = text
+  text = normaliseAmounts(text)
     .replace(/(\d),(?=\d{2,3}\b)/g, "$1")
     .replace(/(\d),(?=\d{2,3}\b)/g, "$1")
     .replace(/\b\d{1,3}\s*(?:%|percent|per cent)(?:\s*off)?/g, " ")
@@ -417,7 +461,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // so "spicy food gives me acidity" is never taken as a request for spicy food.
   // Misspelled allergy words ("alergic", "allergik", "alergy", "intolerent") read as meant, so
   // the readers below see them; misspelled foods are handled in normaliseAllergens.
-  text = fixAllergyWords(text);
+  text = allergySyntax(fixAllergyWords(text));
   // "Is the butter naan gluten free?", "kya ye gluten free hai?", "are these nut free?": a question
   // about a dish's label, answered from the label. It is not an allergy ("is there anything gluten
   // free?" asks for a filter, and still gets one).
@@ -474,6 +518,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:(?:don.?t|do not|never|can.?t|cannot|won.?t)\s+(?:eat|have|take|touch)|no|not eating|avoid)\s+(?:any\s+)?(?:meat|non[ -]?veg(?:etarian)?(?:\s+food)?|meat or fish|chicken or (?:fish|mutton))\b|\b(?:meat|non[ -]?veg|nonveg)\s+(?:nahi|nahin|mat)\b(?:\s+(?:khata|khati|khate|khaata|chahiye))?/, () => {
     filters.veg_only ??= true;
   });
+  // "Veg or non-veg", "veg/non-veg", "veg ya non-veg": either is fine, so no diet rule at all.
+  take(/\b(?:pure\s+)?veg(?:etarian)?\s*(?:\/|or|and|ya|aur|,)\s*non[ -]?veg(?:etarian)?\b|\bnon[ -]?veg(?:etarian)?\s*(?:\/|or|and|ya|aur|,)\s*veg(?:etarian)?\b/, () => {});
   // "Non veg", "I'm not vegetarian", "no veg food": the opposite of a veg request, and never a rule.
   take(/\bnon[ -]?(?:veg|vegetarian|veggie)\b|\b(?:not|no|nahi|nahin)\s+(?:a\s+|pure\s+)?(?:veg|vegetarian|veggie)\b|\b(?:veg|vegetarian)\s+(?:nahi|nahin|nahi hoon|nahi hai)\b/, () => {});
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {

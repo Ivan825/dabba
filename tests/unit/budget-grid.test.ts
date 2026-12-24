@@ -75,3 +75,16 @@ describe("changing the budget with a bare number", () => {
     expect(limitsFromMessage("kuch chatpata").minSpice).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("amounts in k and in words", () => {
+  it.each([
+    ["under 2k", 2000], ["budget 2k", 2000], ["2k tak", 2000], ["under 1.5k", 1500], ["party food for 10 under 5k", 5000],
+    ["under three hundred", 300], ["keep it under a thousand", 1000], ["under two fifty", 250], ["fifteen hundred max", 1500],
+    ["my budget: 300", 300], ["INR 300 budget", 300], ["max. 400", 400], ["<300", 300], ["under two hundred and fifty", 250],
+  ])("%s → ₹%i", (t, n) => {
+    expect(limitsFromMessage(t).maxTotal).toBe(n);
+  });
+  it("non-prices stay non-prices", () => {
+    for (const t of ["5k run then food", "biryani for two", "two fifty-gram packs"]) expect(limitsFromMessage(t).maxTotal, t).toBeUndefined();
+  });
+});

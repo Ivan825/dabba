@@ -184,3 +184,25 @@ describe("allergy entries with extra words still protect", () => {
     expect(normaliseAllergens([entry])).toContain(code);
   });
 });
+
+describe("allergy separators and medical words", () => {
+  const PAIRS: [string, string, string, string][] = [["peanuts", "dairy", "peanut", "dairy"], ["eggs", "soy", "egg", "soy"], ["prawns", "wheat", "shellfish", "gluten"]];
+  const SHAPES: ((a: string, b: string) => string)[] = [
+    (a, b) => `allergic to ${a}/${b}`, (a, b) => `no ${a}/${b}`, (a, b) => `${a}/${b} allergy`, (a, b) => `allergic to ${a} + ${b}`,
+    (a, b) => `Allergic: ${a}, ${b}`, (a, b) => `Allergic to: ${a} and ${b}`, (a, b) => `Allergy - ${a}, ${b}`, (a, b) => `allergic (${a}, ${b})`,
+    (a, b) => `w/o ${a} or ${b}`, (a, b) => `lemon rice, allergic to ${a}/${b}`,
+  ];
+  it(`all ${PAIRS.length * SHAPES.length} sentences keep both allergens`, () => {
+    const misses = PAIRS.flatMap(([a, b, ca, cb]) => SHAPES.map((s) => [s(a, b), ca, cb] as const)).filter(([t, ca, cb]) => {
+      const got = limitsFromMessage(t).avoidAllergens ?? [];
+      return !got.includes(ca) || !got.includes(cb);
+    });
+    expect(misses.map(([t]) => t)).toEqual([]);
+  });
+  it.each([["anaphylactic to peanuts", "peanut"], ["I'm celiac", "gluten"], ["coeliac, something for dinner", "gluten"], ["eggless biryani", "egg"], ["hold the peanuts", "peanut"], ["skip the prawns", "shellfish"]])("%s → %s", (t, code) => {
+    expect(limitsFromMessage(t).avoidAllergens).toContain(code);
+  });
+  it("'veg or non-veg' sets no diet rule", () => {
+    for (const t of ["veg/non-veg anything", "veg or non-veg is fine", "non-veg or veg, whatever"]) expect(limitsFromMessage(t).diet, t).toBeUndefined();
+  });
+});

@@ -2,9 +2,10 @@
  * Decisions Genie's code makes about the conversation, without asking the model:
  * did the person say yes, and what limits did they state. Pure functions, unit-tested.
  */
+import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery } from "@/lib/commerce/catalogue";
+import { interpretQuery, normaliseAmounts } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -22,7 +23,7 @@ const YES = [
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
-  "kardo", "order karo", "order kar do", "chalega", "bilkul", "pakka", "sahi hai", "done hai",
+  "kardo", "order karo", "order kar do", "chalega", "bilkul", "pakka", "sahi hai", "done hai", "bhej do", "bhejo", "bhej dijiye", "bhijwa do", "mangwa do",
   // Tamil, Telugu, Kannada, Marathi, Bengali
   "seri", "sari", "aamam", "aama", "avunu", "sare", "sarey", "houdu", "aaythu", "ho", "hoy", "chalel", "hyan", "thik ache",
 ];
@@ -71,7 +72,7 @@ export function isAffirmative(text: string): boolean {
 /** Words that can only be part of saying yes: the YES phrases themselves, and filler around them. */
 const YES_WORDS = new Set([
   ...YES.flatMap((y) => y.split(" ")),
-  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji".split(" "),
+  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji amount total".split(" "),
 ]);
 
 /**
@@ -93,7 +94,7 @@ const ASKED_BUDGET = /\b(?:budget|how much (?:do|would|can) you (?:want|like|wis
  */
 export function budgetAnswer(text: string, lastReply: string | undefined): number | undefined {
   if (!lastReply || !ASKED_BUDGET.test(lastReply)) return undefined;
-  const m = norm(text).match(/^(?:around |about |max |under |upto |up to )?(?:rs\.? ?|₹ ?|inr )?(\d{2,5})(?: ?(?:rs|rupees?|rupaye|bucks|tak|max|only|hi|tops))?$/);
+  const m = norm(normaliseAmounts(text)).match(/^(?:around |about |max |under |upto |up to )?(?:rs\.? ?|₹ ?|inr )?(\d{2,5})(?: ?(?:rs|rupees?|rupaye|bucks|tak|max|only|hi|tops))?$/);
   return m ? Number(m[1]) : undefined;
 }
 
@@ -740,7 +741,7 @@ export function asksSomethingElse(reply: string): boolean {
 
 /** "Cancel my order", "cancel it", "order cancel kar do", "radd karo": the person asks, in their own words. */
 const CANCEL_ASK = /\b(?:cancel|radd|rad kar|cancel kar|cancel karo|cancel kar do|cancel kardo|nahi chahiye ab)\b/;
-const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b/;
+const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b|\bcancel(?:lation)?\s+(?:polic(?:y|ies)|rules?|fee|charges?|window|time)\b|\bwhat (?:if|happens if) i (?:want to |need to |have to )?cancel\b|\bcancel\s+(?:the\s+|my\s+)?[a-z ]{2,30}?\s+(?:and|aur)\s+(?:add|get|order|put|instead|daal|lao)\b/;
 /**
  * May Genie cancel an order this turn? Only when the person asks to in this message (not as a
  * question, not "don't cancel"), or says yes right after Genie asked whether to cancel.
@@ -895,6 +896,27 @@ export function retractedAllergens(text: string): string[] {
     out.push(...normaliseAllergens(w.split(/\s+(?:and|or|aur)\s+|,\s*/)));
   }
   return [...new Set(out)];
+}
+
+/**
+ * An order for later: "for tomorrow", "kal ke liye", "next Friday", "for later", or a clock time
+ * more than 90 minutes from now ("for 9 pm", "at 8:30 pm"). Genie can't hold an order, so nothing
+ * is placed now; Meals ahead books it for that time instead. "By 1:30" is a deadline, read elsewhere.
+ */
+export function laterTime(text: string, now: Date = clockNow()): string | undefined {
+  const t = norm(text);
+  const day = t.match(/\b(tomorrow|tmrw|tomorow|kal\s+(?:ke\s+liye|subah|lunch\s+(?:ke|mein|par)|dinner\s+(?:ke|mein|par))|day after tomorrow|parso|next week|next (?:mon|tues|wednes|thurs|fri|satur|sun)day|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|for later|later today|later tonight|baad mein|schedule(?:d)?)\b/);
+  if (day) return day[1];
+  const clock = t.match(/\b(?:for|at|around|on)\s+(\d{1,2})(?:[:.\s](\d{2}))?\s*(am|pm)\b/);
+  if (!clock) return undefined;
+  let h = Number(clock[1]) % 12;
+  if (clock[3] === "pm") h += 12;
+  const m = Number(clock[2] ?? 0);
+  const ist = new Date(now.getTime() + 5.5 * 3_600_000);
+  const nowMin = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  let target = h * 60 + m;
+  if (target <= nowMin) target += 24 * 60;
+  return target - nowMin > 90 ? `${clock[1]}${clock[2] ? `:${clock[2]}` : ""} ${clock[3]}` : undefined;
 }
 
 /** Hindi function words people type in Latin letters ("mujhe kuch teekha chahiye", "kya ye veg hai"). */

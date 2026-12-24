@@ -86,3 +86,20 @@ describe("a yes that repeats the amount or waves the warning through", () => {
     expect(previewYesText("yes 999 is fine", 2401)).toMatch(/999/);
   });
 });
+
+import { cancelAllowed } from "@/agent/gates";
+
+describe("more yes forms, and cancel talk that isn't a cancel", () => {
+  it.each(["haan bhej do", "Yes, I confirm the amount.", "bhej do", "yes, the total is ok"])("%s → yes", (t) => {
+    expect(isAffirmative(t)).toBe(true);
+  });
+  it.each(["haan bill bhejo", "can you confirm the total", "yes for 8 pm", "send me the bill"])("%s → not a yes", (t) => {
+    expect(isAffirmative(t)).toBe(false);
+  });
+  it.each(["what is your cancel policy", "what if I want to cancel", "cancel policy kya hai", "cancel the paneer and add dosa", "cancellation fee?"])("%s → not a cancel request", (t) => {
+    expect(cancelAllowed(t, "Your order is placed.")).toBe(false);
+  });
+  it.each(["cancel my order", "please cancel it", "order cancel kar do"])("%s → still a cancel request", (t) => {
+    expect(cancelAllowed(t, "Your order is placed.")).toBe(true);
+  });
+});

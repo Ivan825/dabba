@@ -125,3 +125,22 @@ describe("other ways of saying a food is off limits", () => {
     expect(limitsFromMessage("I'm sensitive to soy and eggs").avoidAllergens?.sort()).toEqual(["egg", "soy"]);
   });
 });
+
+import { limitsFromTurn } from "@/agent/gates";
+
+describe("denials never become allergies", () => {
+  const DENIALS = [
+    "no, I'm not allergic", "not allergic", "I'm not intolerant", "Im not alergic", "never been allergic", "I am not allergic to anything",
+    "no allergies", "no allergy", "none", "no", "I don't have any allergies", "koi allergy nahi", "allergy nahi hai", "allergic nahi hoon",
+    "I'm no longer allergic", "nope, not allergic", "I'm not really allergic", "not intolerant to anything",
+  ];
+  it(`all ${DENIALS.length} denials add nothing, even right after Genie asks`, () => {
+    const asked = "Do you have any food allergies?";
+    const wrong = DENIALS.filter((t) => (limitsFromMessage(t).avoidAllergens ?? []).length || (limitsFromTurn(t, asked).avoidAllergens ?? []).length);
+    expect(wrong).toEqual([]);
+  });
+  it("a denial next to a real allergy keeps the real one", () => {
+    expect(limitsFromMessage("I'm not allergic to dairy, but peanuts are a problem").avoidAllergens).toEqual(["peanut"]);
+    expect(limitsFromMessage("not allergic to anything except shellfish").avoidAllergens).toEqual(["shellfish"]);
+  });
+});

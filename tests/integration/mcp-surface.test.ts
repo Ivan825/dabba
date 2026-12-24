@@ -28,8 +28,13 @@ describe("MCP surface", () => {
     const { c } = await client();
     const r = await c.callTool({ name: "add_to_cart", arguments: { dish_id: "D9999" } });
     expect(r.isError).toBe(true);
-    expect(r.structuredContent).toMatchObject({ error: "NOT_FOUND" });
-    expect(typeof (r.structuredContent as { message: string }).message).toBe("string");
+    // A refusal travels as JSON text plus _meta, never structuredContent (which SDK clients check against the success schema).
+    const body = JSON.parse((r.content as { text: string }[])[0].text);
+    expect(body).toMatchObject({ error: "NOT_FOUND" });
+    expect(typeof body.message).toBe("string");
+    expect(typeof body.remedy).toBe("string");
+    expect((r._meta as Record<string, unknown>)["dabba/error"]).toEqual(body);
+    expect(r.structuredContent).toBeUndefined();
   });
 
   it("cart and suggestions are readable resources; suggestions only offer safe dishes", async () => {
@@ -67,7 +72,7 @@ describe("MCP surface", () => {
     expect(p.confirmation_id).toMatch(/^cnf_/); // a real preview, so the refusal below is about the words
     const r = await c.callTool({ name: "place_order", arguments: { confirmation_id: p.confirmation_id, user_said: "yes if it's under ₹300" } });
     expect(r.isError).toBe(true);
-    expect((r.structuredContent as { error: string }).error).toBe("NOT_A_YES");
+    expect(JSON.parse((r.content as { text: string }[])[0].text).error).toBe("NOT_A_YES");
   });
 });
 

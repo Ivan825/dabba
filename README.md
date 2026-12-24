@@ -146,7 +146,7 @@ Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 | `track_order` | Status, timeline and minutes remaining. |
 | `cancel_order` | Cancels while `PLACED` or `ACCEPTED`. |
 
-Plus two read-only resources (`twiggy://profile`, `twiggy://orders/recent`) and an `order_food` prompt. Every tool has an input **and** an output schema; results come back as `structuredContent`.
+Plus two read-only resources (`twiggy://profile`, `twiggy://orders/recent`) and an `order_food` prompt. Every tool has an input **and** an output schema; results come back as `structuredContent`. A refusal comes back as `isError` with a JSON body (`error`, `message`, `remedy`) in the text and in `_meta["dabba/error"]`, never in `structuredContent`, so SDK clients that check results against the schema see the refusal, not a schema error (tested by calling every tool after `listTools`).
 
 ## Run it locally
 

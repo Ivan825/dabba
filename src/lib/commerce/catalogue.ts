@@ -213,7 +213,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|$|\b(?:please|but|so|under|in|for|i
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -242,6 +242,11 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   const allergens: string[] = [];
   const exclude: string[] = [];
   let text = input;
+  // Bare denials ("no, I'm not allergic", "never been intolerant", "allergic nahi hoon") add nothing.
+  text = text.replace(
+    new RegExp(String.raw`\b(?:i\s*'?m\s+|i\s+am\s+|am\s+)?(?:not|never(?:\s+been)?|no\s+longer|isn.?t|wasn.?t)\s+(?:really\s+|actually\s+)?${ALLERGY_WORD}\b(?!\s+(?:to|of)\b)|\b${ALLERGY_WORD}\s+(?:nahi|nahin)\s*(?:hoon|hu|hai|h)?\b`, "g"),
+    " ",
+  );
   // Denials: say there is no allergy, so nothing is added (and the words aren't read again below).
   text = text.replace(
     new RegExp(String.raw`\b(?:no|not|never had|don.?t have|do not have|without)\s+(?:an?\s+|any\s+)?(${LIST})[- ]${ALLERGY_WORD}\b|\b(?:not|never|isn.?t|am not|i.?m not)\s+allergic\s+to\s+(${LIST})${LIST_END}|\b(${LIST})\s+(?:se|ki|ka)?\s*allergy\s+(?:nahi|nahin)\b`, "g"),
@@ -756,6 +761,13 @@ export function namedRestaurant(query: string | undefined, cat: Catalogue): { as
       const asked = `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2][0].toUpperCase()}${m[2].slice(1)} ${m[3]}`;
       return { asked, rest: strip(m[0]) };
     }
+  }
+  // "from Moonlight Dhaba", "at QA Unlisted Kitchen 7842": a name ending in a restaurant word, even
+  // one Twiggy doesn't have, so search says it isn't here instead of quietly showing another place.
+  const shaped = q.match(/\b(?:from|at|frm)\s+((?:[a-z0-9'&]+\s+){0,4}?(?:kitchen|dhaba|cafe|café|restaurant|house|corner|point|bhavan|bhawan|hotel|express|hub|palace|garden|mess|canteen|tiffins?|bakery|sweets|grill|bistro|diner|eatery|junction|darbar|mahal|bar|lounge|foods)(?:\s+\d{1,5})?)(?=[,.;!?]|\s|$)/);
+  if (shaped && !/^(?:the|a|any|some|my|your|our|home|a good|the best)\s/.test(shaped[1] + " ") && shaped[1].split(/\s+/).length >= 2) {
+    const asked = shaped[1].replace(/\b[a-z]/g, (c) => c.toUpperCase());
+    return { asked, rest: strip(shaped[1]) };
   }
   return undefined;
 }

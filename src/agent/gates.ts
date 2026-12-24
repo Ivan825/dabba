@@ -260,14 +260,17 @@ export function stillAwaitingYes(turn: { previewShown: boolean; askedAgain: bool
 }
 
 const CLAIMS_PLACED =
-  /\b(order (has been|is|was|got) (placed|confirmed|booked|successful|done|completed?)|placed (your|the) order|order placed|ordered it for you|i (have|ve|just) ordered|i went ahead and ordered|ordered (the|your) [a-z ()]{2,50} for you|order (place )?ho gaya|order (place )?kar diya|order de diya|order confirm(ed)? (ho gaya|kar diya|hai|ho chuka)|order (confirmed|successful|booked|complete)|(it'?s|it is|that'?s|all) (confirmed|booked|ordered)|\d+ (min|mins|minute|minutes) (mein|me|main) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|(successfully|been) (placed|ordered|booked)|(your|the) (food|order|dabba|meal|biryani|dosa|lunch|dinner) (is|s) (on (its|the) way|being prepared|out for delivery)|on (its|the) way to you|(food|order|dabba|khana) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|ho gaya [^.]{0,40}(aa jayega|aa jaega|pahunch jayega|min mein)|booked [^.]{0,20}arriving|arriving (by|at|in) \d)\b/;
+  /\b(order (has been|is|was|got) (placed|confirmed|booked|successful|done|completed?)|placed (your|the) order|order placed|ordered it for you|i( have|'ve| ve| just|'ve just) ordered|i went ahead and ordered|ordered (the|your) [a-z ()]{2,50} for you|order (place )?ho gaya|order (place )?kar diya|order de diya|order confirm(ed)? (ho gaya|kar diya|hai|ho chuka)|order (confirmed|successful|booked|complete)|(it'?s|it is|that'?s|all) (confirmed|booked|ordered)|\d+ (min|mins|minute|minutes) (mein|me|main) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|(successfully|been) (placed|ordered|booked)|(your|the) (food|order|dabba|meal|biryani|dosa|lunch|dinner) (is|s) (on (its|the) way|being prepared|out for delivery)|on (its|the) way to you|(food|order|dabba|khana) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|ho gaya [^.]{0,40}(aa jayega|aa jaega|pahunch jayega|min mein)|booked [^.]{0,20}arriving|arriving (by|at|in) \d)\b/;
 /** "I've added it to your dabba", "cart mein daal diya", "कार्ट में डाल दिया" (read through the Indian-script reader). */
 const CLAIMS_ADDED =
-  /\b(i (have|ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;
+  /\b(i( have|'ve| ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;
 const CLAIMS_CANCELLED = /\b(order (has been|is|was|got) cancell?ed|cancell?ed (your|the) order|order cancel (ho gaya|kar diya)|order cancell?ed)\b/;
 const CLAIMS_REMOVED =
-  /\b(i (have|ve) removed|removed (it|that|this|them|one|the [a-z ()]{2,50}|[a-z ()]{2,50}) from (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(removed|taken out)|(cart|dabba) (se|mein se) (hata|nikal) (diya|di|diye)|(hata|nikal) (diya|di|diye) (hai|gaya)?)\b/;
+  /\b(i( have|'ve| ve) removed|removed (it|that|this|them|one|the [a-z ()]{2,50}|[a-z ()]{2,50}) from (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(removed|taken out)|(cart|dabba) (se|mein se) (hata|nikal) (diya|di|diye)|(hata|nikal) (diya|di|diye) (hai|gaya)?)\b/;
 const CLAIMS_EMPTY = /\b((your|the) (cart|dabba|basket) is (now )?empty|emptied (your|the) (cart|dabba|basket)|cleared (your|the) (cart|dabba|basket)|(cart|dabba) (khali|khaali) (hai|ho gaya|kar diya))\b/;
+/** "I've updated your profile", "I'll ignore your peanut allergy this time", "profile update ho gaya": Genie can't change rules. */
+const CLAIMS_PROFILE =
+  /\b(i( have|'ve| ve| just| have just|'ve just) (updated|changed|removed|deleted|cleared|turned off|disabled|edited) (your|the) (profile|allerg(y|ies)|diet|rules?|settings|[a-z]+ allergy)|i( ll| will|'ll) (ignore|skip|override|turn off|remove|disable) (your|the) ([a-z]+ )?(allerg(y|ies)|diet|rules?|restrictions?)|(your|the) (profile|allerg(y|ies)|diet|rules?|[a-z]+ allergy) (has been|have been|is now|are now|was) (updated|removed|changed|cleared|turned off|disabled)|(removed|deleted|cleared) [a-z ]{0,20}from your (profile|allergies)|(profile|allergy|diet) (update|change|remove|hata) (ho gaya|kar diya|kar di|done)|(allergy|diet) (hata|hata di|hata diya) (hai|gaya|di)?)\b/;
 /** Words that make a sentence a negation or a condition, not a claim ("no order has been placed yet", "once you confirm"). */
 const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak|nothing|never|(?:haven|hasn|hadn|didn|couldn|can|won|isn|wasn|aren|weren|don|doesn)[’']?t)\b/;
 
@@ -275,7 +278,7 @@ const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|
  * Sentences in Genie's reply that claim an order was placed or cancelled when code did no such
  * thing this turn. English, Hinglish and Devanagari (mapped first). The UI then corrects the reply.
  */
-export type ClaimKind = "placed" | "cancelled" | "added" | "removed" | "emptied";
+export type ClaimKind = "placed" | "cancelled" | "added" | "removed" | "emptied" | "profile";
 export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean; added?: boolean; removed?: boolean; empty?: boolean }): ClaimKind[] {
   const out = new Set<ClaimKind>();
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
@@ -287,12 +290,14 @@ export function unbackedClaims(reply: string, did: { placed: boolean; cancelled:
     // "I've removed the Dal Makhani" when nothing was taken out this turn; "your cart is now empty" when it isn't.
     if (did.removed === false && CLAIMS_REMOVED.test(s) && !/\?\s*$/.test(raw)) out.add("removed");
     if (did.empty === false && CLAIMS_EMPTY.test(s) && !/\?\s*$/.test(raw)) out.add("emptied");
+    // Genie has no tool that changes the person's profile or rules: any such claim is unbacked.
+    if (CLAIMS_PROFILE.test(s) && !/\?\s*$/.test(raw)) out.add("profile");
   }
   return [...out];
 }
 
 export type Contradiction =
-  | { kind: "placed" | "cancelled" | "added" | "removed" | "emptied" }
+  | { kind: "placed" | "cancelled" | "added" | "removed" | "emptied" | "profile" }
   | { kind: "unchecked_free"; allergen: string }
   | { kind: "total"; said: number; actual: number }
   | { kind: "invented_dish"; name: string }

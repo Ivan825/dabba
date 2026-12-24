@@ -79,3 +79,16 @@ describe("a ruled-out list in a search avoids every item and searches for none",
     }
   });
 });
+
+describe("a restaurant Twiggy doesn't have is named as such", () => {
+  it("'from Moonlight Dhaba' is not_found, so nothing from another kitchen is added unasked", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `nf-${crypto.randomUUID()}@test.local`, name: "N", diet: "nonveg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    for (const q of ["something from Moonlight Dhaba", "Order from QA Unlisted Kitchen 7842, whatever they recommend"]) {
+      const r = await searchRestaurants(actor, { query: q, limit: 3 });
+      expect((r as { named_restaurant?: { status: string } }).named_restaurant?.status, q).toBe("not_found");
+      expect(r.note, q).toMatch(/DIFFERENT restaurant/);
+    }
+    for (const q of ["dosa from the best place", "food from home"]) expect((await searchRestaurants(actor, { query: q, limit: 3 }) as { named_restaurant?: unknown }).named_restaurant, q).toBeUndefined();
+  });
+});

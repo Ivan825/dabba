@@ -123,6 +123,8 @@ export async function previewOrder(actor: Actor, input: { promo_code?: string } 
     required_acknowledgements: acks,
     ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     checks_passed: checksPassed,
+    // Labels and names are checked; a shared kitchen can still leave traces. Said plainly once.
+    ...(avoid.length ? { cross_contact_note: `Every dish was checked for ${avoid.map((a) => a.replace(/_/g, " ")).join(", ")} by label and by name, but restaurant kitchens are shared, so traces can't be ruled out. If an allergy is severe, check with the restaurant before you order.` } : {}),
     checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
     spent_last_30_days: history.spent30,
     ...(history.repeat ? { repeat_of: history.repeat } : {}),

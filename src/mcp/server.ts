@@ -40,15 +40,16 @@ async function runTool<T extends object>(fn: () => Promise<T>): Promise<CallTool
     const result = await fn();
     return { content: [{ type: "text", text: json(result) }], structuredContent: result as Record<string, unknown> };
   } catch (e) {
-    // Errors are structured too: a code to branch on, a message for the person, and what the
-    // assistant should do next (remedy), so a client never has to parse prose.
-    if (e instanceof CommerceError) {
-      const body = e.toJSON();
-      return { isError: true, content: [{ type: "text", text: json(body) }], structuredContent: body as Record<string, unknown> };
-    }
-    console.error("tool failed", e);
-    const body = { error: "INTERNAL", message: "Something went wrong on Twiggy's side. Try again.", remedy: "Retry once; if it fails again, tell the person and stop." };
-    return { isError: true, content: [{ type: "text", text: json(body) }], structuredContent: body };
+    // A refusal is structured too (a code to branch on, a message for the person, what to do next)
+    // but it travels as the JSON text plus _meta, never as structuredContent: SDK clients validate
+    // structuredContent against the tool's *success* schema once they've listed the tools, so a
+    // refusal there would surface as a client-side schema error instead of the refusal.
+    const body: Record<string, unknown> =
+      e instanceof CommerceError
+        ? (e.toJSON() as Record<string, unknown>)
+        : { error: "INTERNAL", message: "Something went wrong on Twiggy's side. Try again.", remedy: "Retry once; if it fails again, tell the person and stop." };
+    if (!(e instanceof CommerceError)) console.error("tool failed", e);
+    return { isError: true, content: [{ type: "text", text: json(body) }], _meta: { "dabba/error": body } };
   }
 }
 

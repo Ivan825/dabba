@@ -1025,6 +1025,8 @@ function correction(c: Contradiction): string {
       return "Correction: nothing was added. Your dabba is empty; ask Genie to add the dish, or tap Add on a card.";
     case "removed":
       return "Correction: nothing was removed; your dabba still has what it had. Ask Genie to remove the dish, or use − in the cart panel.";
+    case "profile":
+      return "Correction: your profile wasn't changed. Your diet and allergies still apply to every dish; you can change them yourself on the Profile page.";
     case "emptied":
       return "Correction: your dabba isn't empty; it still has what's shown in the cart panel. Use “Empty the dabba” there if you want it cleared.";
     case "unchecked_free":

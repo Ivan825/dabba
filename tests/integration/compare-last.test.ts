@@ -26,3 +26,17 @@ describe("preview compared with the last order from the same kitchen", () => {
     expect(next.compared_to_last!.line).toMatch(/your last order here/);
   });
 });
+
+describe("allergies get an honest cross-contact note on the preview", () => {
+  it("present with allergies, absent without", async () => {
+    const mk = async (allergens: string[]) => {
+      const [u] = await db.insert(schema.users).values({ email: `cc-${crypto.randomUUID()}@test.local`, name: "C", diet: "nonveg", allergens, allergiesConfirmed: true, defaultBudget: 5000, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+      const a = (await loadActor(u.id))!;
+      const r = (await searchRestaurants(a, { limit: 1, max_price: 400 })).restaurants[0];
+      await addToCart(a, { dish_id: r.top_dishes[0].dish_id });
+      return previewOrder(a);
+    };
+    expect((await mk(["peanut"])).cross_contact_note).toMatch(/checked for peanut by label and by name.*traces can't be ruled out/);
+    expect((await mk([])).cross_contact_note).toBeUndefined();
+  });
+});

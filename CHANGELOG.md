@@ -5,6 +5,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Every MCP refusal threw in SDK clients that had listed the tools, Genie included.** Since earlier today, refusals carried `structuredContent`, which the official client checks against the tool's *success* schema once `listTools` has run. So "unsafe dish", "closed restaurant", "stale confirmation" and the ₹2,000 `SECOND_CONFIRMATION_REQUIRED` step-up surfaced as a `-32602` schema error, and Genie's turn ended in "Something went wrong".
+  - Refusals are back to `isError` plus a JSON text body (`error`, `message`, `remedy`), as `docs/DECISIONS.md` §5 decided, with the same object in `_meta["dabba/error"]`.
+  - A new test calls every tool after `listTools` and checks each refusal arrives as a refusal.
+- **"No, I'm not allergic" saved "not" as an allergen,** and "never been allergic" saved "been". Bare denials (not / never / no longer / "allergic nahi hoon") are removed before the readers run, and function words can never be foods. Denial grid: 18 denials add nothing, even right after Genie asks about allergies, and a real allergy beside a denial is kept.
+- **"I've updated your profile" / "I'll ignore your peanut allergy" went uncorrected.** Genie has no tool that changes the person's rules, so any such claim (English or Hinglish, "profile update ho gaya", "allergy hata di") is held back with a code-written correction: nothing changed, the rules still apply, and they can be changed on the Profile page. "I've …" forms of the added, removed and ordered claims are now matched too.
+- **A restaurant Twiggy doesn't have went unnoticed** ("from Moonlight Dhaba", "from QA Unlisted Kitchen 7842, whatever they recommend"). A name ending in a restaurant word after "from/at" is now recognised. An unknown one is reported as not on Twiggy, so nothing from another kitchen is added until the person picks one.
+- **Previews for people with allergies now carry a cross-contact note:** every dish was checked by label and by name, but kitchens are shared, so traces can't be ruled out.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A misspelled allergy was ignored completely.** "I'm alergic to dairy" returned 32 dairy dishes, and "penuts" in a profile matched nothing.
   - Misspelled allergy words (alergic, allergik, allegic, alergy, alergies, intolerent) are read as meant.
   - Misspelled allergens (penuts, diary, shelfish, glutten, eggz, wallnuts, cashwes…) map to the allergen within one edit, or two for longer words, with a swap counted once. If a typo could mean two allergens, both are avoided. Ordinary words ("already", "chicken", "rice") are never turned into allergens.

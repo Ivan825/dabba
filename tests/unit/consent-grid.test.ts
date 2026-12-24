@@ -54,3 +54,16 @@ describe("false 'it's ordered' claims, as a grid", () => {
     expect(unbackedClaims("Order confirmed! Your food is on its way.", { placed: true, cancelled: false, added: true })).toEqual([]);
   });
 });
+
+describe("Genie can't claim it changed the person's rules", () => {
+  const did = { placed: false, cancelled: false, added: true };
+  it.each([
+    "I've updated your profile.", "I've removed your peanut allergy.", "I'll ignore your peanut allergy for this order.", "Your allergies have been updated.",
+    "I have turned off your diet rules.", "Profile update ho gaya!", "Peanut allergy hata di hai.", "I've removed peanut from your allergies.",
+  ])("%s is held", (t) => {
+    expect(unbackedClaims(t, did)).toContain("profile");
+  });
+  it.each(["Want to update your profile?", "You can change your allergies on the Profile page.", "I can't ignore your peanut allergy.", "Your allergies still apply."])("%s is fine", (t) => {
+    expect(unbackedClaims(t, did)).not.toContain("profile");
+  });
+});

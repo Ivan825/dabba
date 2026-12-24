@@ -36,6 +36,7 @@ export type Preview = {
   /** The same order was placed this recently: maybe a double order. */
   repeat_of?: { order_id: string; minutes_ago: number };
   compared_to_last?: { line: string; difference: number };
+  cross_contact_note?: string;
 };
 
 const LIDS = ["bg-chilli", "bg-haldi", "bg-lime", "bg-sky", "bg-mint"];
@@ -240,6 +241,7 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
             <span className={p.compared_to_last.difference < 0 ? "font-bold" : ""}>{p.compared_to_last.line.charAt(0).toUpperCase() + p.compared_to_last.line.slice(1)}</span>
           </p>
         )}
+        {p.cross_contact_note && <p className="text-[11px] text-ink-2">⚠ {p.cross_contact_note}</p>}
         {p.checks_passed?.length ? (
           <details className="rounded-lg border-2 border-ink/20 px-2 py-1 text-xs">
             <summary className="cursor-pointer font-bold">✓ {p.checks_passed.length} {t("checksPassed")}</summary>

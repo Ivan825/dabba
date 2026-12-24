@@ -209,7 +209,15 @@ MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/to
 | Extra | Swap for a safe one: a cart dish that breaks a rule stated later is marked, and one tap swaps it for one that fits | ✅ |
 | Extra | Dish cards: the top dishes from Genie's search sit under its reply with price, time and why each fits; Add puts one in the cart through the same server checks | ✅ |
 | Extra | "Adjust my pick": one tap swaps a cart dish for a cheaper, faster or milder one from the same restaurant (same dish family first), keeping quantity and rules | ✅ |
-| Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) | ✅ |
+| Extra | Demo accounts come with past orders, so "your usual" and learned spice work on first sign-in; installable as an app (PWA) with an offline page | ✅ |
+| Extra | Address book (any of the six cities, to order for family elsewhere), foods you'd rather not have (ranked last, never hidden), save a dabba for later (restored through every check), budget combos for N people, bill split | ✅ |
+| Extra | Checkout: cash on delivery or UPI (both simulated, labelled so), GST share shown inside the price, server-checked promo codes (once per person, rechecked when placing) | ✅ |
+| Extra | Accounts: keep a guest account with its history, change password (signs out other devices), orders as CSV, delete account | ✅ |
+| Extra | Voice: talking or typing stops read-aloud, live words while speaking, voice and speed picker; status notifications while dabba is open | ✅ |
+| Other apps | **Support console** (`/admin`, staff role): help requests from customers, reply/close/cancel; **append-only audit log** (Postgres refuses UPDATE/DELETE/TRUNCATE; rows hash-chained, verified on demand) | ✅ |
+| Other apps | **Kitchen board** (`/partner`, partner role): today's orders (first names, no addresses), sold-out switches enforced through search, cart, preview and placing; `partner_orders` / `partner_set_sold_out` over MCP with the partner's own token | ✅ |
+| Other apps | **Rider view** (`/rider`, rider role): deliveries in the city by area only, one rider per order, handover with a 4-digit code only the customer sees | ✅ |
+| Other apps | Embeddable menu card for a restaurant's own site (`/embed/<id>`; the only framable page) | ✅ |
 
 ## Evals
 
@@ -295,9 +303,10 @@ Data model, request flow and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). W
 
 ## Limitations
 
-- Orders, payments and riders are simulated; nothing is charged or delivered.
+- Orders, payments and riders are simulated; nothing is charged or delivered. Staff, partner and rider roles are set in the database; no public demo accounts exist for them.
+- Not built, because they need the owner's accounts: Google sign-in (OAuth client), email verification and password reset (an email provider), web push with every tab closed (VAPID keys).
 - Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent, but it cannot detect one the data does not list.
-- Rate limits are per server instance (in memory), a speed bump rather than a quota.
+- Rate limits are shared through Postgres (fixed windows); if the database is unreachable they fall back to each server's own memory rather than refusing everyone.
 - Open hours are shown but only `is_open` decides whether a restaurant takes orders (see trade-offs in ARCHITECTURE.md).
-- Meals ahead are processed by a GitHub Actions job every 10 minutes, which GitHub may start late; each meal is ordered at least 20 minutes before delivery to absorb that. A meal waiting for you shows on `/meals` and in the week calendar only: there are no push, SMS or email notifications.
+- Meals ahead are processed by a GitHub Actions job every 10 minutes, which GitHub may start late; each meal is ordered at least 20 minutes before delivery to absorb that. A meal waiting for you shows on `/meals` and in the week calendar only: there are no push, SMS or email notifications (order-status notifications work only while a dabba tab is open).
 - Search can only say a dish isn't on any menu when the word itself is unknown to the catalogue; a request phrased entirely in describing words ("something nice") is left to the assistant to interpret.

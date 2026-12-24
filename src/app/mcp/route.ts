@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { actorFromBearer, rateLimit } from "@/lib/auth";
 import { baseUrl } from "@/lib/http";
-import { corsHeaders, originAllowed, requestOrigin } from "@/lib/origin";
+import { corsHeaders, hostAllowed, originAllowed, requestOrigin } from "@/lib/origin";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { askPersonToConfirm, askPersonViaPage, capsFromInitialize, onlyResponses, rememberClientCaps, storeReplies } from "@/lib/mcp-elicit";
 import { createTwiggyServer } from "@/mcp/server";
@@ -22,6 +22,9 @@ function originRefused(req: Request): Response | null {
 async function handle(incoming: Request): Promise<Response> {
   let req = incoming;
   // Checked before anything else, as the Streamable HTTP transport requires.
+  if (!hostAllowed(req.headers.get("x-forwarded-host") ?? req.headers.get("host"))) {
+    return Response.json({ jsonrpc: "2.0", error: { code: -32004, message: "This host name is not served by the Twiggy MCP server." }, id: null }, { status: 421 });
+  }
   const refused = originRefused(req);
   if (refused) return refused;
   const cors = corsHeaders(req.headers.get("origin"));

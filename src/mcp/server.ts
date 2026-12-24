@@ -11,6 +11,7 @@ import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@
 import { profileSummary, type Actor, confirmAllergies } from "@/lib/commerce/users";
 import { ALLERGENS, DIETS } from "@/lib/safety";
 import { isAffirmative } from "@/agent/gates";
+import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "@/agent/context";
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import * as out from "./schemas";
 import { WIDGET_URI, widgetHtml } from "./widget";
@@ -38,11 +39,15 @@ async function runTool<T extends object>(fn: () => Promise<T>): Promise<CallTool
     const result = await fn();
     return { content: [{ type: "text", text: json(result) }], structuredContent: result as Record<string, unknown> };
   } catch (e) {
+    // Errors are structured too: a code to branch on, a message for the person, and what the
+    // assistant should do next (remedy), so a client never has to parse prose.
     if (e instanceof CommerceError) {
-      return { isError: true, content: [{ type: "text", text: json(e.toJSON()) }] };
+      const body = e.toJSON();
+      return { isError: true, content: [{ type: "text", text: json(body) }], structuredContent: body as Record<string, unknown> };
     }
     console.error("tool failed", e);
-    return { isError: true, content: [{ type: "text", text: json({ error: "INTERNAL", message: "Something went wrong on Twiggy's side. Try again." }) }] };
+    const body = { error: "INTERNAL", message: "Something went wrong on Twiggy's side. Try again.", remedy: "Retry once; if it fails again, tell the person and stop." };
+    return { isError: true, content: [{ type: "text", text: json(body) }], structuredContent: body };
   }
 }
 
@@ -380,6 +385,30 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
     "twiggy://orders/recent",
     { title: "Recent orders", description: "Your last 10 orders, newest first.", mimeType: "application/json" },
     async (uri) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: json(await listOrders(actor, 10)) }] }),
+  );
+
+  server.registerResource(
+    "cart",
+    "twiggy://cart",
+    { title: "Your cart", description: "What is in the cart now, with totals, ETA and the limits it is held to.", mimeType: "application/json" },
+    async (uri) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: json(await viewCart(actor)) }] }),
+  );
+  server.registerResource(
+    "suggestions",
+    "twiggy://suggestions",
+    {
+      title: "Suggestions for now",
+      description: "Ideas for this person right now: the meal of the day by time, a weather hint, their usual orders, and top-rated dishes that fit their diet and allergies.",
+      mimeType: "application/json",
+    },
+    async (uri) => {
+      const now = istNow();
+      const slot = mealSlot(now.hour);
+      const [weather, usual, top] = await Promise.all([cityWeather(actor.address.city).catch(() => null), usualOrders(actor).catch(() => []), searchRestaurants(actor, { sort: "rating", limit: 5 })]);
+      const picks = top.restaurants.flatMap((r) => r.top_dishes.slice(0, 1).map((d) => ({ dish_id: d.dish_id, name: d.name, restaurant: r.name, price: d.price, eta_minutes: d.eta_minutes })));
+      const body = { meal: slot, hint: suggestionHint(slot, weather), usual: usual.map((u) => ({ dish_id: u.dishId, name: u.name, restaurant: u.restaurant, times: u.times })), top_picks: picks, note: "Every pick already fits this person's diet and allergies. Offer them; add only what the person chooses." };
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: json(body) }] };
+    },
   );
 
   server.registerPrompt(

@@ -38,6 +38,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **MCP surface.**
+  - **Structured errors:** a refused tool call now returns its error in `structuredContent` as well as text: a code to branch on (`DISH_UNSAFE`, `NOT_FOUND`…), a message for the person, and a `remedy` for the assistant.
+  - **Two new read-only resources:** `twiggy://cart` and `twiggy://suggestions` (meal of the day by time, a weather hint, usual orders, and top-rated dishes that already fit the person).
+  - **Host check:** `/mcp` refuses a Host header that isn't ours with 421 (DNS rebinding). It allows loopback, `APP_URL`, Vercel's own hostnames and `MCP_ALLOWED_HOSTS`, and the check is skipped when none is configured.
+  - **Short tool descriptions for Genie:** opt-in with `GENIE_SHORT_TOOLS=1`, about 66% smaller by a rough count (596 → 202 tokens, characters ÷ 4). Off by default, because the published evals used the full ones; MCP clients always get the full descriptions.
 - **What reaches the screen, and how a turn ends.**
   - Genie's reply streams in whole sentences. A sentence claiming what code knows didn't happen this turn ("Your order has been placed!", "I've added it") is held back, and a correction shows instead of the claim. Before, the claim was shown and corrected afterwards.
   - A message written in an Indian script gets a reply in that script. If the reply comes back in another script, Genie is asked once to answer again in the right one.

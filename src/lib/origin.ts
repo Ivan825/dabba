@@ -60,3 +60,34 @@ export function corsHeaders(origin: string | null): Record<string, string> {
     "access-control-max-age": "600",
   };
 }
+
+/**
+ * Host header check for /mcp (DNS rebinding: a page on evil.example that resolves to this server
+ * would arrive with Host: evil.example). Allowed: loopback on any port, APP_URL's host, the hosts
+ * Vercel sets for this deployment, and MCP_ALLOWED_HOSTS. With none of those configured (a plain
+ * local run) there is nothing to compare against, and only loopback rules apply.
+ */
+export function allowedHosts(env: NodeJS.ProcessEnv = process.env): string[] {
+  const hosts = [env.APP_URL, env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL, ...(env.MCP_ALLOWED_HOSTS ?? "").split(",")]
+    .map((h) => (h ?? "").trim())
+    .filter(Boolean)
+    .map((h) => {
+      try {
+        return new URL(h.includes("://") ? h : `https://${h}`).host.toLowerCase();
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean);
+  return [...new Set(hosts)];
+}
+
+export function hostAllowed(host: string | null, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!host) return true;
+  const h = host.toLowerCase();
+  const name = h.startsWith("[") ? h.slice(0, h.indexOf("]") + 1) : h.split(":")[0];
+  if (LOOPBACK.has(name)) return true;
+  const list = allowedHosts(env);
+  if (!list.length) return true;
+  return list.includes(h) || list.includes(name);
+}

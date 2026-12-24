@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { SHORT_TOOL_DESCRIPTIONS } from "./short-tools";
 import { CompatError, compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
 import { normaliseIndic } from "@/lib/hindi";
 import { ENGLISH_NAME, translate, type Lang } from "@/lib/i18n/dictionary";
@@ -465,7 +466,7 @@ export async function runGenieTurn(opts: {
   const { tools: mcpTools } = await mcp.listTools();
   const tools: BetaToolUnion[] = mcpTools.map((t) => ({
     name: t.name,
-    description: t.description ?? "",
+    description: (process.env.GENIE_SHORT_TOOLS === "1" && SHORT_TOOL_DESCRIPTIONS[t.name]) || t.description || "",
     input_schema: t.inputSchema as Anthropic.Beta.Messages.BetaTool.InputSchema,
   }));
 

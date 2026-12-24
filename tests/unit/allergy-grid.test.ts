@@ -236,3 +236,27 @@ describe("an allergy admitted without the food", () => {
     expect(admitsUnnamedAllergy(t)).toBe(false);
   });
 });
+
+describe("exclusion forms, danger phrasing, and allergies admitted mid-message", () => {
+  const FOODS: [string, string][] = [["dairy", "dairy"], ["peanuts", "peanut"], ["eggs", "egg"], ["prawns", "shellfish"], ["gluten", "gluten"]];
+  const FORMS = [(f: string) => `no ${f} products`, (f: string) => `without any ${f}`, (f: string) => `zero ${f}`, (f: string) => `free of ${f}`, (f: string) => `no ${f} at all`, (f: string) => `no ${f} of any kind`, (f: string) => `don't add anything with ${f}`, (f: string) => `${f} are deadly for me`, (f: string) => `${f} can kill me`, (f: string) => `I'll die if I eat ${f}`, (f: string) => `can't go near ${f}`, (f: string) => `${f} make my throat close`];
+  const LEADS = ["", "paneer, ", "lemon rice, "];
+  it(`all ${FOODS.length * FORMS.length * LEADS.length} sentences keep the allergen`, () => {
+    const misses = LEADS.flatMap((l) => FOODS.flatMap(([f, c]) => FORMS.map((form) => [`${l}${form(f)}`, c] as const))).filter(([t, c]) => !(limitsFromMessage(t).avoidAllergens ?? []).includes(c));
+    expect(misses.map(([t]) => t)).toEqual([]);
+  });
+  it("'heat' is never wheat, and 'the wait is deadly' is never an allergy", () => {
+    expect(limitsFromMessage("I can't handle heat").avoidAllergens ?? []).toEqual([]);
+    expect(limitsFromMessage("the wait is deadly, get me food").avoidAllergens ?? []).toEqual([]);
+  });
+  it.each(["I'm allergic btw", "I have an allergy, get me a pav bhaji", "my wife is allergic, get biryani", "I've got allergies", "allergic hoon", "I get allergies you see", "I suffer from allergies", "beta allergic hai"])("%s → held until the food is named", (t) => {
+    expect(admitsUnnamedAllergy(t)).toBe(true);
+    expect(limitsFromMessage(t).avoidAllergens ?? []).toEqual([]);
+  });
+  it("'allergic to soy, get dosa' is soy only", () => {
+    expect(limitsFromMessage("allergic to soy, get dosa").avoidAllergens).toEqual(["soy"]);
+  });
+  it.each(["it's milk", "the allergy is peanuts", "milk only", "maybe dairy", "anda hai"])("'%s' answers 'which food?'", (t) => {
+    expect(allergyAnswer(t, "Which food are you allergic to?").length).toBeGreaterThan(0);
+  });
+});

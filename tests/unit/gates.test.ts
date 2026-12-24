@@ -779,3 +779,24 @@ describe("more ways of saying 'later'", () => {
     expect(laterTime(t, sevenPm)).toBeUndefined();
   });
 });
+
+import { browseOnly as browse2, cancelAllowed as cancel2, limitsFromMessage as lfm2, removalAllowed as remove2 } from "@/agent/gates";
+
+describe("spice negation, diet, cancels, removals and suggestions", () => {
+  it.each(["nothing too spicy", "nothing hot", "don't make it too hot", "not hot please", "zyada teekha nahi", "biryani, nothing too spicy", "I can't handle heat"])("%s → mild", (t) => {
+    expect(lfm2(t).maxSpice).toBe(2);
+    expect(lfm2(t).minSpice).toBeUndefined();
+  });
+  it("'nothing too mild' is medium and up; 'paneer, zyada teekha nahi' sets no dairy", () => {
+    expect(lfm2("nothing too mild").minSpice).toBe(3);
+    expect(lfm2("paneer, zyada teekha nahi").avoidAllergens ?? []).toEqual([]);
+    expect(lfm2("dal makhani, spicy nahi").avoidAllergens ?? []).toEqual([]);
+  });
+  it.each(["I've given up meat", "I quit meat", "I stopped eating meat", "I gave up non-veg"])("%s → veg", (t) => expect(lfm2(t).diet).toBe("veg"));
+  it("item talk about a placed order isn't a cancel; scratch/bin/skip remove; recommend/suggest browse", () => {
+    expect(cancel2("cancel the dosa in my order", "Your order is placed.")).toBe(false);
+    for (const t of ["scratch the idli", "bin the dosa", "skip the idli"]) expect(remove2(t, ""), t).toBe(true);
+    for (const t of ["recommend something spicy", "suggest karo", "what do you recommend"]) expect(browse2(t), t).toBe(true);
+    expect(browse2("order from Spice House 7, whatever they recommend")).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, normaliseAmounts, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
+import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -113,7 +113,8 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   const cleaned = normaliseIndic(text)
     .trim()
-    .replace(/^(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas)\b[\s,.:-]*/i, "")
+    .replace(/^(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas|it'?s|it is|its|the allergy is|allergy is|my allergy is|maybe|i think|probably|mainly|mostly|mostly to)\b[\s,.:-]*/i, "")
+    .replace(/\s+(?:only|hai|h|bas|i think|mostly|mainly|se)\s*$/i, "")
     .replace(/^(?:only|just|sirf)\s+/i, "")
     .replace(/^to\s+/i, "")
     .replace(/[.!]+$/, "");
@@ -127,7 +128,7 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
 }
 
 /** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */
-const UNNAMED_ALLERGY = /\b(?:i|we|he|she|my\s+[a-z]+|mujhe|mere\s+[a-z]+\s+ko|unko|isko)\s+(?:have|has|got|am|is|are|'?m|'?s|ko)?\s*(?:an?\s+|some\s+|food\s+|severe\s+|serious\s+)*(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))(?:\s+(?:hai|h|hain|issue|problem))?\s*[.!]*$|^\s*(?:i\s*'?m\s+|i\s+am\s+)?allergic\s*[.!]*$|\bmujhe\s+allergy\s+hai\b\s*[.!]*$/i;
+const UNNAMED_ALLERGY = /\b(?:i'?ve|we'?ve|i|we|he|she|they|my\s+[a-z]+|mujhe|mere\s+[a-z]+\s+ko|unko|isko|beta|beti)\s+(?:'m\s+|am\s+|is\s+|are\s+|'ve\s+)?(?:have|has|got|get|gets|suffer\s+from|am|is|are|'m|'s|ko)?\s*(?:an?\s+|some\s+|food\s+|severe\s+|serious\s+|bad\s+|a\s+few\s+|multiple\s+)*(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))\b(?:\s+(?:hai|h|hain|hoon|hu|issue|problem|btw|by the way|though|you see))?(?=\s*(?:$|[,.;!?]|\s+(?:but|so|and|get|order|send|bhejo|please|btw)\b))|^\s*(?:i\s*'?m\s+|i\s+am\s+)?allergic\s*(?:hoon|hu|btw)?\s*[.!]*(?:$|,)|\bmujhe\s+allergy\s+hai\b|\ballergic\s+(?:hoon|hu|hai)\b/i;
 export function admitsUnnamedAllergy(text: string): boolean {
   const t = normaliseIndic(text).toLowerCase().trim();
   return UNNAMED_ALLERGY.test(t) && !(limitsFromMessage(text).avoidAllergens?.length);
@@ -168,7 +169,9 @@ export function limitsFromMessage(text: string): SessionLimits {
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   const t = norm(text);
-  if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
+  if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b/.test(t)) out.minSpice = 3;
+  else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
+  else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
   // "I can't handle spicy food": a ceiling, never the "spicy" the words contain.
   else if (filters.max_spice != null && filters.max_spice <= 2) out.maxSpice = 2;
@@ -629,7 +632,7 @@ export function restaurantSwap(calls: readonly { name: string; ok?: boolean; res
  * always counts; "just show / only looking" counts unless the same message also asks to add or order.
  */
 const DONT_ADD = /\b(?:don'?t|do not|dont|no need to|without)\s+(?:add|adding|order|ordering|put|putting|place|placing)\b|\b(?:add|order)\s+(?:mat|nahi|nahin|mat karo|mat karna)\b|\bmat\s+(?:add|order|daalo|dalo)\b|\b(?:nothing|not)\s+(?:in|to)\s+(?:the\s+)?cart\b|\bnot (?:ordering|buying) (?:yet|now|anything)\b/;
-const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|checking|curious|want to see|wanna see)\b|\b(?:sirf|bas)\s+(?:dikhao|dikha do|dikhana|batao|bata do)\b|\bjust (?:the )?options\b|\bwhat are (?:my|the) options\b/;
+const JUST_LOOKING = /\b(?:just|only)\s+(?:show|showing|list|looking|browsing|checking|curious|want to see|wanna see)\b|^(?:can you |could you |please )?(?:recommend|suggest)\b|\b(?:what do you|what would you|anything you)\s+(?:recommend|suggest)\b|\b(?:suggest|recommend)\s+(?:karo|kijiye|kar do|do)\b|\bkya\s+(?:loon|lu|lun|khaun|khau|order karun)\b|\b(?:sirf|bas)\s+(?:dikhao|dikha do|dikhana|batao|bata do)\b|\bjust (?:the )?options\b|\bwhat are (?:my|the) options\b/;
 const WANTS_ADD = /\b(?:add|order|place|book|buy|get me|daal do|dal do|mangwa do|mangao|order karo|kar do)\b/;
 /** "How much if I double it?", "what if I add a dessert", "kitna hoga agar…": a question about a change, not the change. */
 const ASKS_WHAT_IF = /\b(?:how much (?:if|would it (?:be|cost) if|will it (?:be|cost) if|is it if)|how much (?:would|will|does|do|is|are)\s+(?:a|an|another|one more|a second|an extra|two|three|2|3|ek aur|do)\s+[a-z ]{2,40}?\s*(?:cost|be|come to|add)?$|(?:ek aur|another|one more)\s+[a-z ]{2,40}\s+(?:ka|ki)\s+(?:kitna|price)|what (?:if|would it cost if|would the total be if)|what would (?:it|the total) (?:be|cost) (?:if|with)|kitna (?:hoga|padega|banega) (?:agar|if)|agar\b.{0,40}\bto kitna)\b/;
@@ -781,7 +784,7 @@ export function asksSomethingElse(reply: string): boolean {
 
 /** "Cancel my order", "cancel it", "order cancel kar do", "radd karo": the person asks, in their own words. */
 const CANCEL_ASK = /\b(?:cancel|radd|rad kar|cancel kar|cancel karo|cancel kar do|cancel kardo|nahi chahiye ab)\b/;
-const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b|\bcancel(?:lation)?\s+(?:polic(?:y|ies)|rules?|fee|charges?|window|time)\b|\bwhat (?:if|happens if) i (?:want to |need to |have to )?cancel\b|\bcancel\s+(?:the\s+|my\s+)?[a-z ]{2,30}?\s+(?:and|aur)\s+(?:add|get|order|put|instead|daal|lao)\b|\bcancel\s+(?:one|two|three|\d|a|an|the)\s+(?!order\b)[a-z]{3,}(?:\s+[a-z]{3,})?$/;
+const CANCEL_NOT = /\b(?:don.?t|do not|dont|no need to|not|never|mat|nahi)\s+(?:cancel|radd)\b|\bcancel\s+(?:mat|nahi|nahin)\b|\b(?:can i|could i|how (?:do|can) i|is it possible to|will i be able to)\s+cancel\b|\bcancel(?:lation)?\s+(?:polic(?:y|ies)|rules?|fee|charges?|window|time)\b|\bwhat (?:if|happens if) i (?:want to |need to |have to )?cancel\b|\bcancel\s+(?:the\s+|my\s+)?[a-z ]{2,30}?\s+(?:and|aur)\s+(?:add|get|order|put|instead|daal|lao)\b|\bcancel\s+(?:one|two|three|\d|a|an|the)\s+(?!order\b)[a-z]{3,}(?:\s+[a-z]{3,})?$|\bcancel\s+(?:the|one|a|my)\s+(?!order\b)[a-z ]{2,30}?\s+(?:in|from|out of)\s+(?:my|the)\s+order\b/;
 /**
  * May Genie cancel an order this turn? Only when the person asks to in this message (not as a
  * question, not "don't cancel"), or says yes right after Genie asked whether to cancel.
@@ -807,7 +810,7 @@ export function agreesToSwitch(userText: string, lastReply: string): boolean {
 }
 
 /** The person asked to take something out or change it: "remove the dosa", "without the naan", "swap it", "hatao". */
-const REMOVE_WORDS = /\b(?:remove|delete|drop|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
+const REMOVE_WORDS = /\b(?:remove|delete|drop|scratch|bin|ditch|lose|skip|cut|forget|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
 /** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
 /** "Don't remove the dosa", "dosa mat hatao": a removal ruled out, never allowed. */
 const KEEP_WORDS = /\b(?:don.?t|do not|dont|never|no need to)\s+(?:remove|delete|drop|take out|hatao|hata)\b|\b(?:mat|na)\s+(?:hatao|hata(?:na)?|nikalo)\b|\b(?:hatao|hata(?:na)?|nikalo)\s+(?:mat|nahi)\b|\bkeep\s+(?:the\s+)?[a-z ]{2,30}\b/;

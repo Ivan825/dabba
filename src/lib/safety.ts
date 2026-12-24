@@ -145,9 +145,10 @@ export function typoDistance(a: string, b: string): number {
 function typoAllergens(word: string): string[] {
   if (!/^[a-z]{4,15}$/.test(word)) return [];
   const max = word.length >= 7 ? 2 : 1;
+  // A typo keeps its first letter ("penuts", "diary", "eggz"); "heat" is not "wheat".
   const out = new Set<string>();
   for (const [alias, codes] of Object.entries(ALLERGEN_ALIASES)) {
-    if (alias.length < 4 || Math.abs(alias.length - word.length) > max) continue;
+    if (alias.length < 4 || alias[0] !== word[0] || Math.abs(alias.length - word.length) > max) continue;
     if (typoDistance(word, alias) <= max) codes.forEach((c) => out.add(c));
   }
   return [...out];

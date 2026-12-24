@@ -153,7 +153,7 @@ export const HINGLISH_FILLER = [
 
 const STOP = new Set([
   "a", "an", "the", "some", "something", "me", "i", "want", "get", "order", "for", "of", "with", "and", "or", "to",
-  "please", "food", "dish", "dishes", "from", "under", "in", "near", "my", "any", "nice", "good", "like", "would",
+  "please", "food", "dish", "dishes", "from", "under", "in", "near", "my", "any", "nice", "good", "like", "would", "free",
   "rs", "inr", "₹", "minutes", "mins", "min", "that", "arrives", "lunch", "dinner", "breakfast", "meal", "am", "is", "are", "be", "can", "you", "us", "we", "it", "make", "one", "two",
   // Hinglish filler and request words: never names of food, so never "corrected" into one
   // ("chahiye" was read as chaat, "khana" as kathi, "bhejo" as bhaji, "milega" as millet).
@@ -224,6 +224,18 @@ export function allergySyntax(input: string): string {
     .replace(/\)/g, " ")
     .replace(/\b(?:i\s*'?m|i\s+am|i\s+have|im)\s+(?:a\s+)?(?:c[o]?eliac|coeliac)\b|\b(?:c[o]?eliac|coeliac)(?:\s+disease)?\b/g, " allergic to gluten ")
     .replace(/\begg[-\s]?less\b/g, " no egg, ")
+    // "zero dairy", "free of dairy", "without any dairy", "don't add anything with dairy" → "no dairy";
+    // "dairy products", "nuts of any kind", "eggs at all" → the food itself.
+    .replace(/\b(?:zero|free\s+(?:of|from)|without\s+any|absolutely\s+no|strictly\s+no|no\s+trace\s+of|(?:don.?t|do\s+not)\s+(?:add|put|give|include|use)\s+(?:me\s+)?anything\s+(?:with|containing|that\s+has)|nothing\s+(?:with|containing|that\s+has))\s+/g, "no ")
+    .replace(/\b([a-z]{3,15})\s+(?:products?|items?|dishes|stuff|based(?:\s+(?:food|dishes|items))?|derivatives?|ingredients?)\b/g, "$1")
+    .replace(/\b([a-z]{3,15})\s+(?:at\s+all|of\s+any\s+kind|whatsoever|in\s+any\s+form)\b/g, "$1")
+    // Danger said as a reaction: "peanuts are deadly for me", "prawns can kill me", "I'll die if I
+    // eat peanuts", "can't go near nuts", "peanuts make my throat close", "I swell up with prawns".
+    .replace(/\b([a-z]{3,15}(?:\s+(?:and|aur)\s+[a-z]{3,15})?)\s+(?:is|are|s)\s+(?:deadly|dangerous|poison(?:ous)?|fatal|lethal|life[-\s]threatening)(?:\s+(?:for|to)\s+(?:me|him|her|us))?\b/g, " no $1, ")
+    .replace(/\b([a-z]{3,15}(?:\s+(?:and|aur)\s+[a-z]{3,15})?)\s+(?:can|could|will|would|may|might)\s+(?:literally\s+)?(?:kill|hospitali[sz]e)\s+(?:me|him|her)\b/g, " no $1, ")
+    .replace(/\b(?:i(?:'ll|\s+will|\s+would|'d)?\s+(?:literally\s+)?die|i\s+end\s+up\s+in\s+(?:the\s+)?hospital|i\s+(?:swell|puff)\s+up)\s+(?:if\s+i\s+(?:eat|have|touch)|with|from|after(?:\s+eating)?)\s+([a-z]{3,15})\b/g, " no $1, ")
+    .replace(/\b(?:can.?t|cannot|can\s+not)\s+(?:go\s+near|be\s+near|touch)\s+([a-z]{3,15})\b/g, " no $1, ")
+    .replace(/\b([a-z]{3,15}(?:\s+(?:and|aur)\s+[a-z]{3,15})?)\s+(?:make|makes|made|give|gives|trigger|triggers|set\s+off|sets\s+off)\s+(?:my|his|her)\s+(?:throat\s+(?:close|swell|tight)|asthma|anaphylaxis|hives|eczema|airways?\s+close)\b/g, " no $1, ")
     .replace(/\b(?:hold|skip|leave out|minus)\s+the\s+/g, "no ");
 }
 
@@ -238,7 +250,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -252,7 +264,8 @@ const asAllergens = (word: string, allowFree: boolean) => {
     const inside = words.flatMap(recognised);
     if (inside.length) return inside;
   }
-  return allowFree && FREE_FOOD(last) ? normaliseAllergens([last]) : [];
+  // A food the menu data doesn't record counts only as a single word: "get dosa" is a request.
+  return allowFree && words.length === 1 && FREE_FOOD(last) ? normaliseAllergens([last]) : [];
 };
 
 /**
@@ -330,7 +343,7 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     }
     return any;
   });
-  take(new RegExp(String.raw`\b(${ITEM}(?:${SEP}${ITEM})+)\s+(?:nahi|nahin|mat)\b`, "g"), (m) => {
+  take(new RegExp(String.raw`\b(${ITEM}(?:\s+(?:and|or|aur|ya|&)\s+${ITEM})+)\s+(?:nahi|nahin|mat)\b`, "g"), (m) => {
     const got = splitList(m[1]).flatMap((w) => asAllergens(w, false));
     allergens.push(...got);
     return got.length > 0;
@@ -369,6 +382,8 @@ export function normaliseAmounts(input: string): string {
     .replace(/\b(?:inr|rs\.?|₹)\s*(\d{2,5})\s+(?:budget|limit|max)\b/gi, " budget $1 ")
     .replace(/\b(\d{2,5})\s+(?:budget|limit)\b(?!\s+(?:is|hai|of))/gi, " budget $1 ");
 }
+
+export const NEGATED_SPICE = /\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
 
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
@@ -494,6 +509,14 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
     filters.max_eta_minutes ??= Number(m[1]);
   });
+  // "Nothing too spicy", "not hot please", "don't make it too hot", "zyada teekha nahi", "can't handle
+  // heat": mild, read before the word "spicy" can be taken as a wish for heat. "Nothing too mild": medium up.
+  take(/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+)?(?:mild|bland)\b/, () => {
+    filters.min_spice ??= 3;
+  });
+  take(NEGATED_SPICE, () => {
+    filters.max_spice ??= 2;
+  });
   take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b|\b(?:can.?t|cannot|can not|don.?t|do not|never|won.?t|unable to)\s+(?:eat|handle|take|have|do|tolerate|stand|want|like|need|prefer|enjoy)\s+(?:any(?:thing)?\s+|very\s+|too\s+|much\s+)?(?:spicy|spice|teekha|tikha|hot|chilli|chili)(?:\s+(?:food|stuff|things))?\b/, () => {
     filters.max_spice ??= 2;
   });
@@ -515,7 +538,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     filters.diet ??= "eggetarian";
   });
   // "I don't eat meat", "no non-veg", "meat nahi khata": vegetarian.
-  take(/\b(?:(?:don.?t|do not|never|can.?t|cannot|won.?t)\s+(?:eat|have|take|touch)|no|not eating|avoid)\s+(?:any\s+)?(?:meat|non[ -]?veg(?:etarian)?(?:\s+food)?|meat or fish|chicken or (?:fish|mutton))\b|\b(?:meat|non[ -]?veg|nonveg)\s+(?:nahi|nahin|mat)\b(?:\s+(?:khata|khati|khate|khaata|chahiye))?/, () => {
+  take(/\b(?:(?:don.?t|do not|never|can.?t|cannot|won.?t)\s+(?:eat|have|take|touch)|no|not eating|avoid|(?:have\s+|i've\s+|i\s+)?(?:given up|gave up|quit|stopped eating|stopped having|left|chhod (?:diya|di))(?:\s+on)?)\s+(?:any\s+)?(?:meat|non[ -]?veg(?:etarian)?(?:\s+food)?|meat or fish|chicken or (?:fish|mutton))\b|\b(?:meat|non[ -]?veg|nonveg)\s+(?:nahi|nahin|mat)\b(?:\s+(?:khata|khati|khate|khaata|chahiye))?/, () => {
     filters.veg_only ??= true;
   });
   // "Veg or non-veg", "veg/non-veg", "veg ya non-veg": either is fine, so no diet rule at all.

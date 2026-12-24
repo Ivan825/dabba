@@ -5,6 +5,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **"No dairy products", "zero dairy", "free of dairy", "without any dairy", "no eggs at all", "no nuts of any kind" and "don't add anything with dairy" set no allergy.** "Paneer, no dairy products" showed 40 dairy dishes, with a note calling them safe. They are now rewritten to "no X" before the readers run, with trailing nouns (products, items, at all, of any kind) dropped.
+- **Danger phrasing set nothing:** "peanuts are deadly for me", "prawns can kill me", "I'll die if I eat peanuts", "can't go near nuts", "peanuts make my throat close", "eggs trigger my asthma", "I swell up with prawns". These read as "no X", which counts only real allergens: "the wait is deadly" is never an allergy.
+- **The unnamed-allergy hold only fired when the message ended at "allergy".** "I'm allergic btw", "I have an allergy, get me a pav bhaji", "my wife is allergic, get biryani", "I've got allergies", "allergic hoon" and "beta allergic hai" now hold preview and place until the food is named. Words like get, from, suffer, beta and wife are never taken as foods ("I get allergies" stored "get"). A food the menu doesn't record counts only as a single word ("allergic to soy, get dosa" is soy, not dosa).
+- **Spice negation was inverted.** "Nothing too spicy", "not hot please", "don't make it too hot" and "zyada teekha nahi" set a *minimum* of 4. They now mean mild, and "nothing too mild" means medium and up.
+- **"I can't handle heat" set a gluten allergy:** the typo reader turned "heat" into "wheat". Typos now keep their first letter.
+- **"Paneer, zyada teekha nahi" set a dairy allergy:** a Hinglish "… nahi" list no longer runs across a comma.
+- **Smaller:**
+  - Sentence answers to "which food?" are read ("it's milk", "the allergy is peanuts", "milk only", "anda hai").
+  - "I've given up meat", "I quit meat" and "I stopped eating meat" mean vegetarian.
+  - Search no longer turns "free" into "fry".
+  - "Cancel the dosa in my order" is item talk, not a cancel.
+  - "Scratch / bin / skip the idli" allow a removal.
+  - "Recommend something spicy", "suggest karo" and "what do you recommend" are browsing.
+- Grid: 5 allergens × 12 exclusion and danger forms × 3 leads (180 sentences), plus mid-message disclosures and spice negations. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A bare answer to Genie's allergy question set nothing in code.** "peanuts", "dairy and eggs", "yes, shellfish", "haan, peanut", "only to dairy", "doodh aur anda" and "मूंगफली" left the cart unbound and an open preview standing.
   - `allergyAnswer` reads such an answer as allergies when Genie's last reply asked about them, but only when it lists allergens and nothing else. "Masala dosa" or "paneer tikka please" in reply is an order.
   - The answer takes the normal path: binds the cart, voids an open preview, confirms the account's allergies.

@@ -1,0 +1,41 @@
+name: Uptime
+
+# Every 15 minutes: the site answers and /mcp answers (401 without a token). No database work, so
+# the check itself costs nothing. On failure it opens an issue labelled "uptime" (or comments on the
+# open one), so an outage is seen within 15 minutes; the daily Live site run checks everything else.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Site and MCP answer
+        id: ping
+        run: |
+          set -u
+          base=https://dabba-lake.vercel.app
+          fail=""
+          health=$(curl -s -m 20 -o /tmp/h.json -w "%{http_code}" "$base/api/health" || echo 000)
+          [ "$health" = "200" ] && grep -q '"ok":true' /tmp/h.json || fail="$fail health:$health"
+          mcp=$(curl -s -m 20 -o /dev/null -w "%{http_code}" -X POST "$base/mcp" -H "content-type: application/json" -d '{}' || echo 000)
+          [ "$mcp" = "401" ] || fail="$fail mcp:$mcp"
+          echo "health $health, mcp $mcp"
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+          [ -z "$fail" ]
+      - name: Open or update the uptime issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WHAT: ${{ steps.ping.outputs.fail }}
+        run: |
+          body="Uptime check failed at $(date -u +%FT%TZ):$WHAT. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          n=$(gh issue list --label uptime --state open --json number -q '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh label create uptime --color B60205 --force >/dev/null 2>&1 || true; gh issue create --title "Site check failing" --label uptime --body "$body"; fi

@@ -82,6 +82,14 @@ check("security headers (CSP, frame-ancestors, nosniff)", async () => {
   }
   return csp ? "CSP present" : "no CSP (dev server)";
 });
+// The release that just deployed is the one serving: EXPECTED_SHA (set by CI after a deploy).
+if (process.env.EXPECTED_SHA) {
+  check("serving the commit just deployed", async () => {
+    const j = await (await fetch(`${BASE}/api/health`)).json();
+    ok(j.version === process.env.EXPECTED_SHA!.slice(0, 7), `serving ${j.version}, expected ${process.env.EXPECTED_SHA!.slice(0, 7)}`);
+    return j.version;
+  });
+}
 check("health (deep)", async () => {
   const j = await (await fetch(`${BASE}/api/health?deep=1`)).json();
   ok(j.ok && j.restaurants === 120 && j.dishes === 3000, JSON.stringify(j));

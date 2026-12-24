@@ -26,6 +26,8 @@ jobs:
       - run: pnpm smoke
         env:
           BASE_URL: https://dabba-lake.vercel.app
+          # After a deploy, the site must be serving exactly that commit.
+          EXPECTED_SHA: ${{ github.event.deployment.sha }}
 
   e2e:
     # Phone (320, 375), tablet and desktop: every page loads with no console error, nothing scrolls

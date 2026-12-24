@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ComboPicker } from "@/components/combo-picker";
 import { redirect } from "next/navigation";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
 import { DishArt, Spice, VegMark } from "@/components/genie/pieces";
@@ -29,6 +30,12 @@ export default async function Browse({ searchParams }: { searchParams: Promise<R
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">
         <h1 className="display text-5xl font-extrabold">Browse {res.city}</h1>
         <p className="mt-1 text-ink-2">Only dishes that fit your {actor.diet} diet{actor.allergens.length ? ` and avoid ${actor.allergens.join(", ")}` : ""}.</p>
+        <details className="sticker mt-5 bg-white p-4">
+          <summary className="cursor-pointer font-bold">Feeding a few people? Make me a combo</summary>
+          <div className="mt-3">
+            <ComboPicker />
+          </div>
+        </details>
         <form className="sticker mt-5 grid gap-3 bg-paper-2 p-4 sm:grid-cols-5" action="/browse">
           <input name="q" defaultValue={q.q} placeholder="dosa, biryani, spicy…" className="input sm:col-span-2" aria-label="Search" />
           <select name="cuisine" defaultValue={q.cuisine ?? ""} className="input" aria-label="Cuisine">

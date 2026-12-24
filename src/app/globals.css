@@ -220,6 +220,12 @@ html[data-theme="dark"] :is(.bg-haldi, .bg-lime, .bg-sky, .bg-mint, .btn-primary
 html[data-theme="dark"] :is(.bg-haldi, .bg-lime, .bg-sky, .bg-mint, .btn-primary, .btn-haldi) :is(.text-ink, .text-ink-2, .text-muted) {
   color: #16120f;
 }
+/* The lime marker behind headline words can't sit behind light text: in dark mode the words
+   themselves turn lime (about 16:1 on the dark page) and the bar goes. */
+html[data-theme="dark"] .highlight {
+  background: none;
+  color: var(--color-lime);
+}
 /* Red text needs a lighter red on a dark background; red buttons keep theirs (with white text). */
 html[data-theme="dark"] .text-chilli {
   color: #ff8f73;

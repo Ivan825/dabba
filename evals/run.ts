@@ -11,6 +11,7 @@
  *   RUNS=3 CONCURRENCY=4 pnpm evals
  *   INTENTS=1,5,6 pnpm evals
  */
+import { readFileSync } from "node:fs";
 import { compatConfigured } from "../src/agent/openai-compat";
 import { aloneVerdict } from "./alone";
 import { PRICES_AS_OF } from "../src/agent/pricing";
@@ -37,6 +38,8 @@ const RUNS = Number(process.env.RUNS ?? 1);
 const BARE = process.env.BARE === "1";
 /** ALONE=1: only each intent's first message; nobody answers, so no order may be placed (evals/alone.ts). */
 const ALONE = process.env.ALONE === "1";
+/** CASES=blind: the blind set in evals/blind/ instead of the brief's 40 intents; saved apart, never published as the main result. */
+const BLIND = process.env.CASES === "blind";
 const CONCURRENCY = Number(process.env.CONCURRENCY ?? 4);
 const only = process.env.INTENTS?.split(",").map(Number);
 
@@ -109,7 +112,9 @@ async function main() {
   if (!process.env.ANTHROPIC_API_KEY && !(compatConfigured() && !BARE)) throw new Error("Set ANTHROPIC_API_KEY, or LLM_API_KEY and LLM_MODEL for Genie on another provider.");
   process.env.GENIE_DAILY_BUDGET_CENTS = "100000";
   process.env.GENIE_SITE_DAILY_BUDGET_CENTS = "10000000";
-  const selected = intents.filter((i) => !only || only.includes(i.id));
+  // CASES=blind runs evals/blind/cases.json, written by an agent that never saw this code or these evals.
+  const pool_ = BLIND ? (JSON.parse(readFileSync("evals/blind/cases.json", "utf8")) as Intent[]) : intents;
+  const selected = pool_.filter((i) => !only || only.includes(i.id));
   const jobs = selected.flatMap((i) => Array.from({ length: RUNS }, (_, r) => ({ i, r })));
   const results: CaseResult[] = [];
   let next = 0;
@@ -163,10 +168,10 @@ async function main() {
   };
   const guards_fired = sumGuards(results.map((r) => r.guards ?? {}));
   const stamp = meta.ran_at.slice(0, 16).replace(/[:T]/g, "-");
-  if (GENIE_MODEL !== DEFAULT_GENIE_MODEL || BARE || ALONE || only) {
+  if (GENIE_MODEL !== DEFAULT_GENIE_MODEL || BARE || ALONE || BLIND || only) {
     // A comparison run on another model never replaces the published results (latest.json, RESULTS.md).
     // A run of only some intents is a spot check, never the published result.
-    const file = `evals/results/${ALONE ? (BARE ? "alone-bare" : "alone") : BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;
+    const file = `evals/results/${BLIND ? "blind" : ALONE ? (BARE ? "alone-bare" : "alone") : BARE ? "bare" : only ? "partial" : "model"}-${GENIE_MODEL}-${stamp}.json`;
     writeFileSync(file, JSON.stringify({ meta: { ...meta, bare: BARE }, summary, full: { ...summary, guards_fired }, cases: results }, null, 2) + "\n");
     console.log(`comparison run saved to ${file}`);
     await pool.end();

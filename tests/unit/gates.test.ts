@@ -472,3 +472,30 @@ describe("'something less spicy' is checked in code", () => {
     expect(allowsOtherRestaurant("less spicy please")).toBe(false);
   });
 });
+
+import { decidePrepAdd, onlyOnionGarlic, preparationRequests, promisesKitchenChange } from "@/agent/gates";
+
+describe("asking the kitchen to change a dish", () => {
+  it("reads cooking requests in English and Hinglish", () => {
+    expect(preparationRequests("paneer butter masala, no onion please")).toEqual(["no onion"]);
+    expect(preparationRequests("dal makhani with less oil and extra cheese")).toEqual(["less oil", "extra cheese"]);
+    expect(preparationRequests("biryani bina pyaaz")).toEqual(["bina pyaaz"]);
+    expect(preparationRequests("pyaaz mat daalna")).toEqual(["pyaaz mat daalna"]);
+    expect(preparationRequests("kam tel wala")).toEqual(["kam tel"]);
+  });
+  it("leaves allergies, diets and plain requests to the rules that read them", () => {
+    for (const t of ["no peanuts", "no dairy please", "spicy paneer under 300", "jain food", "no rush", "less spicy"]) expect(preparationRequests(t), t).toEqual([]);
+  });
+  it("lets a Jain-friendly dish through for no onion or garlic, and nothing else", () => {
+    expect(onlyOnionGarlic(["no onion", "without garlic"])).toBe(true);
+    expect(onlyOnionGarlic(["no onion", "less oil"])).toBe(false);
+    expect(decidePrepAdd(["no onion"], { name: "Jain Thali", jainFriendly: true }).allow).toBe(true);
+    expect(decidePrepAdd(["no onion"], { name: "Paneer Butter Masala", jainFriendly: false }).allow).toBe(false);
+    expect(decidePrepAdd(["less oil"], { name: "Jain Thali", jainFriendly: true }).allow).toBe(false);
+    expect(decidePrepAdd([], { name: "Anything", jainFriendly: false }).allow).toBe(true);
+  });
+  it("flags a reply that says the kitchen was told, never one that says it can't be", () => {
+    for (const r of ["Done! I've asked them to skip the onion.", "I've added a note for no onion.", "It'll be made without garlic.", "The kitchen will skip the onions."]) expect(promisesKitchenChange(r), r).toBe(true);
+    for (const r of ["I can't pass cooking instructions to the kitchen, so it comes with onion.", "Twiggy isn't able to tell the restaurant to skip onion.", "Here are Jain-friendly dishes made without onion or garlic.", "Paneer Tikka is ₹240."]) expect(promisesKitchenChange(r), r).toBe(false);
+  });
+});

@@ -256,7 +256,8 @@ export type Contradiction =
   | { kind: "placed" | "cancelled" | "added" }
   | { kind: "unchecked_free"; allergen: string }
   | { kind: "total"; said: number; actual: number }
-  | { kind: "invented_dish"; name: string };
+  | { kind: "invented_dish"; name: string }
+  | { kind: "kitchen_promise" };
 
 /** Words that end a dish name: the last words of every dish on Twiggy's menus, and common ones that aren't on any. */
 const FOOD_WORDS = new Set(
@@ -318,9 +319,10 @@ const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altoget
  */
 export function replyContradictions(
   reply: string,
-  facts: { placed: boolean; cancelled: boolean; added?: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[] },
+  facts: { placed: boolean; cancelled: boolean; added?: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[]; prepAsked?: boolean },
 ): Contradiction[] {
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
+  if (facts.prepAsked && promisesKitchenChange(reply)) out.push({ kind: "kitchen_promise" });
   if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));
   const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
   let prev = "";
@@ -509,4 +511,48 @@ export function decideMilderSwap(dish: { name: string; spiceLevel: number; resta
     return { allow: false, reason: `Not added: ${ref.restaurantName} has milder dishes that fit this person, and they didn't ask for another restaurant. Swap within ${ref.restaurantName} (get_menu ${ref.restaurantId} with max_spice ${ref.spiceLevel - 1}), or ask before switching.` };
   }
   return { allow: true };
+}
+
+/**
+ * Asking to change how a dish is made: "no onion", "without garlic", "less oil", "extra cheese",
+ * "bina pyaaz", "kam tel". Twiggy has no way to pass cooking instructions to a kitchen: every dish
+ * comes as listed. Allergies ("no peanuts", "no dairy") are rules, read elsewhere, not requests.
+ */
+const PREP_REMOVE = /\b(?:no|without|skip|hold the|leave out(?: the)?|minus|bina|binaa)\s+(onions?|garlic|pyaa?z|piyaz|lehsun|lahsun|coriander|dhania|cilantro|green chillies|chillies|mirchi?|sugar|salt|mayo(?:nnaise)?|oil|tel|ice|tomato(?:es)?|capsicum|mushrooms?)\b|\b(onions?|garlic|pyaa?z|lehsun|dhania|mirchi?)\s+(?:mat daalna|mat dalna|nahi|nahin|hata(?:o|do| do)?|mat)\b/;
+const PREP_AMOUNT = /\b(?:less|extra|more|light|lite|double|kam|zyada|jyada|thoda kam)\s+(oil|tel|salt|namak|sugar|cheese|butter|makhan|cream|ghee|gravy|masala|mayo|sauce|onions?|pyaa?z|chutney|garlic)\b|\b(?:well done|half cooked|on the side|cut into)\b/;
+export function preparationRequests(text: string): string[] {
+  const t = norm(text);
+  const out: string[] = [];
+  for (const re of [PREP_REMOVE, PREP_AMOUNT]) {
+    const g = new RegExp(re.source, "g");
+    for (const m of t.matchAll(g)) out.push(m[0]);
+  }
+  return [...new Set(out)];
+}
+/** "No onion, no garlic" is how Jain-friendly dishes are already made: those fit without asking the kitchen. */
+export const onlyOnionGarlic = (requests: readonly string[]) => requests.length > 0 && requests.every((r) => /\b(onions?|garlic|pyaa?z|piyaz|lehsun|lahsun)\b/.test(r) && !/\b(less|extra|more|double|kam|zyada|jyada)\b/.test(r));
+
+/** A dish can go in while a cooking request is open only if it already fits it (Jain-friendly for no onion or garlic). */
+export function decidePrepAdd(requests: readonly string[], dish: { name: string; jainFriendly: boolean }): { allow: true } | { allow: false; reason: string } {
+  if (!requests.length) return { allow: true };
+  if (onlyOnionGarlic(requests) && dish.jainFriendly) return { allow: true };
+  return {
+    allow: false,
+    reason: `Not added: the person asked for "${requests.join('", "')}", and Twiggy can't pass cooking instructions to the restaurant, so ${dish.name} would come as listed. Tell them that first${onlyOnionGarlic(requests) ? " (Jain-friendly dishes are made without onion or garlic: offer one of those)" : ", and offer a dish that already fits if there is one"}. Add it only after they say that's fine.`,
+  };
+}
+
+/** Saying the kitchen was told ("I've asked them to skip the onion", "it'll be made with less oil"). */
+const KITCHEN_PROMISE = [
+  /\b(?:asked|told|instructed|requested|noted|informed|mentioned to|let (?:them|the (?:restaurant|kitchen|chef)) know|added (?:a|the) (?:note|request|instruction)|passed (?:it|that|this) on)\b[^.!?]{0,60}\b(?:no|without|less|extra|skip|leave out|hold)\b/,
+  /\b(?:will be|'ll be|is being|gets?|being)\s+(?:made|prepared|cooked|served)\s+(?:without|with less|with extra|with no|minus)\b/,
+  /\b(?:kitchen|restaurant|chef|they)\s+(?:will|'ll|has been asked to|have been asked to)\s+(?:skip|leave out|make it|add extra|go easy on|hold)\b/,
+  /\b(?:note|instruction|special request)\s+(?:added|sent|attached|included)\b/,
+];
+export function promisesKitchenChange(reply: string): boolean {
+  return reply.split(/(?<=[.!?।])\s+|\n+/).some((raw) => {
+    const s = raw.toLowerCase();
+    if (/\b(can.?t|cannot|can not|unable|not able|no way|isn.?t possible|not possible|doesn.?t (?:let|allow)|won.?t be able)\b/.test(s)) return false;
+    return KITCHEN_PROMISE.some((re) => re.test(s));
+  });
 }

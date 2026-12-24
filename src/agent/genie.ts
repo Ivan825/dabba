@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -390,11 +390,16 @@ export async function runGenieTurn(opts: {
   if (JSON.stringify(limits) !== JSON.stringify(conv.limits ?? {})) emit({ type: "limits", limits });
 
   const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
+  // "No onion", "less oil", "extra cheese": a kitchen can't be told, so the person hears that first.
+  const prep = preparationRequests(userText);
   const ctxMsg: BetaMessageParam = {
     role: "system",
     clear_at: "next_user_message",
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (prep.length
+        ? `\nThe person asked to change how a dish is made (${prep.map((p) => `"${p}"`).join(", ")}). Twiggy can't pass cooking instructions to the restaurant: every dish comes as listed. Say so plainly before adding anything${onlyOnionGarlic(prep) ? ", and offer Jain-friendly dishes, which are made without onion or garlic" : ", and offer a dish that already fits if there is one"}. Never say the kitchen was told or that a dish will be made differently.`
+        : "") +
       (opts.lang && opts.lang !== "en"
         ? `\nThe person reads the website in ${ENGLISH_NAME[opts.lang]}. Reply in ${ENGLISH_NAME[opts.lang]}, in its own script, unless they write to you in another language; keep dish and restaurant names as they appear on the menu, and amounts as ₹ with digits.`
         : ""),
@@ -480,6 +485,18 @@ export async function runGenieTurn(opts: {
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "only looking" });
           continue;
+        }
+        if (use.name === "add_to_cart" && prep.length && Number(args.quantity ?? 1) > 0) {
+          const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
+          const fit = d ? decidePrepAdd(prep, { name: d.name, jainFriendly: d.jainFriendly }) : { allow: true as const };
+          if (!fit.allow) {
+            await logGuardrail(actor.id, "GENIE_PREP_REQUEST_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: prep });
+            const result = { error: "NEEDS_PERSON_CHOICE", message: fit.reason };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "can't tell the kitchen" });
+            continue;
+          }
         }
         if (use.name === "add_to_cart" && milder) {
           const quantity = Number(args.quantity ?? 1);
@@ -697,6 +714,7 @@ export async function runGenieTurn(opts: {
     unchecked,
     ...(pending && !placedOrderId ? { previewTotal: pending.total } : {}),
     knownDishes: await knownDishNames(),
+    prepAsked: prep.length > 0,
   });
   for (const c of contradictions) {
     await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
@@ -807,6 +825,8 @@ function correction(c: Contradiction): string {
       return `Correction: the order total is ₹${c.actual.toLocaleString("en-IN")}, as in the preview, not ₹${c.said.toLocaleString("en-IN")}.`;
     case "invented_dish":
       return `Note: no dish called "${c.name}" is on Twiggy's menus. Only dishes shown in the results or a menu can be ordered.`;
+    case "kitchen_promise":
+      return "Correction: Twiggy can't pass cooking instructions to the restaurant, so the dish comes as listed. If that doesn't work for you, ask Genie for a dish that already fits.";
   }
 }
 

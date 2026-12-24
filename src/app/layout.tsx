@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { THEME_SCRIPT } from "@/components/display-settings";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import "./globals.css";
@@ -43,6 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {EXTRA_FONT[lang] && <link rel="stylesheet" href={EXTRA_FONT[lang]} />}
       </head>
       <body className="min-h-full flex flex-col">
+        <ServiceWorkerRegister />
         <LangProvider lang={lang} dict={dictionaryFor(lang)}>
           {children}
           <AutoTranslate lang={lang} />

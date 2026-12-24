@@ -1,6 +1,7 @@
 "use client";
+import { NOTIFY_KEY, notificationsWanted, notifyStatus } from "@/lib/order-notify";
 import { WaitingGames } from "./games/arcade";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dabbaCode } from "@/lib/dabba-code";
 import { browserDeps, followOrder, type FollowStatus } from "@/lib/follow-order";
 
@@ -21,6 +22,8 @@ export type OrderView = {
   simulator_speed?: number;
 };
 
+const noop = () => () => {};
+
 const STATIONS = [
   { s: "PLACED", label: "Placed", sub: "Dabba booked" },
   { s: "ACCEPTED", label: "Accepted", sub: "Kitchen said haan" },
@@ -37,6 +40,17 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
   const [rated, setRated] = useState<string | null>(null);
 
   const [link, setLink] = useState<FollowStatus>("live");
+  const lastStatus = useRef(initial.status);
+  // Browser-only facts, read without a hydration mismatch (the server renders them as false).
+  const canNotify = useSyncExternalStore(noop, () => "Notification" in window, () => false);
+  const wanted = useSyncExternalStore(noop, notificationsWanted, () => false);
+  const [chosen, setNotify] = useState<boolean | null>(null);
+  const notify = chosen ?? wanted;
+  useEffect(() => {
+    if (o.status === lastStatus.current) return;
+    lastStatus.current = o.status;
+    void notifyStatus(o.order_id, o.restaurant.name, o.status);
+  }, [o.status, o.order_id, o.restaurant.name]);
 
   useEffect(() => {
     if (o.status === "DELIVERED" || o.status === "CANCELLED") return;
@@ -151,6 +165,26 @@ export function OrderTracker({ initial, compact = false }: { initial: OrderView;
               ))}
             </>
           )}
+        </div>
+      )}
+      {!compact && !cancelled && o.status !== "DELIVERED" && canNotify && (
+        <div className="border-t-2 border-dashed border-ink/30 px-4 py-2 text-xs">
+          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
+            <input
+              type="checkbox"
+              checked={notify}
+              onChange={async (e) => {
+                if (!e.target.checked) {
+                  localStorage.setItem(NOTIFY_KEY, "off");
+                  return setNotify(false);
+                }
+                const p = await Notification.requestPermission();
+                localStorage.setItem(NOTIFY_KEY, p === "granted" ? "on" : "off");
+                setNotify(p === "granted");
+              }}
+            />
+            Tell me when the status changes <span className="font-normal text-muted">(while dabba is open in a tab)</span>
+          </label>
         </div>
       )}
       {!compact && !cancelled && o.status !== "DELIVERED" && <WaitingGames />}

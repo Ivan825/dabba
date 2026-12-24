@@ -49,6 +49,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Installable app with an offline page, and order notifications.**
+  - A service worker (production only) shows an "You're offline, nothing was ordered" page when the network is gone. It caches nothing else: menus, carts and orders are always live.
+  - The order tracker offers "Tell me when the status changes". With the browser's permission it notifies at each step, and tapping opens that order. This works while dabba is open in a tab, even in the background. There is no push server, which the label says.
+  - Tested.
 - **Voice: barge-in, live words, voice and speed.**
   - Tapping the mic, or starting to type, stops Genie reading aloud.
   - Your words appear in the box as you speak, and send when you finish. A spoken yes still never places an order.

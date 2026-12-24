@@ -45,6 +45,7 @@ export async function previewOrder(actor: Actor) {
   const budget = constraints.maxTotal ?? actor.defaultBudget;
   const acks = requiredAcks(t.total, budget);
   const unchecked = cartUncheckedAllergens(actor, constraints, lines);
+  const history = await orderHistory(actor.id, restaurant.id, lines);
 
   const id = newId("cnf");
   const expiresAt = new Date(Date.now() + CONFIRMATION_TTL_MS);
@@ -113,8 +114,34 @@ export async function previewOrder(actor: Actor) {
     ...(unchecked ? { unchecked_allergens: unchecked } : {}),
     checks_passed: checksPassed,
     checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
-    summary,
-    next_step: nextStep(acks, t.total, budget),
+    spent_last_30_days: history.spent30,
+    ...(history.repeat ? { repeat_of: history.repeat } : {}),
+    summary: history.repeat
+      ? `${summary} The same order was placed ${history.repeat.minutes_ago} min ago (${history.repeat.order_id}): make sure it isn't a double order.`
+      : summary,
+    next_step: history.repeat
+      ? `This repeats order ${history.repeat.order_id} from ${history.repeat.minutes_ago} min ago. Tell the person and ask whether they want it again before anything else. ${nextStep(acks, t.total, budget)}`
+      : nextStep(acks, t.total, budget),
+  };
+}
+
+/**
+ * Spending over the last 30 days (cancelled orders don't count), and an order with exactly these
+ * dishes from this restaurant placed in the last 30 minutes, which may be a double order.
+ */
+async function orderHistory(userId: string, restaurantId: string, lines: { dishId: string; quantity: number }[]) {
+  const now = Date.now();
+  const rows = await db
+    .select({ id: schema.orders.id, restaurantId: schema.orders.restaurantId, lines: schema.orders.lines, total: schema.orders.total, status: schema.orders.status, placedAt: schema.orders.placedAt })
+    .from(schema.orders)
+    .where(and(eq(schema.orders.userId, userId), sql`${schema.orders.placedAt} > now() - interval '30 days'`))
+    .orderBy(desc(schema.orders.placedAt));
+  const live = rows.filter((o) => o.status !== "CANCELLED");
+  const key = (ls: { dishId: string; quantity: number }[]) => ls.map((l) => `${l.dishId}×${l.quantity}`).sort().join(",");
+  const same = live.find((o) => now - o.placedAt.getTime() < 30 * 60_000 && o.restaurantId === restaurantId && key(o.lines) === key(lines));
+  return {
+    spent30: live.reduce((s, o) => s + o.total, 0),
+    repeat: same ? { order_id: same.id, minutes_ago: Math.max(1, Math.round((now - same.placedAt.getTime()) / 60_000)) } : undefined,
   };
 }
 

@@ -28,6 +28,8 @@ export type Preview = {
   expires_at: string;
   /** What the server checked and passed, in words. */
   checks_passed?: string[];
+  /** The same order was placed this recently: maybe a double order. */
+  repeat_of?: { order_id: string; minutes_ago: number };
 };
 
 const LIDS = ["bg-chilli", "bg-haldi", "bg-lime", "bg-sky", "bg-mint"];
@@ -219,6 +221,11 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
           </span>
           <span className="display text-2xl font-extrabold">₹{p.total.toLocaleString("en-IN")}</span>
         </div>
+        {p.repeat_of && (
+          <p role="note" className="rounded-lg border-2 border-haldi bg-haldi/20 px-2 py-1 text-xs font-bold">
+            You ordered exactly this {p.repeat_of.minutes_ago} min ago. Is this a second order?
+          </p>
+        )}
         {p.checks_passed?.length ? (
           <details className="rounded-lg border-2 border-ink/20 px-2 py-1 text-xs">
             <summary className="cursor-pointer font-bold">✓ {p.checks_passed.length} {t("checksPassed")}</summary>

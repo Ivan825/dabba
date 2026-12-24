@@ -127,6 +127,11 @@ export const previewOutput = z.looseObject({
   deliver_to: z.string(),
   budget: z.number(),
   required_acknowledgements: z.array(z.enum(["HIGH_VALUE", "OVER_BUDGET"])),
+  spent_last_30_days: z.number().optional().describe("What this person spent on orders in the last 30 days (cancelled ones excluded), in rupees."),
+  repeat_of: z
+    .object({ order_id: z.string(), minutes_ago: z.number() })
+    .optional()
+    .describe("The same dishes from the same restaurant were ordered this recently: tell the person and ask whether they want it again."),
   checkout: z
     .object({ jwt: z.string(), hash: z.string(), verify_at: z.string() })
     .optional()

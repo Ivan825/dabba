@@ -49,6 +49,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Promo codes, checked by the server.** FIRSTDABBA takes 20% off a first order (up to ₹100, on ₹199 of food or more). DABBA50 takes ₹50 off orders of ₹400 or more. A code goes in at checkout or through `preview_order`'s optional `promo_code`; Genie is told never to invent one.
+  - The discount comes off the total before the budget and ₹2,000 checks, and it is in the signed checkout.
+  - Each code works once per person, and first-order codes only before any placed order. The code is checked again inside the placing transaction, so two previews can't both use it.
+  - Unknown codes and too-small orders are refused with the reason.
+  - Migration 0030. Tested; red team 59/59 and oracle 0 mismatches re-run after the change.
 - **Keep a guest account, change password, download orders.**
   - Guests see "Keep this guest account?" on their profile. An email and password turn it into a real account in place, so orders, chats, saved dabbas and addresses stay, and the 3-day guest cleanup no longer applies.
   - Signed-in accounts can change their password (the current one is required), which signs out every other device.

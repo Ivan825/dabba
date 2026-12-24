@@ -246,6 +246,9 @@ export const confirmations = pgTable(
     subtotal: integer("subtotal").notNull(),
     deliveryFee: integer("delivery_fee").notNull(),
     total: integer("total").notNull(),
+    /** A promo code applied at preview; total already has the discount taken off. */
+    promoCode: text("promo_code"),
+    discount: integer("discount").notNull().default(0),
     etaMinutes: integer("eta_minutes").notNull(),
     address: jsonb("address").$type<Address>().notNull(),
     /** Checks the person must explicitly re-confirm, e.g. HIGH_VALUE above ₹2,000. */
@@ -285,6 +288,9 @@ export const orders = pgTable(
     /** Simulated payment: "cod" (cash on delivery) or "upi" (a mock UPI step; no money moves). */
     paymentMethod: text("payment_method").$type<"cod" | "upi">().notNull().default("cod"),
     total: integer("total").notNull(),
+    /** A promo code applied at preview; total already has the discount taken off. */
+    promoCode: text("promo_code"),
+    discount: integer("discount").notNull().default(0),
     address: jsonb("address").$type<Address>().notNull(),
     /** Longest prep time among the items, in minutes. */
     prepMinutes: integer("prep_minutes").notNull(),

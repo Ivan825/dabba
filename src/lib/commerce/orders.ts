@@ -1,4 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
+import { applyPromo } from "./promos";
 import { db, schema } from "@/db";
 import { randomBytes } from "node:crypto";
 import { newId, sha256 } from "@/lib/ids";
@@ -21,7 +22,7 @@ const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 // ─── Preview ─────────────────────────────────────────────────────────────────
 
-export async function previewOrder(actor: Actor) {
+export async function previewOrder(actor: Actor, input: { promo_code?: string } = {}) {
   const { restaurant, lines, constraints, version } = await readCart(db, actor);
   if (!restaurant || lines.length === 0) {
     throw new CommerceError("CART_EMPTY", "The cart is empty.", "Add dishes with add_to_cart first.");
@@ -40,7 +41,9 @@ export async function previewOrder(actor: Actor) {
       });
     }
   }
-  const t = totals(lines, restaurant, actor.address);
+  const base = totals(lines, restaurant, actor.address);
+  const promo = input.promo_code?.trim() ? await applyPromo(actor.id, input.promo_code, base.subtotal) : null;
+  const t = promo ? { ...base, total: base.total - promo.discount } : base;
   await checkOrder(actor, t.total, "preview_order");
   const budget = constraints.maxTotal ?? actor.defaultBudget;
   const acks = requiredAcks(t.total, budget);
@@ -57,6 +60,7 @@ export async function previewOrder(actor: Actor) {
       merchant: { id: restaurant.id, name: restaurant.name, city: restaurant.city },
       lines: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice })),
       total: { amount: t.total, currency: "INR" },
+      ...(promo ? { promo: { code: promo.code, discount: promo.discount } } : {}),
       deliver_to: actor.address.line,
       rules_checked: {
         diet: effectiveProfile(actor, constraints).diet,
@@ -81,6 +85,8 @@ export async function previewOrder(actor: Actor) {
     subtotal: t.subtotal,
     deliveryFee: t.deliveryFee,
     total: t.total,
+    promoCode: promo?.code ?? null,
+    discount: promo?.discount ?? 0,
     etaMinutes: t.etaMinutes,
     address: actor.address,
     requiredAcks: acks,
@@ -106,8 +112,9 @@ export async function previewOrder(actor: Actor) {
     items: lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, unit_price: l.unitPrice, line_total: l.lineTotal, ...(l.for?.length ? { for: l.for } : {}) })),
     subtotal: t.subtotal,
     delivery_fee: t.deliveryFee,
+    ...(promo ? { promo: { code: promo.code, label: promo.label, discount: promo.discount } } : {}),
     total: t.total,
-    gst_included: gstIncluded(t.subtotal),
+    gst_included: gstIncluded(t.subtotal - (promo?.discount ?? 0)),
     eta_minutes: t.etaMinutes,
     deliver_to: actor.address.line,
     budget,
@@ -249,6 +256,8 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       }
     }
     const t = totals(lines, restaurant, actor.address);
+    // A code used on another order since this preview no longer applies.
+    if (c.promoCode) await applyPromo(actor.id, c.promoCode, c.subtotal, tx);
     await checkOrder(actor, c.total, "place_order", new Date(), tx);
 
     // Above ₹2,000 the server itself asks twice. Every other check has passed by now, so the
@@ -298,6 +307,8 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       subtotal: c.subtotal,
       deliveryFee: c.deliveryFee,
       total: c.total,
+      promoCode: c.promoCode,
+      discount: c.discount,
       paymentMethod: payment,
       address: c.address,
       prepMinutes: t.prepMinutes,
@@ -328,8 +339,9 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
       status: "PLACED" as const,
       restaurant: { restaurant_id: restaurant.id, name: restaurant.name },
       items: c.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal })),
+      ...(c.promoCode ? { promo: { code: c.promoCode, discount: c.discount } } : {}),
       total: c.total,
-      gst_included: gstIncluded(c.subtotal),
+      gst_included: gstIncluded(c.subtotal - c.discount),
       payment: { method: payment, label: PAYMENT_LABEL[payment], status: payment === "upi" ? "paid (simulated)" : "pay the rider" },
       eta_minutes: c.etaMinutes,
       deliver_to: c.address.line,
@@ -521,6 +533,7 @@ export function orderView(o: OrderRow, restaurantName: string, now = new Date())
     status,
     restaurant: { restaurant_id: o.restaurantId, name: restaurantName },
     items: o.lines.map((l) => ({ dish_id: l.dishId, name: l.name, quantity: l.quantity, line_total: l.lineTotal, ...(l.for?.length ? { for: l.for } : {}) })),
+    ...(o.promoCode ? { promo: { code: o.promoCode, discount: o.discount } } : {}),
     total: o.total,
     gst_included: gstIncluded(o.total - o.deliveryFee),
     payment: { method: o.paymentMethod, label: PAYMENT_LABEL[o.paymentMethod], status: o.status === "CANCELLED" ? (o.paymentMethod === "upi" ? "refunded (simulated)" : "nothing to pay") : o.paymentMethod === "upi" ? "paid (simulated)" : "pay the rider" },

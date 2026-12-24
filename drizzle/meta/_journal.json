@@ -211,6 +211,13 @@
       "when": 1798111402135,
       "tag": "0029_minor_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798111931777,
+      "tag": "0030_whole_mentallo",
+      "breakpoints": true
     }
   ]
 }

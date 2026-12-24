@@ -10,10 +10,11 @@ export function Checkout() {
   const [stepUp, setStepUp] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [payment, setPayment] = useState<"cod" | "upi">("cod");
+  const [promo, setPromo] = useState("");
 
   async function doPreview() {
     setError("");
-    const r = await fetch("/api/orders/preview", { method: "POST" });
+    const r = await fetch("/api/orders/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(promo.trim() ? { promo_code: promo.trim() } : {}) });
     const j = await r.json();
     if (r.ok) {
       setPreview(j);
@@ -49,9 +50,15 @@ export function Checkout() {
   return (
     <div className="space-y-4">
       {!preview ? (
-        <button className="btn btn-primary w-full text-lg" onClick={doPreview}>
-          Preview order →
-        </button>
+        <>
+          <label className="flex items-center gap-2 text-sm font-bold">
+            Promo code
+            <input className="input flex-1 uppercase" value={promo} onChange={(e) => setPromo(e.target.value)} placeholder="optional, e.g. FIRSTDABBA" maxLength={30} />
+          </label>
+          <button className="btn btn-primary w-full text-lg" onClick={doPreview}>
+            Preview order →
+          </button>
+        </>
       ) : (
         <>
           <fieldset className="sticker bg-white p-4 text-sm">
@@ -62,6 +69,11 @@ export function Checkout() {
             <label className="inline-flex items-center gap-2">
               <input type="radio" name="payment" checked={payment === "upi"} onChange={() => setPayment("upi")} /> UPI <span className="text-muted">(simulated: no money moves)</span>
             </label>
+            {preview.promo && (
+              <p className="mt-2 text-sm font-bold">
+                {preview.promo.code}: −₹{preview.promo.discount} ({preview.promo.label})
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted">
               ₹{preview.total.toLocaleString("en-IN")} includes ₹{(preview.gst_included ?? 0).toLocaleString("en-IN")} GST (5%, already in the menu prices).
             </p>

@@ -258,11 +258,13 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       title: "Preview the order",
       description:
         "Price the cart and return a confirmation_id valid for 10 minutes. Nothing is ordered. Show the person the items, total, ETA and address and wait for an explicit yes before place_order. `required_acknowledgements` lists extra confirmations: HIGH_VALUE (total above ₹2,000: ask a second time) and OVER_BUDGET.",
-      inputSchema: strictArgs({}),
+      inputSchema: strictArgs({
+        promo_code: z.string().max(30).optional().describe("Optional: a promo code the person gave (e.g. FIRSTDABBA). The server checks it; never invent one."),
+      }),
       outputSchema: out.previewOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    () => run(() => previewOrder(actor)),
+    (args) => run(() => previewOrder(actor, args)),
   );
 
   server.registerTool(

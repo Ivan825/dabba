@@ -23,6 +23,7 @@ export type Preview = {
   items: { name: string; quantity: number; line_total: number }[];
   total: number;
   gst_included?: number;
+  promo?: { code: string; label?: string; discount: number };
   eta_minutes: number;
   deliver_to: string;
   budget: number;

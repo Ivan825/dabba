@@ -1,4 +1,5 @@
 import { and, eq, ne } from "drizzle-orm";
+import { audit } from "@/lib/audit";
 import { db, schema } from "@/db";
 import { hashPassword, verifyPassword } from "@/lib/auth";
 import { CommerceError } from "@/lib/commerce/errors";
@@ -26,6 +27,7 @@ export async function keepGuest(actor: Actor, input: { name?: string; email?: st
     .update(schema.users)
     .set({ email, name: (input.name ?? "").trim().slice(0, 60) || "Friend", passwordHash: await hashPassword(input.password!), isEval: false })
     .where(eq(schema.users.id, actor.id));
+  await audit({ actorId: actor.id, actorRole: "customer", action: "account.guest_kept", target: actor.id });
   return { kept: true, email };
 }
 
@@ -40,6 +42,7 @@ export async function changePassword(actor: Actor, current: string, next: string
   await db.update(schema.users).set({ passwordHash: await hashPassword(next) }).where(eq(schema.users.id, actor.id));
   // Every other signed-in device is signed out; this one stays.
   await db.delete(schema.sessions).where(keepSessionHash ? and(eq(schema.sessions.userId, actor.id), ne(schema.sessions.tokenHash, keepSessionHash)) : eq(schema.sessions.userId, actor.id));
+  await audit({ actorId: actor.id, actorRole: "customer", action: "account.password_change", target: actor.id, detail: { other_sessions_ended: true } });
   return { changed: true, other_devices_signed_out: true };
 }
 

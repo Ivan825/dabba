@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { audit } from "@/lib/audit";
 import { db, schema } from "@/db";
 import type { Address, DelegationLimits, HouseholdMember, Preferences } from "@/db/schema";
 import type { Diet } from "@/lib/safety";
@@ -16,6 +17,9 @@ export type Actor = {
   household: HouseholdMember[];
   /** False when the account was made without saying its allergies; assistants are told to ask. */
   allergiesConfirmed?: boolean;
+  /** Only for staff, restaurant partners and riders (customers have none). */
+  role?: "staff" | "partner" | "rider";
+  partnerRestaurantId?: string;
   /** Set when an assistant acts through an MCP token: which one, and its limits. */
   delegation?: { tokenId: string; label: string; limits: DelegationLimits; clientCaps?: { elicitationForm: boolean; elicitationUrl?: boolean; protocolVersion?: string; clientName?: string } };
 };
@@ -34,6 +38,8 @@ export async function loadActor(userId: string): Promise<Actor | null> {
     preferences: u.preferences ?? {},
     household: u.household ?? [],
     ...(u.allergiesConfirmed === false ? { allergiesConfirmed: false } : {}),
+    ...(u.role !== "customer" ? { role: u.role } : {}),
+    ...(u.partnerRestaurantId ? { partnerRestaurantId: u.partnerRestaurantId } : {}),
   };
 }
 
@@ -77,4 +83,6 @@ export function deletionRefused(actor: Pick<Actor, "email">, confirm: string | u
 /** Deletes the account; every table that belongs to a person goes with it (foreign keys cascade). */
 export async function deleteAccount(actor: Pick<Actor, "id">) {
   await db.delete(schema.users).where(eq(schema.users.id, actor.id));
+  // Recorded without the email or name: only that this account id was deleted, by its owner.
+  await audit({ actorId: actor.id, actorRole: "customer", action: "account.delete", target: actor.id });
 }

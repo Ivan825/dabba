@@ -35,3 +35,11 @@ export function withPerson<C>(fn: (req: Request, actor: Actor, ctx: C) => Promis
 export async function body<T = Record<string, unknown>>(req: Request): Promise<T> {
   return (await req.json().catch(() => ({}))) as T;
 }
+
+/** Staff, partner and rider pages: the person themselves with that role, never an assistant's token. */
+export function withRole<C>(role: "staff" | "partner" | "rider", fn: (req: Request, actor: Actor, ctx: C) => Promise<Response>) {
+  return withPerson<C>(async (req, actor, ctx) => {
+    if (actor.role !== role) return json({ error: "FORBIDDEN", message: `This is for dabba ${role} accounts.` }, { status: 403 });
+    return fn(req, actor, ctx);
+  });
+}

@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigserial,
   boolean,
   doublePrecision,
   index,
@@ -63,6 +64,10 @@ export const users = pgTable(
     /** False when an account was made without saying its allergies (an evaluation token with no allergens field): "none" isn't known, so assistants are told to ask. */
     allergiesConfirmed: boolean("allergies_confirmed").notNull().default(true),
     /** The person's own OpenAI-compatible model key (AES-256-GCM, see src/lib/own-model.ts), with its model and endpoint. */
+    /** Who this is to dabba: a customer, support staff, a restaurant partner, or a rider. */
+    role: text("role").$type<"customer" | "staff" | "partner" | "rider">().notNull().default("customer"),
+    /** For a partner: the restaurant they run. */
+    partnerRestaurantId: text("partner_restaurant_id"),
     /** Saved delivery addresses ("Home", "Office", "Mum's place"); the one in use is `address`. */
     savedAddresses: jsonb("saved_addresses").$type<Address[]>().notNull().default([]),
     ownModel: jsonb("own_model").$type<{ key: string; model: string; baseUrl: string; last4: string }>(),
@@ -711,4 +716,44 @@ export const savedCarts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("saved_carts_user_idx").on(t.userId)],
+);
+
+/**
+ * Append-only audit log of staff, partner and rider actions and sensitive account changes.
+ * Postgres refuses UPDATE and DELETE on it (trigger in migration), and each row carries the hash
+ * of the one before, so a removed or edited row breaks the chain. No foreign keys: an entry
+ * outlives the account it is about.
+ */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    seq: bigserial("seq", { mode: "number" }).primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    actorId: text("actor_id"),
+    actorRole: text("actor_role").notNull(),
+    action: text("action").notNull(),
+    target: text("target"),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
+    prevHash: text("prev_hash").notNull(),
+    hash: text("hash").notNull(),
+  },
+  (t) => [index("audit_log_target_idx").on(t.target)],
+);
+
+/** Help requests from customers, answered by staff. */
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: text("id").primaryKey(), // tkt_…
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orderId: text("order_id"),
+    subject: text("subject").notNull(),
+    status: text("status").$type<"open" | "answered" | "closed">().notNull().default("open"),
+    messages: jsonb("messages").$type<{ from: "customer" | "staff"; body: string; at: string }[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("support_tickets_status_idx").on(t.status, t.updatedAt), index("support_tickets_user_idx").on(t.userId)],
 );

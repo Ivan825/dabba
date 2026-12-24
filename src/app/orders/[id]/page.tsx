@@ -26,6 +26,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         <div className="mt-6">
           <OrderTracker initial={order} />
           <BillSplit total={order.total} />
+          <a href={`/help?order=${order.order_id}`} className="mt-4 inline-block text-sm font-bold underline">
+            Get help with this order
+          </a>
         </div>
       </main>
       <SiteFooter />

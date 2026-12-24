@@ -218,6 +218,20 @@
       "when": 1798111931777,
       "tag": "0030_whole_mentallo",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798112960898,
+      "tag": "0031_safe_moira_mactaggert",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798112961468,
+      "tag": "0032_audit_log_append_only",
+      "breakpoints": true
     }
   ]
 }

@@ -194,3 +194,44 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ─── Display settings: dark theme, larger text, less motion ─────────────────────────────────
+   Set on <html> by the display menu (src/components/display-settings.tsx), before first paint. */
+html[data-theme="dark"] {
+  --color-paper: #15110d;
+  --color-paper-2: #221b15;
+  --color-ink: #f4ecdd;
+  --color-ink-2: #d8cab4;
+  --color-muted: #b9a88f;
+  --color-steel: #3a3530;
+  --color-steel-2: #5a534b;
+  --color-train: #e08a96;
+  --color-surface: #1e1813;
+  color-scheme: dark;
+}
+/* Cards, fields and ghost buttons that are white in the light theme become a dark surface;
+   anything given a bright colour keeps it. */
+html[data-theme="dark"] :is(.sticker, .chip, .bg-white, .btn-ghost, .input, select, textarea):not(:is(.bg-haldi, .bg-lime, .bg-sky, .bg-mint, .bg-steel, .bg-chilli, .bg-ink, .bg-paper-2, .btn-primary, .btn-haldi, .btn-hot)) {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
+/* Bright chips, cards and buttons keep dark text in both themes, so they stay readable. */
+html[data-theme="dark"] :is(.bg-haldi, .bg-lime, .bg-sky, .bg-mint, .btn-primary, .btn-haldi),
+html[data-theme="dark"] :is(.bg-haldi, .bg-lime, .bg-sky, .bg-mint, .btn-primary, .btn-haldi) :is(.text-ink, .text-ink-2, .text-muted) {
+  color: #16120f;
+}
+/* Red text needs a lighter red on a dark background; red buttons keep theirs (with white text). */
+html[data-theme="dark"] .text-chilli {
+  color: #ff8f73;
+}
+html[data-text="large"] {
+  font-size: 112.5%;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

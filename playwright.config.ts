@@ -19,5 +19,8 @@ export default defineConfig({
     { name: "phone-375", use: { viewport: { width: 375, height: 740 } }, dependencies: ["setup"] },
     { name: "tablet-768", use: { viewport: { width: 768, height: 1024 } }, dependencies: ["setup"] },
     { name: "desktop-1280", use: { viewport: { width: 1280, height: 800 } }, dependencies: ["setup"] },
+    // Dark theme (from the device setting): axe checks contrast in it too.
+    { name: "dark-375", use: { viewport: { width: 375, height: 740 }, colorScheme: "dark" }, dependencies: ["setup"] },
+    { name: "dark-1280", use: { viewport: { width: 1280, height: 800 }, colorScheme: "dark" }, dependencies: ["setup"] },
   ],
 });

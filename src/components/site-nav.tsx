@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DisplaySettings } from "@/components/display-settings";
 import { currentActor } from "@/lib/auth";
 import { waitingApprovals } from "@/lib/commerce/approvals";
 import { CommandPalette, PaletteButton } from "./command-palette";
@@ -64,6 +65,7 @@ export async function SiteNav({ active }: { active?: string }) {
               🔔 {waiting.length} to approve
             </Link>
           )}
+          <DisplaySettings className="hidden sm:block" />
           <LanguagePicker />
           <PaletteButton />
           {actor ? (
@@ -87,6 +89,7 @@ export async function SiteNav({ active }: { active?: string }) {
       </nav>
       <CommandPalette signedIn={!!actor} />
       <div className="lg:hidden flex gap-1 overflow-x-auto px-3 pb-2">
+        <DisplaySettings className="shrink-0 sm:hidden" />
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={`chip ${active === l.href ? "bg-ink text-paper" : ""}`}>
             {l.label}

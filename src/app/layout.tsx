@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { THEME_SCRIPT } from "@/components/display-settings";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
 import "./globals.css";
 import { AutoTranslate } from "@/components/auto-translate";
@@ -35,12 +36,12 @@ const EXTRA_FONT: Partial<Record<Lang, string>> = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await currentLang();
   return (
-    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} className={`${bricolage.variable} ${jakarta.variable} ${spaceMono.variable} h-full`}>
-      {EXTRA_FONT[lang] && (
-        <head>
-          <link rel="stylesheet" href={EXTRA_FONT[lang]} />
-        </head>
-      )}
+    <html lang={lang} dir={isRtl(lang) ? "rtl" : "ltr"} className={`${bricolage.variable} ${jakarta.variable} ${spaceMono.variable} h-full`} suppressHydrationWarning>
+      <head>
+        {/* Saved theme, text size and motion, applied before first paint (no flash of the wrong theme). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {EXTRA_FONT[lang] && <link rel="stylesheet" href={EXTRA_FONT[lang]} />}
+      </head>
       <body className="min-h-full flex flex-col">
         <LangProvider lang={lang} dict={dictionaryFor(lang)}>
           {children}

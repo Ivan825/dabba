@@ -12,7 +12,8 @@ import { defaultAddress } from "@/lib/geo";
  * model can explain, never as an exception that ends the turn in "Something went wrong".
  */
 let unsafeDish = "";
-let next: { name: string; args: Record<string, unknown> } = { name: "get_menu", args: {} };
+let next: { name: string; args: Record<string, unknown> } | null = { name: "get_menu", args: {} };
+let silentFinal = false;
 let model: Server;
 beforeAll(async () => {
   const cat = await loadCatalogue();
@@ -23,12 +24,12 @@ beforeAll(async () => {
     req.on("end", () => {
       const msgs = JSON.parse(raw).messages as { role: string }[];
       const toolsSince = msgs.slice(msgs.map((m) => m.role).lastIndexOf("user")).filter((m) => m.role === "tool").length;
-      const message =
-        toolsSince === 0
-          ? { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: next.name, arguments: JSON.stringify(next.args) } }] }
-          : { role: "assistant", content: "Sorry, that one can't be ordered." };
+      const callNow = toolsSince === 0 && next;
+      const message = callNow
+        ? { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: next!.name, arguments: JSON.stringify(next!.args) } }] }
+        : { role: "assistant", content: silentFinal ? "" : "Sorry, that one can't be ordered." };
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ choices: [{ message, finish_reason: toolsSince === 0 ? "tool_calls" : "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
+      res.end(JSON.stringify({ choices: [{ message, finish_reason: callNow ? "tool_calls" : "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1 } }));
     });
   });
   await new Promise<void>((r) => model.listen(0, "127.0.0.1", () => r()));
@@ -52,17 +53,33 @@ describe("Genie survives server refusals", () => {
     ["a confirmation that doesn't exist", () => ({ name: "place_order", args: { confirmation_id: "cnf_missing" } }), undefined],
   ] as const)("%s: the turn completes and the refusal reaches the model", async (_label, make, code) => {
     next = make();
+    silentFinal = false;
     const { runGenieTurn } = await import("@/agent/genie");
     const [u] = await db.insert(schema.users).values({ email: `gr-${crypto.randomUUID()}@test.local`, name: "G", diet: "veg", allergens: ["peanut"], allergiesConfirmed: true, address: defaultAddress("Bengaluru"), isEval: true }).returning();
     const actor = (await loadActor(u.id))!;
     const events: { type: string; message?: string }[] = [];
     const r = await runGenieTurn({ actor, userText: "yes add it", emit: (e: { type: string }) => events.push(e) } as never);
     expect(events.some((e) => e.type === "error"), JSON.stringify(events.filter((e) => e.type === "error"))).toBe(false);
-    const call = r.toolCalls.find((c) => c.name === next.name);
+    const call = r.toolCalls.find((c) => c.name === next!.name);
     if (call) {
       expect(call.ok).toBe(false);
       if (code) expect((call.result as { error?: string }).error).toBe(code);
     }
     expect(r.text).toBeTruthy();
+  }, 60_000);
+});
+
+describe("Genie never answers with silence", () => {
+  it.each([
+    ["the model says nothing at all", null],
+    ["the model searches, then says nothing", { name: "search_restaurants", args: { query: "dosa" } }],
+  ] as const)("%s: code writes the reply", async (_l, call) => {
+    next = call as typeof next;
+    silentFinal = true;
+    const { runGenieTurn } = await import("@/agent/genie");
+    const [u] = await db.insert(schema.users).values({ email: `gs-${crypto.randomUUID()}@test.local`, name: "G", diet: "veg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Bengaluru"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const r = await runGenieTurn({ actor, userText: "masala dosa", emit: () => {} } as never);
+    expect(r.text.trim().length).toBeGreaterThan(0);
   }, 60_000);
 });

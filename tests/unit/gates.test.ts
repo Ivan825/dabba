@@ -737,3 +737,15 @@ describe("a count for a dish picked without its name", () => {
     expect(pickedCount(t)).toBeUndefined();
   });
 });
+
+describe("a typed bill with no preview gets previewed in the same turn", () => {
+  const base = { stopReason: "end_turn", calls: [{ name: "add_to_cart", ok: true }], cartItems: 1, saidYes: false, previewPending: false, onlyLooking: false, added: true };
+  it.each(["Added! Total ₹212. Shall I place the order?", "Your dabba has 1 Masala Dosa, ₹212. Want me to place it?", "Ready to confirm the order?", "Order kar doon?"])("%s → preview now", (reply) => {
+    expect(followUpNudge({ ...base, reply })).toMatch(/Call preview_order now/);
+  });
+  it("not when a preview was shown, nothing was added, or the reply asks something else", () => {
+    expect(followUpNudge({ ...base, reply: "Shall I place the order?", calls: [{ name: "add_to_cart", ok: true }, { name: "preview_order", ok: true }] })).toBeUndefined();
+    expect(followUpNudge({ ...base, reply: "Shall I place the order?", added: false })).toBeUndefined();
+    expect(followUpNudge({ ...base, reply: "Added. Want a drink with it?" })).toBeUndefined();
+  });
+});

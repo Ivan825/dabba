@@ -805,6 +805,7 @@ export function ambiguousEdit(text: string, cartNames: readonly string[]): boole
  * one per turn. Cut off mid-reply; the person said yes but no preview exists for the cart; or safe
  * dishes were found and the reply neither added one nor asked anything.
  */
+const ASKS_TO_PLACE = /\b(?:shall i|should i|want me to|do you want me to|can i|may i|ready to|would you like (?:me )?to)\s+(?:go ahead and\s+)?(?:place|confirm|order|book)\b|\b(?:confirm|place)\s+(?:the|your|this)\s+order\b[^.]*\?|\border\s+kar\s+(?:doon|du|dun|diya jaye)\b|\b(?:say|reply)\s+yes\s+to\s+(?:place|order|confirm)\b/;
 export function followUpNudge(t: {
   stopReason: string | null;
   reply: string;
@@ -819,6 +820,8 @@ export function followUpNudge(t: {
   script?: { name: string; re: RegExp };
   /** The confirmation id the person's yes was for (code decided it was a yes to that preview). */
   confirmedPreview?: string;
+  /** Something was added to the cart this turn. */
+  added?: boolean;
 }): string | undefined {
   if (t.stopReason === "max_tokens") return "Your reply was cut off. Finish it now in one or two short sentences.";
   if (t.script && t.reply.trim() && !t.script.re.test(t.reply)) return `The person wrote in ${t.script.name}. Give your answer again, briefly, in ${t.script.name}, in its own script; keep dish and restaurant names as on the menu.`;
@@ -830,6 +833,11 @@ export function followUpNudge(t: {
   }
   if (t.saidYes && !t.previewPending && t.cartItems > 0 && !previewed && !t.calls.some((c) => c.name === "place_order")) {
     return "The person said yes, but there is no preview for the cart as it is now. Call preview_order and show it; nothing is placed until they confirm that preview.";
+  }
+  // A typed bill and "shall I place it?" with no preview: the person's yes couldn't place anything
+  // yet, so they'd be asked twice. Preview now, in this turn.
+  if (t.added && !previewed && !t.previewPending && t.cartItems > 0 && ASKS_TO_PLACE.test(norm(t.reply))) {
+    return "You asked the person to confirm, but there is no preview yet, so their yes couldn't place anything. Call preview_order now and show it; it gives the exact total and the confirmation to say yes to.";
   }
   const found = t.calls.some((c) => c.name === "search_restaurants" && c.ok && ((c.result as { count?: number } | undefined)?.count ?? 0) > 0);
   const triedAdd = t.calls.some((c) => c.name === "add_to_cart");

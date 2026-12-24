@@ -582,7 +582,7 @@ export async function runGenieTurn(opts: {
       const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
       if (uses.length === 0 || message.stop_reason === "max_tokens") {
         // The turn ended wrongly (cut off, a yes with no preview, gave up on safe dishes): one short instruction, once.
-        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText), confirmedPreview: saidYes && pendingBefore ? pendingBefore.confirmationId : undefined });
+        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText), confirmedPreview: saidYes && pendingBefore ? pendingBefore.confirmationId : undefined, added: addedThisTurn > 0 });
         if (!nudge) break;
         nudged = true;
         trace.push({ kind: "follow_up", text: nudge });
@@ -872,6 +872,17 @@ export async function runGenieTurn(opts: {
       await guard(actor.id, "GENIE_SWAP_UNDONE", "add_to_cart", { dishes: removedThisTurn.map((r) => r.dishId) });
       emit({ type: "cart", cart: await viewCart(actor) });
       emit({ type: "notice", level: "info", message: `Kept ${removedThisTurn.map((r) => r.name).join(" and ")} in your dabba: no replacement was added.` });
+    }
+    // The model ended the turn with nothing to say (an empty last message, or every step spent on
+    // tools): never leave the person with silence. Code says what the tools did, or answers itself.
+    if (!finalText.trim() && !signal?.aborted) {
+      await guard(actor.id, "GENIE_SILENT_TURN", "genie", { tools: toolCalls.length });
+      const fallback = (toolCalls.length ? replyFromTools(toolCalls) : "") || (await basicReply(actor, userText, limits, pending, "Genie's model gave no answer this time", showBasicSearch).catch(() => ""));
+      if (fallback) {
+        codeWrote = true;
+        finalText = fallback;
+        emit({ type: "text", delta: fallback });
+      }
     }
   } catch (e) {
     if (!signal?.aborted) {

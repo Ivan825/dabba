@@ -5,6 +5,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Safety regression, fixed within the hour: "no peanuts, I'm allergic" set no allergy.** The reaction reader turned it into "no no peanuts". Separately, the new denial pattern ("no peanut allergy") let its food list run across a comma, so "no peanuts, mujhe allergy hai" read as a denial. A search for "lemon rice, no peanuts, I'm allergic" showed peanut dishes.
+  - Denial lists no longer cross punctuation.
+  - The reaction reader drops a leading "no".
+  - Negated lists check each word ("no peanuts please, allergy") and skip the reason word.
+  - "!", "?" and a dash end a "no X".
+  - Grid: 6 allergens × 8 trailing reasons × 4 leads (192 sentences). A search test checks peanut, dairy and egg dishes are hidden.
+- **Allergy entries with extra words protected nothing through MCP and the APIs.** "peanut allergy", "dairy allergy", "lactose intolerance", "gluten intolerant", "tree nut allergy", "no peanuts", "peanut-free" were each stored as an unknown allergen that matched no dish. Filler words are now dropped before mapping, and curd, butter, malai, khoya/mawa, cream, yoghurt, tofu, pista, akhrot and mungfali were added.
+- **A turn that ended silently left the person with no answer** (an empty last message, or every step spent on tools). Code now writes the reply: what the tools did, or its own answer. It is logged as a silent turn and tested with a scripted model.
+- **"Total ₹212, shall I place the order?" without a preview** made the person confirm twice. When a turn added to the cart and asks to place without a preview, Genie is told to call preview_order in the same turn.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A yes that repeats the amount or waves the warning through wasn't counted.** "Yes, ₹2,401 is fine", "confirm ₹2,401", "haan 2401 theek hai", "yes, over budget is fine", "place it anyway", "Yes, continue" were all asked again, at exactly the over-budget and above-₹2,000 steps.
   - With a preview open, its own total and approval phrases ("anyway", "the extra is fine", "over budget chalega") are taken out before the yes check.
   - Any other number still makes it an edit ("yes, 1500 is fine" isn't a yes), and "but", "wait" and "no" still block.

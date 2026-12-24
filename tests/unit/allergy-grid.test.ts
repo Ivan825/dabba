@@ -164,3 +164,23 @@ describe("label questions and taking an allergy back", () => {
     expect(retractedAllergens(t)).toEqual(want);
   });
 });
+
+describe("'no X' followed by why", () => {
+  const FOODS: [string, string][] = [["peanuts", "peanut"], ["dairy", "dairy"], ["eggs", "egg"], ["prawns", "shellfish"], ["gluten", "gluten"], ["soy", "soy"]];
+  const TAILS = [", I'm allergic", ". I'm allergic", " - severe allergy", ", mujhe allergy hai", ", allergic", " please, allergy", ", I have an allergy", "! allergic"];
+  const LEADS = ["", "biryani, ", "lemon rice, ", "paneer tikka, "];
+  it(`all ${FOODS.length * TAILS.length * LEADS.length} sentences keep the allergen`, () => {
+    const misses = LEADS.flatMap((l) => FOODS.flatMap(([f, code]) => TAILS.map((tail) => [`${l}no ${f}${tail}`, code] as const))).filter(([t, code]) => !(limitsFromMessage(t).avoidAllergens ?? []).includes(code));
+    expect(misses.map(([t]) => t)).toEqual([]);
+  });
+});
+
+describe("allergy entries with extra words still protect", () => {
+  it.each([
+    ["peanut allergy", "peanut"], ["dairy allergy", "dairy"], ["egg allergy", "egg"], ["lactose intolerance", "dairy"], ["gluten intolerant", "gluten"],
+    ["tree nut allergy", "tree_nut"], ["no peanuts", "peanut"], ["peanut-free", "peanut"], ["severe shellfish allergy", "shellfish"],
+    ["curd", "dairy"], ["butter", "dairy"], ["malai", "dairy"], ["khoya", "dairy"], ["tofu", "soy"], ["pista", "tree_nut"], ["akhrot", "tree_nut"], ["mungfali", "peanut"],
+  ])("'%s' → %s", (entry, code) => {
+    expect(normaliseAllergens([entry])).toContain(code);
+  });
+});

@@ -38,6 +38,22 @@ const ALLERGEN_ALIASES: Record<string, string[]> = {
   dairy: ["dairy"],
   milk: ["dairy"],
   lactose: ["dairy"],
+  curd: ["dairy"],
+  butter: ["dairy"],
+  malai: ["dairy"],
+  khoya: ["dairy"],
+  khoa: ["dairy"],
+  mawa: ["dairy"],
+  cream: ["dairy"],
+  yoghurt: ["dairy"],
+  yogurt: ["dairy"],
+  tofu: ["soy"],
+  pista: ["tree_nut"],
+  pistachios: ["tree_nut"],
+  akhrot: ["tree_nut"],
+  mungfali: ["peanut"],
+  moongfali: ["peanut"],
+  mumfali: ["peanut"],
   "lactose intolerant": ["dairy"],
   paneer: ["dairy"],
   cheese: ["dairy"],
@@ -141,7 +157,15 @@ function typoAllergens(word: string): string[] {
 export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
   const out = new Set<string>();
   for (const raw of input ?? []) {
-    const key = normaliseIndic(raw).trim().toLowerCase().replace(/[-\s]+/g, " ");
+    // Filler around the food ("peanut allergy", "no peanuts", "peanut-free", "lactose intolerance",
+    // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
+    const key = normaliseIndic(raw)
+      .trim()
+      .toLowerCase()
+      .replace(/[-\s]+/g, " ")
+      .replace(/\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|sensitiv(?:e|ity)|free|severe|mild|serious|bad|no|not|without|avoid)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!key) continue;
     // A taste ("not too spicy", "less oily") is a preference, not an allergy: it doesn't belong here.
     if (TASTE_NOT_ALLERGY.test(key)) continue;

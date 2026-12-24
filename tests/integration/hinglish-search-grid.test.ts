@@ -92,3 +92,15 @@ describe("a restaurant Twiggy doesn't have is named as such", () => {
     for (const q of ["dosa from the best place", "food from home"]) expect((await searchRestaurants(actor, { query: q, limit: 3 }) as { named_restaurant?: unknown }).named_restaurant, q).toBeUndefined();
   });
 });
+
+describe("'no X, I'm allergic' hides X in search", () => {
+  it("peanut and dairy dishes are hidden when only the chat says so", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `na-${crypto.randomUUID()}@test.local`, name: "N", diet: "nonveg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Mumbai"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    for (const [q, a] of [["lemon rice, no peanuts, I'm allergic", "peanut"], ["paneer, no dairy, I'm allergic", "dairy"], ["biryani, no eggs - severe allergy", "egg"]] as const) {
+      const r = await searchRestaurants(actor, { query: q, limit: 10 });
+      expect((r.applied as { avoid_allergens: string[] }).avoid_allergens, q).toContain(a);
+      expect(r.restaurants.flatMap((x) => x.top_dishes).some((d) => d.allergens.includes(a)), q).toBe(false);
+    }
+  });
+});

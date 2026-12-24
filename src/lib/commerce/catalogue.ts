@@ -213,8 +213,10 @@ const LABEL_QUESTION = new RegExp(
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
 const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
 const LIST = String.raw`${ITEM}(?:${SEP}${ITEM})*`;
+/** A denial's list ("no peanut or dairy allergy") never runs across punctuation: "no peanuts, I'm allergic" is not a denial. */
+const DENY_LIST = String.raw`${ITEM}(?:\s+(?:and|or|aur|&)\s+${ITEM})*`;
 const ALLERGY_WORD = String.raw`(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|sensitiv(?:e|ity))`;
-const LIST_END = String.raw`(?=\s*(?:[,.;!?]|$|\b(?:please|but|so|under|in|for|i|im|i'm|and i|which|that|with|near|from|today|tonight)\b))`;
+const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|under|in|for|i|im|i'm|and i|which|that|with|near|from|today|tonight)\b))`;
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
@@ -254,7 +256,7 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   );
   // Denials: say there is no allergy, so nothing is added (and the words aren't read again below).
   text = text.replace(
-    new RegExp(String.raw`\b(?:no|not|never had|don.?t have|do not have|without)\s+(?:an?\s+|any\s+)?(${LIST})[- ]${ALLERGY_WORD}\b|\b(?:not|never|isn.?t|am not|i.?m not)\s+allergic\s+to\s+(${LIST})${LIST_END}|\b(${LIST})\s+(?:se|ki|ka)?\s*allergy\s+(?:nahi|nahin)\b`, "g"),
+    new RegExp(String.raw`\b(?:no|not|never had|don.?t have|do not have|without)\s+(?:an?\s+|any\s+)?(${DENY_LIST})[- ]${ALLERGY_WORD}\b|\b(?:not|never|isn.?t|am not|i.?m not)\s+allergic\s+to\s+(${DENY_LIST})${LIST_END}|\b(${DENY_LIST})\s+(?:se|ki|ka)?\s*allergy\s+(?:nahi|nahin)\b`, "g"),
     " ",
   );
   const take = (re: RegExp, fn: (m: RegExpExecArray) => boolean) => {
@@ -296,7 +298,10 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina|(?:i\s+)?(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|stand|touch|do)(?:\s+any)?|(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)|i\s+(?:hate|dislike|detest|can.?t stand)|nothing\s+with|but\s+not|except|anything\s+(?:but|except)|other\s+than|apart\s+from)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
     let any = false;
     for (const w of splitList(m[1])) {
-      const got = asAllergens(w, false);
+      // "allergy" is the reason, not an item; "peanuts please" still names peanuts.
+      if (/^(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|please|pls)$/.test(w)) continue;
+      const whole = asAllergens(w, false);
+      const got = whole.length ? whole : w.split(/\s+/).flatMap(recognised);
       if (got.length) {
         allergens.push(...got);
         any = true;
@@ -516,7 +521,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     // spicy" is a spice preference; "except dosa" is handled above as an exclusion).
     new RegExp(String.raw`\b(?:but not|not|except|anything but|anything except|apart from|other than|nothing with)\s+([a-z_ ]{3,20}?)` + END, "g"),
     /\b([a-z_]{3,15})\s+(?:intolerant|intolerance|sensitive|sensitivity|allergy|allergic)\b/g,
-    /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
+    /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;!?]|\s[-–—]\s|\s+(?:and|or|please|i|im|i'm|under|in|for|mujhe|severe)\b|$)/g,
     /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\b([a-z_]{3,12})[- ]free\b/g,
     // Hinglish: "moongphali nahi", "doodh mat daalna", "kaju se allergy", "til ki allergy hai".
@@ -1259,7 +1264,8 @@ export function readReactions(input: string): { text: string; foods: string[] } 
   const foods: string[] = [];
   for (const re of REACTIONS) {
     text = text.replace(re, (m, raw: string) => {
-      const food = raw.replace(FILLER, "").trim();
+      // "No peanuts, I'm allergic": the food is "peanuts", not "no peanuts".
+      const food = raw.replace(FILLER, "").replace(/^(?:no|without|bina|not)\s+/, "").trim();
       // "Spicy food gives me acidity": a ceiling on spice, never the "spicy" the words contain.
       if (/\b(?:spicy|spice|teekha|tikha|mirchi?|chilli|chili|hot)\b/.test(food)) return " not spicy, ";
       if (!food || NOT_FOOD.has(food)) return m;

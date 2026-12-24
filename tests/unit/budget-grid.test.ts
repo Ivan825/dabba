@@ -47,3 +47,22 @@ describe("price limits are read in code, every way they're said", () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe("negated and number-first limits", () => {
+  const NEG = ["don't spend", "do not spend", "I won't pay", "I can't go", "it shouldn't cost", "nothing", "no dish", "never", "please don't go", "we can't spend", "don't want to spend", "I don't want to pay", "not", "won't go"];
+  const CMP = ["more than", "above", "over"];
+  const AMT = ["300", "₹300", "rs 300", "300 rupees"];
+  it(`all ${NEG.length * CMP.length * AMT.length} negated limits cap at ₹300`, () => {
+    const wrong = NEG.flatMap((n) => CMP.flatMap((c) => AMT.map((a) => `biryani, ${n} ${c} ${a}`))).filter((t) => limitsFromMessage(t).maxTotal !== 300);
+    expect(wrong).toEqual([]);
+  });
+  it("'exceed' and Hinglish-free forms too", () => {
+    for (const t of ["dinner, it shouldn't exceed ₹400", "don't exceed 400", "must not exceed 400 rupees"]) expect(limitsFromMessage(t).maxTotal, t).toBe(400);
+  });
+  it("number-first statements cap", () => {
+    for (const t of ["300 is my limit", "300 is my hard stop", "300 is the max", "300 is my budget", "300 is all I have", "₹300 is my limit", "I have only 300", "I only have ₹300", "sirf 300 hai", "mere paas 300 hai"]) expect(limitsFromMessage(`paneer, ${t}`).maxTotal, t).toBe(300);
+  });
+  it("counts, times and people stay quantities", () => {
+    for (const t of ["don't add more than 10 pieces", "nothing over 30 min", "not more than 12 people", "I have only 3 people"]) expect(limitsFromMessage(t).maxTotal, t).toBeUndefined();
+  });
+});

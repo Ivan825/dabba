@@ -296,7 +296,8 @@ export type Contradiction =
   | { kind: "unchecked_free"; allergen: string }
   | { kind: "total"; said: number; actual: number }
   | { kind: "invented_dish"; name: string }
-  | { kind: "kitchen_promise" };
+  | { kind: "kitchen_promise" }
+  | { kind: "eta"; dish: string; said: number; actual: number };
 
 /** Words that end a dish name: the last words of every dish on Twiggy's menus, and common ones that aren't on any. */
 const FOOD_WORDS = new Set(
@@ -356,9 +357,35 @@ const AMOUNT_THEN_TOTAL = /₹\s?([\d,]{2,7})\s*(?:in total|total|in all|altoget
  * cancelled that wasn't, a dish called free of an allergen the data can't check, or a total that
  * isn't the preview's. Each becomes a correction in the chat.
  */
+const baseName = (n: string) => n.toLowerCase().replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
+/**
+ * A sentence that names exactly one dish and gives a delivery time: the time must be within 5
+ * minutes of that dish's own (any size or kitchen of it), or a range must include it.
+ */
+export function etaMismatch(sentence: string, dishEtas: readonly { name: string; eta: number }[]): { dish: string; said: number; actual: number } | null {
+  const s = sentence.toLowerCase();
+  const time = s.match(/\b(\d{1,3})\s*(?:(?:-|–|to)\s*(\d{1,3})\s*)?(?:min|mins|minutes)\b/);
+  if (!time) return null;
+  const byName = new Map<string, number[]>();
+  for (const d of dishEtas) {
+    const b = baseName(d.name);
+    if (b.length >= 4) byName.set(b, [...(byName.get(b) ?? []), d.eta]);
+  }
+  const named = [...byName.keys()].filter((b) => new RegExp(`\\b${b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(s));
+  // Drop names inside a longer named one ("biryani" inside "mutton biryani").
+  const dishes = named.filter((b) => !named.some((o) => o !== b && o.includes(b)));
+  if (dishes.length !== 1) return null;
+  const etas = byName.get(dishes[0])!;
+  const lo = Number(time[1]);
+  const hi = time[2] ? Number(time[2]) : lo;
+  if (etas.some((e) => (time[2] ? e >= lo - 5 && e <= hi + 5 : Math.abs(e - lo) <= 5))) return null;
+  const actual = etas.reduce((a, b) => (Math.abs(b - lo) < Math.abs(a - lo) ? b : a));
+  return { dish: dishes[0].replace(/\b\w/g, (c) => c.toUpperCase()), said: lo, actual };
+}
+
 export function replyContradictions(
   reply: string,
-  facts: { placed: boolean; cancelled: boolean; added?: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[]; prepAsked?: boolean },
+  facts: { placed: boolean; cancelled: boolean; added?: boolean; unchecked?: readonly string[]; previewTotal?: number; knownDishes?: readonly string[]; prepAsked?: boolean; dishEtas?: readonly { name: string; eta: number }[] },
 ): Contradiction[] {
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
   if (facts.prepAsked && promisesKitchenChange(reply)) out.push({ kind: "kitchen_promise" });
@@ -373,6 +400,11 @@ export function replyContradictions(
     for (const a of names) {
       const claim = new RegExp(`\\b(${a}[- ]free|free (of|from) ${a}|no ${a}|without ${a}|(doesn.?t|does not|won.?t) (contain|have) (any )?${a}|${a} nahi)\\b`);
       if (claim.test(s) && !HEDGED.test(s) && !out.some((c) => c.kind === "unchecked_free" && c.allergen === a)) out.push({ kind: "unchecked_free", allergen: a });
+    }
+    // "Mutton Biryani … about 45 min" when that dish takes 62: a time is checked against the dish it's said of.
+    if (facts.dishEtas?.length && !HYPOTHETICAL.test(s)) {
+      const e = etaMismatch(raw, facts.dishEtas);
+      if (e && !out.some((c) => c.kind === "eta" && c.dish === e.dish)) out.push({ kind: "eta", ...e });
     }
     if (facts.previewTotal != null && !HYPOTHETICAL.test(s) && !aboutPrevious) {
       const amounts = [...s.matchAll(TOTAL_THEN_AMOUNT)]

@@ -643,3 +643,28 @@ describe("a reply can't claim a removal or an empty cart that didn't happen", ()
     expect(claimsOf("I haven't removed anything yet.", { ...did, removed: false, empty: false })).toEqual([]);
   });
 });
+
+import { etaMismatch, replyContradictions as contradictionsOf } from "@/agent/gates";
+
+describe("a delivery time in a reply is checked against the dish it's said of", () => {
+  const etas = [
+    { name: "Mutton Biryani (Large)", eta: 62 },
+    { name: "Mutton Biryani (Regular)", eta: 60 },
+    { name: "Veg Biryani", eta: 44 },
+    { name: "Masala Dosa", eta: 31 },
+  ];
+  it("flags a time that belongs to another dish", () => {
+    expect(etaMismatch("Mutton Biryani from Spice Hub, about 45 min.", etas)).toEqual({ dish: "Mutton Biryani", said: 45, actual: 60 });
+    expect(contradictionsOf("Mutton Biryani is ₹320 and arrives in 15 minutes.", { placed: false, cancelled: false, dishEtas: etas })).toContainEqual({ kind: "eta", dish: "Mutton Biryani", said: 15, actual: 60 });
+  });
+  it("accepts the dish's own time, a close one, or a range that includes it", () => {
+    expect(etaMismatch("Mutton Biryani, about 62 min.", etas)).toBeNull();
+    expect(etaMismatch("Veg Biryani arrives in ~40 min", etas)).toBeNull();
+    expect(etaMismatch("Masala Dosa in 25-35 minutes", etas)).toBeNull();
+  });
+  it("stays quiet when the sentence names two dishes, none, or no time", () => {
+    expect(etaMismatch("Veg Biryani or Masala Dosa, both under 50 min", etas)).toBeNull();
+    expect(etaMismatch("Most places deliver in 30 min", etas)).toBeNull();
+    expect(etaMismatch("Mutton Biryani is a great pick", etas)).toBeNull();
+  });
+});

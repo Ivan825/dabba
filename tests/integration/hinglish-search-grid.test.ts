@@ -51,3 +51,17 @@ describe("Hinglish filler never changes a search", () => {
     }
   });
 });
+
+describe("a negated limit searches like a plain one", () => {
+  it("'nothing over 300' and 'don't spend more than ₹300' find what 'under 300' finds", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `ng-${crypto.randomUUID()}@test.local`, name: "N", diet: "nonveg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Mumbai"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const key = (r: Awaited<ReturnType<typeof searchRestaurants>>) => JSON.stringify(r.restaurants.map((x) => [x.restaurant_id, x.top_dishes.map((d) => d.dish_id)]));
+    const plain = await searchRestaurants(actor, { query: "biryani under 300", limit: 5 });
+    for (const q of ["biryani, nothing over 300", "biryani, don't spend more than ₹300", "biryani, I won't pay above 300", "biryani 300 is my limit"]) {
+      const got = await searchRestaurants(actor, { query: q, limit: 5 });
+      expect(key(got), q).toBe(key(plain));
+      expect(got.restaurants.flatMap((r) => r.top_dishes).every((d) => d.price <= 300), q).toBe(true);
+    }
+  });
+});

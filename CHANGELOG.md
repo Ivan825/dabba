@@ -5,6 +5,12 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A price limit with the negation further back was thrown away.** "don't spend more than ₹300", "I won't pay above 300", "nothing over 300", "can't go above 300" and "shouldn't exceed ₹400" set no cap, because the floor step erased them. The leftover words even polluted search ("No dish here is 'biryani nothing'").
+  - These are now rewritten to a plain cap before floors are stripped, so search matches "under 300" exactly.
+  - Grid: 14 negations × 3 comparisons × 4 amount forms (168 sentences) must cap. Counts, times and head-counts ("don't add more than 10 pieces", "nothing over 30 min") must not.
+- **Number-first limits weren't read:** "300 is my limit / hard stop / max / budget", "300 is all I have", "I only have 300", "sirf 300 hai", "mere paas 300 hai". They now cap.
+- **A delivery time in a reply wasn't tied to its dish.** A sentence naming one dish and a time ("Mutton Biryani … about 45 min" when it takes 60) now gets a note with the dish's own time. It's checked against every size and kitchen of that dish found this turn; ranges that include it, and sentences naming two dishes, are left alone.
+- Red team 60/60, search eval unchanged and oracle 0 mismatches, re-run after the change.
 - **Hinglish filler words were "corrected" into dish names in search.** "chahiye" was read as chaat, "khana" as kathi, "bhejo" as bhaji, "milega" as millet and "accha" as aloo. So "masala dosa chahiye" found no masala dosa, and "khana" found nothing.
   - Common Hinglish filler and request words (chahiye, khana, karo, bhejo, bhai, milega, wala, mujhe, de do, mangwa…) are now stop words, like "please" and "food".
   - Grid test: 6 dishes × 10 Hinglish wrappers must give exactly the bare dish's results with no "read as" corrections, and "khana" / "veg khana" / "south indian khana" must find food. Both tests fail on the old code.

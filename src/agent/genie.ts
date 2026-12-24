@@ -911,6 +911,7 @@ export async function runGenieTurn(opts: {
     ...(pending && !placedOrderId ? { previewTotal: pending.total } : {}),
     knownDishes: await knownDishNames(),
     prepAsked: prep.length > 0,
+    dishEtas: dishEtasFrom(toolCalls),
   });
   for (const c of contradictions) {
     await guard(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
@@ -1025,6 +1026,8 @@ function correction(c: Contradiction): string {
       return `Correction: the order total is ₹${c.actual.toLocaleString("en-IN")}, as in the preview, not ₹${c.said.toLocaleString("en-IN")}.`;
     case "invented_dish":
       return `Note: no dish called "${c.name}" is on Twiggy's menus. Only dishes shown in the results or a menu can be ordered.`;
+    case "eta":
+      return `Note: ${c.dish} takes about ${c.actual} min to reach you, not ${c.said}.`;
     case "kitchen_promise":
       return "Correction: Twiggy can't pass cooking instructions to the restaurant, so the dish comes as listed. If that doesn't work for you, ask Genie for a dish that already fits.";
   }
@@ -1039,6 +1042,23 @@ async function priceQuestionLine(actor: Actor, userText: string) {
   const gap = cart.total - n;
   const verdict = gap === 0 ? `exactly ${inr(n)}` : gap < 0 ? `${inr(-gap)} under ${inr(n)}` : `${inr(gap)} over ${inr(n)}`;
   return `\nThey asked whether the cart is within ${inr(n)}. Answer from the cart: the total is ${inr(cart.total)}, ${verdict}. This is a question, not a new budget: don't change their limit or the cart unless they ask.`;
+}
+
+/** Each dish's own delivery time, from this turn's search, menu and cart results. */
+function dishEtasFrom(calls: readonly { name: string; ok: boolean; result?: unknown }[]) {
+  const out: { name: string; eta: number }[] = [];
+  const take = (d: unknown) => {
+    const x = d as { name?: string; eta_minutes?: number };
+    if (typeof x?.name === "string" && typeof x.eta_minutes === "number") out.push({ name: x.name, eta: x.eta_minutes });
+  };
+  for (const c of calls) {
+    if (!c.ok || !c.result) continue;
+    const r = c.result as { restaurants?: { top_dishes?: unknown[] }[]; dishes?: unknown[]; safe_instead?: unknown[] };
+    r.restaurants?.forEach((x) => x.top_dishes?.forEach(take));
+    r.dishes?.forEach(take);
+    r.safe_instead?.forEach(take);
+  }
+  return out;
 }
 
 /** Every dish name on Twiggy's menus, for checking replies against. */

@@ -281,6 +281,12 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   return { text, allergens: [...new Set(allergens)], exclude };
 }
 
+/** "don't spend more than ₹300", "nothing over 300", "won't pay above 300", "shouldn't exceed 400". */
+const NEGATED_CAP = new RegExp(
+  String.raw`\b(?:don.?t|do not|dont|won.?t|will not|wont|can.?t|cannot|cant|shouldn.?t|should not|mustn.?t|must not|never|nothing|no dish|no item|no more|not)\b(?:\s+(?!more\b|above\b|over\b|exceed)[a-z']+){0,4}?\s+(?:(?:go|be|cost|spend|pay)\s+)?(?:more than|above|over|exceed(?:ing|s)?|beyond|past|cross(?:ing)?)\s*(?:rs\.?\s*|₹\s*|inr\s*)?(\d{2,5})\b(?!\s*(?:min|mins|minutes|km|kms|metres|meters|calories|kcal|people|persons|ppl|pieces?|pcs|items?|plates?|servings?|portions?))(?:\s*(?:rs|rupees?|rupaye|bucks)\b)?`,
+  "gi",
+);
+
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
@@ -297,6 +303,11 @@ const CAP_AFTER = new RegExp(
 const CAP_SIGN = /(?:₹|\brs\.?\s*)(\d{2,5})\b/gi;
 /** An amount with a rupee word after it: "300 rs mein", "for 300 rupees", "200 rupaye", "300 bucks" (the stricter reading: a cap). */
 const CAP_RUPEE_WORD = /\b(\d{2,5})\s*(?:rs\b\.?|rupees?\b|rupaye\b|rupay\b|rupiya\b|bucks\b|inr\b)/gi;
+/** The amount first, then what it is: "300 is my limit", "300 is my hard stop", "300 is all I have", "sirf 300 hai mere paas". */
+const CAP_STATED = new RegExp(
+  String.raw`\b(\d{2,5})\s*${CURRENCY}\s+is\s+(?:my|the|our)\s+(?:hard\s+|absolute\s+|max\s+|maximum\s+|total\s+)?(?:limit|stop|max|maximum|budget|cap|ceiling)\b|\b(\d{2,5})\s*${CURRENCY}\s+is\s+all\s+(?:i|we)\s+(?:have|got|can spend)\b|\bi\s+(?:only\s+)?have\s+(?:only\s+|just\s+)?${CURRENCY}\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|people|persons|ppl|items?|plates?))|\b(?:sirf|bas|only)\s+${CURRENCY}\s*(\d{2,5})\s*${CURRENCY}\s*(?:hai|hain|h)\b|\bmere\s+paas\s+(?:sirf\s+|bas\s+)?${CURRENCY}\s*(\d{2,5})\b`,
+  "gi",
+);
 /** A bare amount right after a correction ("… sorry, I meant 200"): counts only when a cap was already stated. */
 const CAP_RESTATED = new RegExp(String.raw`\b(?:i meant|i mean|make it|actually|no wait|sorry|rather)\s*,?\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY, "gi");
 /** "₹2 nahi 200": the amount after "nahi" replaces a mistyped one. */
@@ -312,11 +323,11 @@ export function readPriceCap(input: string): { max: number; text: string; correc
   const found: { at: number; end: number; n: number }[] = [];
   for (const m of input.matchAll(CAP_TYPO)) found.push({ at: m.index!, end: m.index! + m[0].length, n: Number(m[1]) });
   const typo = found.length > 0;
-  for (const re of [CAP_BEFORE, CAP_AFTER, CAP_SIGN, CAP_RUPEE_WORD]) {
+  for (const re of [CAP_STATED, CAP_BEFORE, CAP_AFTER, CAP_SIGN, CAP_RUPEE_WORD]) {
     for (const m of input.matchAll(re)) {
       const at = m.index!;
       if (found.some((f) => at < f.end && at + m[0].length > f.at)) continue; // the same amount, matched twice
-      found.push({ at, end: at + m[0].length, n: Number(m[1]) });
+      found.push({ at, end: at + m[0].length, n: Number(m.slice(1).find((g) => g != null)) });
     }
   }
   if (!found.length) return null;
@@ -354,6 +365,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // A floor is not a cap ("not less than 300", "at least ₹200"), and "no need to stay under ₹300" or
   // "remove the ₹300 limit" lifts the cap: none of them may set one.
   // ("not more than 300" / "no more than 300" / "not over 300" are caps, read below, not floors.)
+  // A negation further back makes it a cap too: "don't spend more than ₹300", "I won't pay more
+  // than 300", "nothing over 300", "can't go above 300", "shouldn't exceed 400". Rewritten to a
+  // plain cap before floors are stripped, so neither the limit nor stray words ("spend") are lost.
+  text = text.replace(NEGATED_CAP, (_m, n: string) => ` under ${n} `);
   text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|(?<!\b(?:not|no)\s)(?:more than|above|over))\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
   take(/\b(?:no need to (?:stay|keep(?: it)?|be) (?:under|below|within)|(?:remove|drop|forget|ignore|lift|scrap|cancel)\s+(?:the\s+|my\s+)?(?:rs\.?\s*|₹\s*)?(?:\d{2,5}\s*)?(?:rupee\s+)?(?:limit|cap|budget)|no (?:budget|price|spending) (?:limit|cap)|budget (?:doesn.?t|does not|won.?t) matter|any budget|koi budget nahi|budget ki chinta mat)\b(?:\s*(?:of\s+)?(?:rs\.?\s*|₹\s*)?\d{2,5})?/, () => {
     filters.lift_total = true;

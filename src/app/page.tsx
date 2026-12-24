@@ -1,4 +1,5 @@
 import { count, eq } from "drizzle-orm";
+import { SlangTicker } from "@/components/slang-ticker";
 import { currentLang, getT } from "@/lib/i18n/server";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -152,6 +153,7 @@ export default async function Home() {
         </section>
 
         {/* ── How it works ── */}
+        <SlangTicker />
         <section id="how" className="mx-auto max-w-7xl px-5 py-10">
           <h2 className="display text-4xl font-extrabold sm:text-5xl">
             Three pieces. <span className="highlight">One set of rules.</span>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { StickerBackdrop } from "@/components/sticker-backdrop";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { THEME_SCRIPT } from "@/components/display-settings";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans, Space_Mono } from "next/font/google";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-full flex flex-col">
         <ServiceWorkerRegister />
+        <StickerBackdrop />
         <LangProvider lang={lang} dict={dictionaryFor(lang)}>
           {children}
           <AutoTranslate lang={lang} />

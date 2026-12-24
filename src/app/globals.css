@@ -241,3 +241,27 @@ html[data-motion="reduce"] *::after {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ─── Backdrop (src/components/sticker-backdrop.tsx) ─────────────────────────── */
+.doodle-wall { color: var(--color-ink); opacity: 0.075; }
+html[data-theme="dark"] .doodle-wall { color: var(--color-paper); opacity: 0.07; }
+.runner-lane { position: absolute; left: 0; opacity: 0.2; animation: runner-cross linear infinite; will-change: transform; }
+html[data-theme="dark"] .runner-lane { opacity: 0.16; }
+@keyframes runner-cross { from { transform: translateX(-140px); } to { transform: translateX(calc(100vw + 40px)); } }
+.runner-bob { animation: runner-bob 0.5s ease-in-out infinite alternate; }
+@keyframes runner-bob { to { translate: 0 -4px; } }
+.runner-leg-a, .runner-arm-b { transform-box: fill-box; transform-origin: top center; animation: swing 0.5s ease-in-out infinite alternate; }
+.runner-leg-b, .runner-arm-a { transform-box: fill-box; transform-origin: top center; animation: swing 0.5s ease-in-out infinite alternate-reverse; }
+@keyframes swing { from { rotate: -22deg; } to { rotate: 22deg; } }
+.wheel { animation: spin-wheel 1s linear infinite; }
+@keyframes spin-wheel { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .runner-lane { display: none; }
+}
+html[data-motion="reduce"] .runner-lane { display: none; }
+
+/* ─── Slang ticker (homepage) ─────────────────────────────────────────────── */
+@keyframes ticker { to { transform: translateX(-50%); } }
+.ticker-track { animation: ticker 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
+html[data-motion="reduce"] .ticker-track { animation: none; }

@@ -1,4 +1,5 @@
 "use client";
+import type { TraceStep } from "@/agent/genie";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n";
 import { dishCardsFrom } from "@/lib/dish-cards";
@@ -72,7 +73,7 @@ export function GenieChat(props: ChatProps) {
   const lastAssistantId = [...items].reverse().find((x) => x.kind === "assistant")?.id;
   const [listening, setListening] = useState(false);
   const [speak, setSpeak] = useState(false);
-  const [stats, setStats] = useState<{ ms: number; tools: number; cost: number } | null>(null);
+  const [stats, setStats] = useState<{ ms: number; tools: number; cost: number; trace?: TraceStep[] } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
   const aborter = useRef<AbortController | null>(null);
@@ -197,7 +198,7 @@ export function GenieChat(props: ChatProps) {
                 setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: e.message }]);
                 break;
               case "done":
-                setStats({ ms: e.ms, tools: e.toolCalls, cost: e.costUsd });
+                setStats({ ms: e.ms, tools: e.toolCalls, cost: e.costUsd, trace: e.trace });
                 break;
             }
           }
@@ -491,9 +492,24 @@ export function GenieChat(props: ChatProps) {
             <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> {t("readAloud")}
           </label>
           {stats && (
-            <span className="font-mono">
-              {(stats.ms / 1000).toFixed(1)}s · {stats.tools} tool calls · ${stats.cost.toFixed(4)}
-            </span>
+            <details className="font-mono">
+              <summary className="cursor-pointer">
+                {(stats.ms / 1000).toFixed(1)}s · {stats.tools} tool calls · ${stats.cost.toFixed(4)}
+              </summary>
+              {stats.trace?.length ? (
+                <ol aria-label="How this reply was made" className="mt-1 max-h-40 space-y-0.5 overflow-auto text-left" tabIndex={0}>
+                  {stats.trace.map((s, i) => (
+                    <li key={i}>
+                      {s.kind === "model" && `🧠 model (${s.provider === "claude" ? "Claude" : "backup model"}) ${s.ms} ms · ${s.tokens_in}→${s.tokens_out} tokens`}
+                      {s.kind === "tool" && `${s.ok ? "🔧" : "🛡"} ${s.name} ${s.ms} ms${s.guarded ? ` · ${s.guarded}` : ""}`}
+                      {s.kind === "guard" && `🛡 guard: ${s.code}`}
+                      {s.kind === "follow_up" && `↩ follow-up: ${s.text.slice(0, 80)}…`}
+                      {s.kind === "held" && `✋ held back a claim: ${s.claim}`}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </details>
           )}
         </div>
       </section>

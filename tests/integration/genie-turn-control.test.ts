@@ -83,4 +83,16 @@ describe("turn control in code", () => {
     const r = await turn(actor, "paneer under 300");
     expect(r.text).toContain("That's all.");
   }, 60_000);
+
+  it("the turn's trace lists the model calls, the tool calls and the guards that fired", async () => {
+    script = (_s, n, _sys, m) => (n === 0 ? call("add_to_cart", { dish_id: a }, m.length) : { role: "assistant", content: "What would you like?" });
+    const { actor } = await person();
+    let trace: { kind: string; name?: string; code?: string; provider?: string }[] = [];
+    await (await import("@/agent/genie")).runGenieTurn({ actor, userText: "I'm hungry", emit: (e) => e.type === "done" && (trace = (e.trace ?? []) as typeof trace) });
+    expect(trace.filter((t) => t.kind === "model").length).toBeGreaterThanOrEqual(2);
+    expect(trace.find((t) => t.kind === "model")!.provider).toBe("other");
+    expect(trace.some((t) => t.kind === "tool" && t.name === "add_to_cart")).toBe(true);
+    expect(trace.some((t) => t.kind === "guard" && t.code === "GENIE_OPEN_ENDED_BLOCKED")).toBe(true);
+  }, 60_000);
 });
+

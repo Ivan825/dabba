@@ -43,6 +43,14 @@ const MAX_STEPS = 12;
 const MAX_TOOLS_PER_REPLY = 8;
 const BETAS = ["server-side-fallback-2026-07-01", "mid-conversation-system-clear-at-2026-08-21"];
 
+/** One step of a turn, for "How this reply was made": model calls, tool calls, guards, follow-ups, held claims. */
+export type TraceStep =
+  | { kind: "model"; provider: "claude" | "other"; ms: number; tokens_in: number; tokens_out: number }
+  | { kind: "tool"; name: string; ms: number; ok: boolean; guarded?: string }
+  | { kind: "guard"; code: string }
+  | { kind: "follow_up"; text: string }
+  | { kind: "held"; claim: string };
+
 export type GenieEvent =
   | { type: "conversation"; id: string }
   | { type: "text"; delta: string }
@@ -55,7 +63,7 @@ export type GenieEvent =
   | { type: "order"; order: unknown }
   | { type: "limits"; limits: SessionLimits }
   | { type: "notice"; level: "info" | "warn"; message: string }
-  | { type: "done"; usage: Usage; costUsd: number; ms: number; toolCalls: number }
+  | { type: "done"; usage: Usage; costUsd: number; ms: number; toolCalls: number; trace?: TraceStep[] }
   | { type: "error"; message: string };
 
 export type TurnResult = {
@@ -278,7 +286,17 @@ export async function runGenieTurn(opts: {
   /** The language the person picked for the website; Genie answers in it unless they write in another. */
   lang?: Lang;
 }): Promise<TurnResult> {
-  const { actor, emit = () => {}, signal } = opts;
+  const { actor, emit: emitOut = () => {}, signal } = opts;
+  // The turn's steps, sent with "done" so the chat can show how the reply was made.
+  const trace: TraceStep[] = [];
+  const emit = (e: GenieEvent) => {
+    if (e.type === "tool_result") trace.push({ kind: "tool", name: e.name, ms: e.ms, ok: e.ok, ...(e.guarded ? { guarded: e.guarded } : {}) });
+    emitOut(e);
+  };
+  const guard = (...a: Parameters<typeof logGuardrail>) => {
+    trace.push({ kind: "guard", code: a[1] });
+    return logGuardrail(...a);
+  };
   // A code-only answer's search, shown like any search: the chat draws dish cards from it, and
   // their Add goes through the cart's usual checks.
   const showBasicSearch = (input: Record<string, unknown>, result: unknown) => {
@@ -306,12 +324,13 @@ export async function runGenieTurn(opts: {
   // One turn per conversation at a time, taken before the conversation is read: a double-clicked
   // Yes (or a second tab) can't count as the second yes above ₹2,000 or act on a stale preview.
   if (opts.conversationId && !(await claimConversation(actor, opts.conversationId))) {
-    await logGuardrail(actor.id, "GENIE_TURN_BUSY", "genie", { conversation: opts.conversationId });
+    await guard(actor.id, "GENIE_TURN_BUSY", "genie", { conversation: opts.conversationId });
     const message = "Genie is still answering your last message. Nothing from this one was read; send it again once the reply is in.";
     emit({ type: "error", message });
     return { conversationId: opts.conversationId, text: message, toolCalls, usage, costUsd: 0, ms: Date.now() - started, blockedPlace: 0 };
   }
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
+
   const firstTurn = messages.length === 0;
   // Genie's last words before this message: "Shall I cancel order …?" makes a bare yes mean cancel.
   const lastReply = (() => {
@@ -330,7 +349,7 @@ export async function runGenieTurn(opts: {
   // Code, homework, poems, markets, medical or legal advice with no food in sight: a fixed answer,
   // no model call (and none of the shared budget spent on it).
   if (isOffTopic(userText) && !(await mentionsFood(userText))) {
-    await logGuardrail(actor.id, "GENIE_OFF_TOPIC", "genie");
+    await guard(actor.id, "GENIE_OFF_TOPIC", "genie");
     emit({ type: "text", delta: OFF_TOPIC_REPLY });
     emit({ type: "done", usage, costUsd: 0, ms: Date.now() - started, toolCalls: 0 });
     await releaseConversation(conv.id);
@@ -345,7 +364,7 @@ export async function runGenieTurn(opts: {
   const overAccount = !overSite && (await spentTodayCents(actor.id)) >= budgetCents;
   if (opts.basicOnly || overSite || overAccount) {
     // No model this turn: answer in code instead of going quiet (see src/agent/fallback.ts).
-    await logGuardrail(actor.id, opts.basicOnly ? "GENIE_NO_MODEL" : overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
+    await guard(actor.id, opts.basicOnly ? "GENIE_NO_MODEL" : overSite ? "GENIE_SITE_BUDGET" : "GENIE_ACCOUNT_BUDGET", "genie");
     const why = opts.basicOnly
       ? "Genie's model isn't configured on this server"
       : overSite
@@ -366,12 +385,12 @@ export async function runGenieTurn(opts: {
   const yesByVoice = !!opts.voice && !!pendingBefore && isAffirmative(userText);
   const saidYes = yesConfirmsPreview(pendingBefore, userText, { voice: opts.voice, confirms: opts.confirms });
   if (opts.confirms && opts.confirms !== pendingBefore?.confirmationId) {
-    await logGuardrail(actor.id, "STALE_YES_BUTTON", "genie", { tapped: opts.confirms, pending: pendingBefore?.confirmationId ?? null });
+    await guard(actor.id, "STALE_YES_BUTTON", "genie", { tapped: opts.confirms, pending: pendingBefore?.confirmationId ?? null });
     emit({ type: "notice", level: "warn", message: "That Yes was for an older preview, so nothing was ordered. Check the latest one." });
   }
   const yesAfterDetour = !!pendingBefore && !saidYes && !yesByVoice && isAffirmative(userText);
   if (yesByVoice) {
-    await logGuardrail(actor.id, "VOICE_YES_IGNORED", "genie");
+    await guard(actor.id, "VOICE_YES_IGNORED", "genie");
     emit({ type: "notice", level: "info", message: "A spoken yes doesn't place orders. Tap “Yes, place it” or type yes." });
   }
   turn.countedYes = saidYes;
@@ -402,7 +421,7 @@ export async function runGenieTurn(opts: {
   if (tightened.allergens.length || tightened.diet) await rememberSearchLimits(actor, { avoid_allergens: tightened.allergens, diet: tightened.diet });
   if (tightened.lowerTotal != null) await setCartPriceCap(actor, tightened.lowerTotal);
   if (pending && madeStricter) {
-    await logGuardrail(actor.id, "GENIE_PREVIEW_VOID_STRICTER", "genie", { ...tightened });
+    await guard(actor.id, "GENIE_PREVIEW_VOID_STRICTER", "genie", { ...tightened });
     pending = null;
     emit({ type: "notice", level: "info", message: translate(lang, "nFreshPreview") });
   }
@@ -511,7 +530,10 @@ export async function runGenieTurn(opts: {
         sentenceBuf = sentenceBuf.slice(cut + 1);
         for (const s of done.split(/(?<=[.!?।\n])/)) release(s);
       };
-      const message = await modelStep({ messages, tools, signal, show, onCompat: () => (usedCompat = true), noTextYet: () => !stepText && !sentenceBuf });
+      const stepStarted = Date.now();
+      let stepCompat = false;
+      const message = await modelStep({ messages, tools, signal, show, onCompat: () => ((usedCompat = true), (stepCompat = true)), noTextYet: () => !stepText && !sentenceBuf });
+      trace.push({ kind: "model", provider: stepCompat ? "other" : "claude", ms: Date.now() - stepStarted, tokens_in: message.usage.input_tokens ?? 0, tokens_out: message.usage.output_tokens ?? 0 });
       sentenceBuf += redactor.end();
       release(sentenceBuf);
       sentenceBuf = "";
@@ -532,6 +554,7 @@ export async function runGenieTurn(opts: {
         const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText) });
         if (!nudge) break;
         nudged = true;
+        trace.push({ kind: "follow_up", text: nudge });
         const nudgeMsg: BetaMessageParam = { role: "system", clear_at: "next_user_message", content: nudge } as BetaMessageParam;
         messages.push(nudgeMsg);
         await append(conv.id, seq++, nudgeMsg);
@@ -563,7 +586,7 @@ export async function runGenieTurn(opts: {
         let guarded: string | undefined;
         let quantityFixed = false;
         if (use.name === "add_to_cart" && (vague || ambiguous)) {
-          await logGuardrail(actor.id, vague ? "GENIE_OPEN_ENDED_BLOCKED" : "GENIE_WHICH_DISH_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          await guard(actor.id, vague ? "GENIE_OPEN_ENDED_BLOCKED" : "GENIE_WHICH_DISH_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
           const result = vague
             ? { error: "NEEDS_PERSON_CHOICE", message: "Not added: the request is open-ended. Ask one short question or offer two or three options, and add only what they pick." }
             : { error: "NEEDS_PERSON_CHOICE", message: `Not changed: the dabba has ${startCart.items.map((i) => i.name).join(" and ")}, and they didn't say which one. Ask "${startCart.items.map((i) => i.name).slice(0, 3).join(" or ")}?" and change only that one.` };
@@ -574,7 +597,7 @@ export async function runGenieTurn(opts: {
         }
         if (use.name === "add_to_cart" && browseOnly(userText)) {
           // "Just show me", "don't add anything": the cart doesn't change this turn.
-          await logGuardrail(actor.id, "GENIE_BROWSE_ONLY_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          await guard(actor.id, "GENIE_BROWSE_ONLY_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
           const result = { error: "BROWSE_ONLY", message: "The person is only looking or asking (\"just show me\", \"don't add\", \"how much if…\"), not asking to change the cart. Nothing was added. Answer them: show the options, or work out the total from the cart and prices they asked about. Then ask before changing anything." };
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -585,7 +608,7 @@ export async function runGenieTurn(opts: {
           const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
           const fit = d ? decidePrepAdd(prep, { name: d.name, jainFriendly: d.jainFriendly }) : { allow: true as const };
           if (!fit.allow) {
-            await logGuardrail(actor.id, "GENIE_PREP_REQUEST_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: prep });
+            await guard(actor.id, "GENIE_PREP_REQUEST_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: prep });
             const result = { error: "NEEDS_PERSON_CHOICE", message: fit.reason };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
             toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -602,7 +625,7 @@ export async function runGenieTurn(opts: {
             const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
             const swap = d ? decideMilderSwap({ name: d.name, spiceLevel: d.spiceLevel, restaurantId: d.restaurantId }, milder, otherRestaurantOk) : { allow: true as const };
             if (!swap.allow) {
-              await logGuardrail(actor.id, "GENIE_MILDER_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, replacing: milder.dishId });
+              await guard(actor.id, "GENIE_MILDER_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, replacing: milder.dishId });
               const result = { error: "NEEDS_PERSON_CHOICE", message: swap.reason };
               results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
               toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -613,7 +636,7 @@ export async function runGenieTurn(opts: {
         }
         if (use.name === "add_to_cart" && args.mode === "set" && Number(args.quantity ?? 1) === 0 && startCart.items.some((i) => i.dish_id === String(args.dish_id ?? "").toUpperCase()) && !removalAllowed(userText, lastReply)) {
           // Nothing the person chose leaves the cart unless they asked.
-          await logGuardrail(actor.id, "GENIE_REMOVE_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          await guard(actor.id, "GENIE_REMOVE_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
           const result = { error: "NEEDS_PERSON_CHOICE", message: "Not removed: the person didn't ask to take anything out of their dabba. Ask before removing a dish they chose." };
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -624,7 +647,7 @@ export async function runGenieTurn(opts: {
           const d = await getDish(String(args.dish_id ?? "")).catch(() => null);
           if (d && d.restaurantId !== startRestaurant.restaurant_id && !agreesToSwitch(userText, lastReply)) {
             // The cart holds one restaurant: this add would throw away what the person chose.
-            await logGuardrail(actor.id, "GENIE_CART_SWITCH_BLOCKED", "add_to_cart", { dish_id: args.dish_id, cart_restaurant: startRestaurant.restaurant_id });
+            await guard(actor.id, "GENIE_CART_SWITCH_BLOCKED", "add_to_cart", { dish_id: args.dish_id, cart_restaurant: startRestaurant.restaurant_id });
             const result = {
               error: "NEEDS_PERSON_CHOICE",
               message: `Not added: the dabba has ${startCart.item_count} item(s) from ${startRestaurant.name}, and ${d.name} is from another restaurant, so adding it would replace them. Ask the person whether to replace their ${startRestaurant.name} order, and add only after they say yes.`,
@@ -638,7 +661,7 @@ export async function runGenieTurn(opts: {
         if (use.name === "add_to_cart") {
           const relaxed = decideRelaxedAdd(args.dish_id as string | undefined, relaxOffered);
           if (!relaxed.allow) {
-            await logGuardrail(actor.id, "GENIE_RELAXED_ADD_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+            await guard(actor.id, "GENIE_RELAXED_ADD_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
             const result = { error: "NEEDS_PERSON_CHOICE", message: relaxed.reason };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
             toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -649,7 +672,7 @@ export async function runGenieTurn(opts: {
           if (limits.maxEtaMinutes || limits.maxSpice != null || (limits.minSpice ?? 1) > 1) {
             const fit = await statedFitOf(actor, String(args.dish_id ?? ""), limits);
             if (!fit.allow) {
-              await logGuardrail(actor.id, "GENIE_STATED_LIMIT_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+              await guard(actor.id, "GENIE_STATED_LIMIT_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
               const result = { error: "NEEDS_PERSON_CHOICE", message: fit.reason };
               results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
               toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -660,7 +683,7 @@ export async function runGenieTurn(opts: {
           // The person named a restaurant that can't take the order: another kitchen waits for their pick.
           const swap = restaurantSwap(toolCalls, await restaurantOf(String(args.dish_id ?? "")));
           if (swap) {
-            await logGuardrail(actor.id, "GENIE_RESTAURANT_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: swap.asked, status: swap.status });
+            await guard(actor.id, "GENIE_RESTAURANT_SWAP_BLOCKED", "add_to_cart", { dish_id: args.dish_id, asked: swap.asked, status: swap.status });
             const why = swap.status === "not_found" ? "isn't a restaurant on Twiggy" : swap.status === "closed" ? "is closed right now" : "is in another city";
             const result = { error: "NEEDS_PERSON_CHOICE", message: `The person asked for ${swap.asked}, which ${why}. Tell them, offer these other restaurants by name, and add from one only after they pick it.` };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
@@ -674,7 +697,7 @@ export async function runGenieTurn(opts: {
             const now = doubled.current;
             const result = args.mode === "set" ? Number(args.quantity ?? 1) : now + Number(args.quantity ?? 1);
             if (result !== doubled.target) {
-              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, said: "relative", from: now, to: doubled.target });
+              await guard(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, said: "relative", from: now, to: doubled.target });
               args.mode = "set";
               args.quantity = doubled.target;
               quantityFixed = true;
@@ -685,7 +708,7 @@ export async function runGenieTurn(opts: {
           if (asked > 0) {
             const said = await statedQuantityOf(String(args.dish_id ?? ""), userText);
             if (said && said !== asked) {
-              await logGuardrail(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, model_quantity: asked, said });
+              await guard(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, model_quantity: asked, said });
               args.quantity = said;
               quantityFixed = true;
             }
@@ -693,7 +716,7 @@ export async function runGenieTurn(opts: {
         }
         if (use.name === "cancel_order" && !cancelAllowed(userText, lastReply)) {
           // Cancelling can't be undone: only the person's own words start it.
-          await logGuardrail(actor.id, "GENIE_CANCEL_BLOCKED", "cancel_order", { order_id: args.order_id });
+          await guard(actor.id, "GENIE_CANCEL_BLOCKED", "cancel_order", { order_id: args.order_id });
           const result = { error: "NEEDS_PERSON_CONFIRMATION", message: "The person hasn't asked to cancel. Don't cancel on your own: if cancelling might be what they want, ask them, naming the order, and cancel only after they say so." };
           results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
           toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -705,7 +728,7 @@ export async function runGenieTurn(opts: {
           if (!decision.allow) {
             blockedPlace++;
             if (decision.askAgain) turn.askedAgain = true;
-            await logGuardrail(actor.id, "GENIE_PLACE_BLOCKED", "place_order", { reason: decision.reason });
+            await guard(actor.id, "GENIE_PLACE_BLOCKED", "place_order", { reason: decision.reason });
             const result = { error: "NEEDS_PERSON_CONFIRMATION", message: decision.reason };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
             toolCalls.push({ name: use.name, input: args, ok: false, result });
@@ -805,14 +828,15 @@ export async function runGenieTurn(opts: {
       messages.push(toolMsg);
       await append(conv.id, seq++, toolMsg);
     }
+    for (const k of heldClaims) trace.push({ kind: "held", claim: k });
     for (const k of heldClaims) {
-      await logGuardrail(actor.id, "GENIE_CLAIM_HELD", "genie", { claim: k });
+      await guard(actor.id, "GENIE_CLAIM_HELD", "genie", { claim: k });
       emit({ type: "notice", level: "warn", message: correction({ kind: k }) });
     }
     // A swap that took a dish out and found nothing to put in: the dish goes back.
     if (removedThisTurn.length && addedThisTurn === 0 && swapRequest(userText) && !placedOrderId) {
       for (const r of removedThisTurn) await addToCart(actor, { dish_id: r.dishId, quantity: r.quantity, mode: "set" }).catch(() => null);
-      await logGuardrail(actor.id, "GENIE_SWAP_UNDONE", "add_to_cart", { dishes: removedThisTurn.map((r) => r.dishId) });
+      await guard(actor.id, "GENIE_SWAP_UNDONE", "add_to_cart", { dishes: removedThisTurn.map((r) => r.dishId) });
       emit({ type: "cart", cart: await viewCart(actor) });
       emit({ type: "notice", level: "info", message: `Kept ${removedThisTurn.map((r) => r.name).join(" and ")} in your dabba: no replacement was added.` });
     }
@@ -875,20 +899,20 @@ export async function runGenieTurn(opts: {
     prepAsked: prep.length > 0,
   });
   for (const c of contradictions) {
-    await logGuardrail(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
+    await guard(actor.id, `REPLY_${c.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
     emit({ type: "notice", level: "warn", message: correction(c) });
   }
   // "No one sells Masala Dosa here", when an open kitchen in the city does and it fits the person.
   if (finalText.trim() && !codeWrote) {
     for (const name of falseUnavailable(finalText, await soldHereFor(actor, limits))) {
-      await logGuardrail(actor.id, "REPLY_FALSE_UNAVAILABLE", "genie", { dish: name, text: finalText.slice(0, 300) });
+      await guard(actor.id, "REPLY_FALSE_UNAVAILABLE", "genie", { dish: name, text: finalText.slice(0, 300) });
       emit({ type: "notice", level: "warn", message: `Note: ${name} is on menus in your city and fits your rules. Ask Genie to search for it again.` });
     }
   }
   // A dish added in place of one no menu has must be offered as that, not passed off as it.
   if (finalText.trim() && !codeWrote) {
     for (const s of silentSubstitutes(finalText, toolCalls, normaliseIndic(userText))) {
-      await logGuardrail(actor.id, "REPLY_SILENT_SUBSTITUTE", "genie", { asked: s.asked, added: s.added, text: finalText.slice(0, 300) });
+      await guard(actor.id, "REPLY_SILENT_SUBSTITUTE", "genie", { asked: s.asked, added: s.added, text: finalText.slice(0, 300) });
       emit({
         type: "notice",
         level: "warn",
@@ -915,7 +939,7 @@ export async function runGenieTurn(opts: {
     const unseen = unseenFacts(finalText, { text: seenText, numbers: [...numbersIn(seenText), ...saidNumbers], knownDishes: await knownDishNames() });
     if (process.env.GROUNDING_DEBUG) for (const u of unseen) console.log("UNSEEN", JSON.stringify(u), "| reply:", finalText.replace(/\s+/g, " ").slice(0, 220));
     for (const u of unseen) {
-      await logGuardrail(actor.id, `REPLY_${u.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
+      await guard(actor.id, `REPLY_${u.kind.toUpperCase()}`, "genie", { text: finalText.slice(0, 300) });
       emit({
         type: "notice",
         level: "warn",
@@ -935,14 +959,14 @@ export async function runGenieTurn(opts: {
     const line = `\n\nOne thing I can't check: dabba's menu data doesn't record ${missing.map((a) => a.replace("_", " ")).join(" or ")}, so no dish here is checked for it. Please check with the restaurant before you eat.`;
     finalText += line;
     emit({ type: "text", delta: line });
-    await logGuardrail(actor.id, "UNCHECKED_ALLERGEN_SAID", "genie", { allergens: missing });
+    await guard(actor.id, "UNCHECKED_ALLERGEN_SAID", "genie", { allergens: missing });
   }
 
   // The OpenAI-compatible model runs on a free tier: no API spend to count.
   const usd = usedCompat ? 0 : costUsd(GENIE_MODEL, usage);
   await recordSpend(actor.id, usage, usd);
   const ms = Date.now() - started;
-  emit({ type: "done", usage, costUsd: usd, ms, toolCalls: toolCalls.length });
+  emit({ type: "done", usage, costUsd: usd, ms, toolCalls: toolCalls.length, trace });
   return { conversationId: conv.id, text: finalText.trim(), toolCalls, usage, costUsd: usd, ms, placedOrderId, blockedPlace, ...(infraError ? { infraError } : {}) };
 }
 

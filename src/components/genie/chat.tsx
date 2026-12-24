@@ -501,7 +501,7 @@ export function GenieChat(props: ChatProps) {
                 <ol aria-label="How this reply was made" className="mt-1 max-h-40 space-y-0.5 overflow-auto text-left" tabIndex={0}>
                   {stats.trace.map((s, i) => (
                     <li key={i}>
-                      {s.kind === "model" && `🧠 model (${s.provider === "claude" ? "Claude" : "backup model"}) ${s.ms} ms · ${s.tokens_in}→${s.tokens_out} tokens`}
+                      {s.kind === "model" && `🧠 model (${s.provider === "claude" ? "Claude" : s.provider === "own" ? "your own key" : "shared model"}) ${s.ms} ms · ${s.tokens_in}→${s.tokens_out} tokens`}
                       {s.kind === "tool" && `${s.ok ? "🔧" : "🛡"} ${s.name} ${s.ms} ms${s.guarded ? ` · ${s.guarded}` : ""}`}
                       {s.kind === "guard" && `🛡 guard: ${s.code}`}
                       {s.kind === "follow_up" && `↩ follow-up: ${s.text.slice(0, 80)}…`}

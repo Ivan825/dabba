@@ -31,7 +31,7 @@ export const COMPAT_BACKUP = () => ({
   model: process.env.LLM_FALLBACK_MODEL ?? "",
   baseUrl: (process.env.LLM_FALLBACK_BASE_URL || "https://api.groq.com/openai/v1").replace(/\/$/, ""),
 });
-type Provider = { key: string; model: string; baseUrl: string; name: "primary" | "backup" };
+type Provider = { key: string; model: string; baseUrl: string; name: "primary" | "backup" | "own" };
 
 /** A provider refused or failed; status 0 means it couldn't be reached. Genie treats it like any model outage. */
 export class CompatError extends Error {
@@ -49,19 +49,21 @@ export class CompatError extends Error {
 
 /** After the main provider is rate-limited or down, the backup answers for 10 minutes. */
 let primaryRestingUntil = 0;
-function providers(): Provider[] {
+function providers(own?: { key: string; model: string; baseUrl: string }): Provider[] {
   const main = { ...COMPAT(), name: "primary" as const };
   const backup = { ...COMPAT_BACKUP(), name: "backup" as const };
   const list = [main, backup].filter((p) => p.key && p.model);
-  return primaryRestingUntil > Date.now() ? list.sort((a) => (a.name === "backup" ? -1 : 1)) : list;
+  const shared = primaryRestingUntil > Date.now() ? list.sort((a) => (a.name === "backup" ? -1 : 1)) : list;
+  // The person's own key goes first; if it fails, the shared providers answer instead.
+  return own ? [{ ...own, baseUrl: own.baseUrl.replace(/\/$/, ""), name: "own" as const }, ...shared] : shared;
 }
 
 /**
  * One chat-completions request, with failover: a 429, a 5xx or no answer from one provider moves
  * on to the next. A short per-minute limit gets one retry after a pause when there is no backup.
  */
-async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): Promise<{ json: unknown; provider: Provider }> {
-  const list = providers();
+async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal, own?: { key: string; model: string; baseUrl: string }): Promise<{ json: unknown; provider: Provider }> {
+  const list = providers(own);
   if (!list.length) throw new CompatError(0, "no OpenAI-compatible provider is configured");
   let last: CompatError | undefined;
   for (const [index, p] of list.entries()) {
@@ -99,7 +101,8 @@ async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): 
       }
       break;
     }
-    if (!last || (last.status !== 0 && last.status !== 429 && last.status < 500)) throw last;
+    // The person's own key failing for any reason (wrong key, no credit) hands over to the shared providers.
+    if (!last || (p.name !== "own" && last.status !== 0 && last.status !== 429 && last.status < 500)) throw last;
     if (p.name === "primary") primaryRestingUntil = Date.now() + 10 * 60_000;
   }
   throw last!;
@@ -186,11 +189,12 @@ export async function compatJson(system: string, user: string, maxTokens = 8000)
 export type CompatReply = { content: Block[]; stop_reason: "tool_use" | "end_turn" | "max_tokens"; usage: { input_tokens: number; output_tokens: number } };
 
 /** One model call through the OpenAI-compatible API, returned in Anthropic's shape. */
-export async function compatComplete(args: { system: string; messages: readonly Msg[]; tools: readonly Tool[]; maxTokens?: number; signal?: AbortSignal }): Promise<CompatReply> {
+export async function compatComplete(args: { system: string; messages: readonly Msg[]; tools: readonly Tool[]; maxTokens?: number; signal?: AbortSignal; own?: { key: string; model: string; baseUrl: string } }): Promise<CompatReply & { provider: string }> {
   const tools = args.tools.length ? { tools: args.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: plainSchema(t.input_schema) } })) } : {};
-  const { json } = await postChat(
+  const { json, provider } = await postChat(
     (p) => ({ model: p.model, messages: toChat(args.system, args.messages, { gemini: p.baseUrl.includes("generativelanguage.googleapis.com") || /^gemini/i.test(p.model) }), ...tools, max_tokens: args.maxTokens ?? 4000 }),
     args.signal,
+    args.own,
   );
   const j = json as {
     choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string }; extra_content?: unknown }[] } }[];
@@ -213,6 +217,7 @@ export async function compatComplete(args: { system: string; messages: readonly 
     content,
     stop_reason: hasTools ? "tool_use" : choice?.finish_reason === "length" ? "max_tokens" : "end_turn",
     usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 },
+    provider: provider.name,
   };
 }
 

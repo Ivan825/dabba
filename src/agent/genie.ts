@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { ownModelFor, type OwnModel } from "@/lib/own-model";
 import { SHORT_TOOL_DESCRIPTIONS } from "./short-tools";
 import { CompatError, compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
 import { normaliseIndic } from "@/lib/hindi";
@@ -45,7 +46,7 @@ const BETAS = ["server-side-fallback-2026-07-01", "mid-conversation-system-clear
 
 /** One step of a turn, for "How this reply was made": model calls, tool calls, guards, follow-ups, held claims. */
 export type TraceStep =
-  | { kind: "model"; provider: "claude" | "other"; ms: number; tokens_in: number; tokens_out: number }
+  | { kind: "model"; provider: "claude" | "other" | "own"; ms: number; tokens_in: number; tokens_out: number }
   | { kind: "tool"; name: string; ms: number; ok: boolean; guarded?: string }
   | { kind: "guard"; code: string }
   | { kind: "follow_up"; text: string }
@@ -90,10 +91,12 @@ async function modelStep(a: {
   tools: BetaToolUnion[];
   signal?: AbortSignal;
   show: (delta: string) => void;
-  onCompat: () => void;
+  onCompat: (provider: string) => void;
   noTextYet: () => boolean;
+  own?: OwnModel | null;
 }): Promise<StepMessage> {
-  if (!compatModelActive()) {
+  // With their own key, the person's turns go to their model (the shared ones step in if it fails).
+  if (!a.own && !compatModelActive()) {
     // Silence from Claude for too long, with another model available: hand the step over to it.
     const canSwitch = compatConfigured();
     const stall = new AbortController();
@@ -131,8 +134,8 @@ async function modelStep(a: {
       clearTimeout(timer);
     }
   }
-  a.onCompat();
-  const reply = await compatComplete({ system: GENIE_SYSTEM, messages: a.messages as unknown as CompatMsg[], tools: a.tools as unknown as CompatTool[], signal: a.signal });
+  const reply = await compatComplete({ system: GENIE_SYSTEM, messages: a.messages as unknown as CompatMsg[], tools: a.tools as unknown as CompatTool[], signal: a.signal, own: a.own ?? undefined });
+  a.onCompat(reply.provider);
   const text = reply.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
   if (text) a.show(text);
   return reply as unknown as StepMessage;
@@ -332,6 +335,8 @@ export async function runGenieTurn(opts: {
   const { conv, messages, nextSeq } = await loadConversation(actor, opts.conversationId);
 
   const firstTurn = messages.length === 0;
+  // The person's own model key, if they set one (src/lib/own-model.ts).
+  const ownModel = await ownModelFor(actor.id).catch(() => null);
   // Genie's last words before this message: "Shall I cancel order …?" makes a bare yes mean cancel.
   const lastReply = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -534,9 +539,9 @@ export async function runGenieTurn(opts: {
         for (const s of done.split(/(?<=[.!?।\n])/)) release(s);
       };
       const stepStarted = Date.now();
-      let stepCompat = false;
-      const message = await modelStep({ messages, tools, signal, show, onCompat: () => ((usedCompat = true), (stepCompat = true)), noTextYet: () => !stepText && !sentenceBuf });
-      trace.push({ kind: "model", provider: stepCompat ? "other" : "claude", ms: Date.now() - stepStarted, tokens_in: message.usage.input_tokens ?? 0, tokens_out: message.usage.output_tokens ?? 0 });
+      let stepProvider = "claude";
+      const message = await modelStep({ messages, tools, signal, show, own: ownModel, onCompat: (p) => ((usedCompat = true), (stepProvider = p)), noTextYet: () => !stepText && !sentenceBuf });
+      trace.push({ kind: "model", provider: stepProvider === "claude" ? "claude" : stepProvider === "own" ? "own" : "other", ms: Date.now() - stepStarted, tokens_in: message.usage.input_tokens ?? 0, tokens_out: message.usage.output_tokens ?? 0 });
       sentenceBuf += redactor.end();
       release(sentenceBuf);
       sentenceBuf = "";

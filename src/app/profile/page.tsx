@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
 import { DeleteAccount } from "@/components/delete-account";
 import { PasskeySetup } from "@/components/passkey-setup";
+import { OwnModelSetup } from "@/components/own-model";
+import { ownModelAvailable, ownModelSummary, PRESETS } from "@/lib/own-model";
 import { hasPasskey } from "@/lib/passkeys";
 import { HouseholdEditor } from "@/components/household-editor";
 import { LearnedTastes } from "@/components/learned-tastes";
@@ -41,6 +43,10 @@ export default async function Profile() {
         <h2 className="display mt-10 text-3xl font-extrabold">What Genie has learned</h2>
         <div className="sticker mt-4 bg-white p-6">
           <LearnedTastes spice={actor.preferences.spiceComfort} ratings={actor.preferences.spiceRatings ?? 0} usual={usual.map((u) => ({ name: u.name, restaurant: u.restaurant }))} />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">Your own AI key</h2>
+        <div className="sticker mt-4 bg-white p-6">
+          <OwnModelSetup available={ownModelAvailable()} providers={PRESETS} current={await ownModelSummary(actor.id)} />
         </div>
         <h2 className="display mt-10 text-3xl font-extrabold">Passkey for big orders</h2>
         <div className="sticker mt-4 bg-white p-6">

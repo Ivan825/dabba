@@ -60,6 +60,8 @@ export const users = pgTable(
     allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
     /** False when an account was made without saying its allergies (an evaluation token with no allergens field): "none" isn't known, so assistants are told to ask. */
     allergiesConfirmed: boolean("allergies_confirmed").notNull().default(true),
+    /** The person's own OpenAI-compatible model key (AES-256-GCM, see src/lib/own-model.ts), with its model and endpoint. */
+    ownModel: jsonb("own_model").$type<{ key: string; model: string; baseUrl: string; last4: string }>(),
     /** Default budget per order, in rupees. */
     defaultBudget: integer("default_budget").notNull().default(500),
     address: jsonb("address").$type<Address>().notNull(),

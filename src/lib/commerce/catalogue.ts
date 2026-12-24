@@ -172,6 +172,17 @@ function stem(t: string) {
 /** Words after "don't add…" that name no food ("don't add it yet", "don't want anything else"). */
 const EXCLUDE_FILLER = new Set(["anything", "else", "yet", "now", "more", "that", "this", "these", "those", "them", "today", "please", "thanks", "extra", "any"]);
 
+/**
+ * With a time limit or "by 1:30", how much slack a dish leaves: "tight" when a late kitchen or a
+ * slow road would miss it (under 5 minutes, or under a sixth of the limit), else "comfortable".
+ * Nothing is added when no time was asked for.
+ */
+export function deadlineFit(etaMinutes: number, limit?: number): { slack_minutes?: number; deadline_fit?: "tight" | "comfortable" } {
+  if (limit == null || etaMinutes > limit) return {};
+  const slack = limit - etaMinutes;
+  return { slack_minutes: slack, deadline_fit: slack < Math.max(5, Math.ceil(limit / 6)) ? "tight" : "comfortable" };
+}
+
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
@@ -931,7 +942,14 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       ...publicDescription(r),
       matching_dish_count: dishes.length,
       ...(qTokens.length ? { matched_on: matchedOn(qTokens, dishes.map((d) => d.name), r) } : {}),
-      top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) + ((d as { disliked?: string }).disliked ? ` · ranked last: they'd rather not have ${(d as { disliked?: string }).disliked}` : "") })),
+      top_dishes: dishes.slice(0, 4).map((d) => ({
+        ...stripScore(d),
+        ...deadlineFit(d.eta_minutes, f.max_eta_minutes),
+        why:
+          whyThisDish(d, r, qTokens, f, diet, avoid) +
+          ((d as { disliked?: string }).disliked ? ` · ranked last: they'd rather not have ${(d as { disliked?: string }).disliked}` : "") +
+          (deadlineFit(d.eta_minutes, f.max_eta_minutes).deadline_fit === "tight" ? ` · tight: only ${f.max_eta_minutes! - d.eta_minutes} min to spare` : ""),
+      })),
     })),
     hidden_by_your_rules: excluded,
     ...(results.length === 0 && closedMatches.length

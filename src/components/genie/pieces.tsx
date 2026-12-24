@@ -33,6 +33,7 @@ export type Preview = {
   checks_passed?: string[];
   /** The same order was placed this recently: maybe a double order. */
   repeat_of?: { order_id: string; minutes_ago: number };
+  compared_to_last?: { line: string; difference: number };
 };
 
 const LIDS = ["bg-chilli", "bg-haldi", "bg-lime", "bg-sky", "bg-mint"];
@@ -230,6 +231,11 @@ export function PreviewCard({ p, yesesNeeded, onYes, onChange, onAgain, live }: 
         {p.repeat_of && (
           <p role="note" className="rounded-lg border-2 border-haldi bg-haldi/20 px-2 py-1 text-xs font-bold">
             You ordered exactly this {p.repeat_of.minutes_ago} min ago. Is this a second order?
+          </p>
+        )}
+        {!p.repeat_of && p.compared_to_last && (
+          <p className="text-xs text-ink-2">
+            <span className={p.compared_to_last.difference < 0 ? "font-bold" : ""}>{p.compared_to_last.line.charAt(0).toUpperCase() + p.compared_to_last.line.slice(1)}</span>
           </p>
         )}
         {p.checks_passed?.length ? (

@@ -58,6 +58,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Deadline slack, comparison with your last order, an exact bill split.**
+  - When a time limit or "by 1:30" is given, each dish found says how many minutes it leaves (`slack_minutes`). Dishes that would miss if the kitchen ran late (under 5 minutes, or under a sixth of the limit) are marked `deadline_fit: "tight"`, and the reason shown says "tight: only N min to spare". There's no invented range: the times are the same deterministic ones the tracker uses.
+  - The order preview compares with your last order from the same kitchen ("₹40 less than your last order here (₹312, 3 days ago: 1× Masala Dosa)"), as `compared_to_last` over MCP and as a line on the preview card.
+  - The bill split adds up to exactly the total, with a few people paying ₹1 more, instead of everyone rounding up.
+  - Tested; oracle 0 mismatches and search eval unchanged.
 - **A livelier backdrop on every page.**
   - A hand-drawn doodle wallpaper of the dabba world, in faint ink, slightly tilted so it doesn't read as rows: tiffin carriers, a Mumbai local (CSMT → ANDHERI), cycles, cutting chai, chillies, samosas, painted dabba codes and street phrases ("dabba on the way!", "haan bhai, 2 min!", "ek plate aur?", "no peanuts, pakka").
   - Detailed dabbawalas run and cycle across behind the content at about 20% opacity. One runs in a topi, kurta and gamcha with a crate of tiffins on his head; one cycles with tiffins on the handlebar and carrier. Legs, arms, wheels and pedals move.

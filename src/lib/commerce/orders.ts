@@ -126,6 +126,7 @@ export async function previewOrder(actor: Actor, input: { promo_code?: string } 
     checkout: { jwt: checkoutJwt, hash: sha256b64(checkoutJwt), verify_at: `${ISSUER()}/verify` },
     spent_last_30_days: history.spent30,
     ...(history.repeat ? { repeat_of: history.repeat } : {}),
+    ...(history.last ? { compared_to_last: comparedToLast(t.total, history.last) } : {}),
     summary: history.repeat
       ? `${summary} The same order was placed ${history.repeat.minutes_ago} min ago (${history.repeat.order_id}): make sure it isn't a double order.`
       : summary,
@@ -149,10 +150,21 @@ async function orderHistory(userId: string, restaurantId: string, lines: { dishI
   const live = rows.filter((o) => o.status !== "CANCELLED");
   const key = (ls: { dishId: string; quantity: number }[]) => ls.map((l) => `${l.dishId}×${l.quantity}`).sort().join(",");
   const same = live.find((o) => now - o.placedAt.getTime() < 30 * 60_000 && o.restaurantId === restaurantId && key(o.lines) === key(lines));
+  // The last order from this restaurant (not this same one just now): what this cart compares to.
+  const last = live.find((o) => o.restaurantId === restaurantId && o !== same);
   return {
     spent30: live.reduce((s, o) => s + o.total, 0),
     repeat: same ? { order_id: same.id, minutes_ago: Math.max(1, Math.round((now - same.placedAt.getTime()) / 60_000)) } : undefined,
+    last: last ? { order_id: last.id, total: last.total, days_ago: Math.floor((now - last.placedAt.getTime()) / 86_400_000), items: last.lines.map((l) => `${l.quantity}× ${l.name}`).join(", ") } : undefined,
   };
+}
+
+/** "₹40 less than your last order here (₹312, 3 days ago)": one honest line comparing with the last order from this kitchen. */
+export function comparedToLast(total: number, last: { order_id: string; total: number; days_ago: number; items: string }) {
+  const diff = total - last.total;
+  const when = last.days_ago === 0 ? "today" : last.days_ago === 1 ? "yesterday" : `${last.days_ago} days ago`;
+  const words = diff === 0 ? "the same as" : diff < 0 ? `${rupees(-diff)} less than` : `${rupees(diff)} more than`;
+  return { ...last, difference: diff, line: `${words} your last order here (${rupees(last.total)}, ${when}: ${last.items})` };
 }
 
 function nextStep(acks: AckCode[], total: number, budget: number) {

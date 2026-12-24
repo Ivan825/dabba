@@ -30,6 +30,8 @@
     "evals:oracle": "tsx --env-file-if-exists=.env.local evals/oracle.ts",
     "evals:chaos": "tsx --env-file-if-exists=.env.local evals/chaos.ts",
     "e2e": "playwright test",
+    "backup": "tsx --env-file-if-exists=.env.local scripts/backup.ts",
+    "restore:drill": "tsx --env-file-if-exists=.env.local scripts/restore-drill.ts",
     "smoke": "tsx scripts/smoke.ts",
     "token-cost": "tsx --env-file-if-exists=.env.local evals/token-cost.ts",
     "mutate": "tsx scripts/mutate.ts",

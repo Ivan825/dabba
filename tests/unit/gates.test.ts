@@ -700,3 +700,22 @@ describe("undoing a quantity change", () => {
     expect(relQty("go back to one", 1)).toBeUndefined();
   });
 });
+
+import { unsavedPerson } from "@/agent/gates";
+
+describe("ordering for someone not saved", () => {
+  it.each([
+    ["chicken biryani for my husband", "husband"],
+    ["something mild for my mom", "mom"],
+    ["my brother wants paneer", "brother"],
+    ["mummy ke liye dal", "mummy"],
+    ["for my nani, no spice", "nani"],
+  ])("%s → %s", (t, who) => {
+    expect(unsavedPerson(t, [])).toBe(who);
+  });
+  it("is quiet for saved members and messages about nobody else", () => {
+    expect(unsavedPerson("dal for my mom", [{ name: "Mom" }])).toBeUndefined();
+    expect(unsavedPerson("paneer for me", [])).toBeUndefined();
+    expect(unsavedPerson("food for 4 people", [])).toBeUndefined();
+  });
+});

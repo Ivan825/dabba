@@ -1,4 +1,5 @@
 "use client";
+import { QuickPerson } from "./quick-person";
 import { VoicePicker } from "./voice-picker";
 import type { TraceStep } from "@/agent/genie";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ type Item =
   | { kind: "assistant"; id: string; text: string; tools: ToolTrace[]; streaming: boolean; notes?: string[] }
   | { kind: "preview"; id: string; preview: Preview; yesesNeeded: number }
   | { kind: "order"; id: string; order: OrderView }
-  | { kind: "notice"; id: string; level: "info" | "warn"; text: string };
+  | { kind: "notice"; id: string; level: "info" | "warn"; text: string; addPerson?: string };
 
 export type ChatProps = {
   name: string;
@@ -202,7 +203,7 @@ export function GenieChat(props: ChatProps) {
                 ]);
                 break;
               case "notice":
-                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: e.level, text: e.message }]);
+                setItems((xs) => [...xs, { kind: "notice", id: uid(), level: e.level, text: e.message, ...(e.add_person ? { addPerson: e.add_person } : {}) }]);
                 break;
               case "error":
                 setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: e.message }]);
@@ -477,9 +478,10 @@ export function GenieChat(props: ChatProps) {
                 );
               case "notice":
                 return (
-                  <p key={it.id} className={`mx-auto max-w-md rounded-xl border-2 border-ink px-3 py-1.5 text-center text-sm font-semibold ${it.level === "warn" ? "bg-haldi" : "bg-sky/40"}`}>
-                    {it.text}
-                  </p>
+                  <div key={it.id} className="mx-auto max-w-md">
+                    <p className={`rounded-xl border-2 border-ink px-3 py-1.5 text-center text-sm font-semibold ${it.level === "warn" ? "bg-haldi" : "bg-sky/40"}`}>{it.text}</p>
+                    {it.addPerson && <QuickPerson relation={it.addPerson} />}
+                  </div>
                 );
             }
           })}

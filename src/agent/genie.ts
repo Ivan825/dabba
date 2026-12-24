@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unbackedClaims, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -64,7 +64,7 @@ export type GenieEvent =
   | { type: "preview"; preview: unknown; yesesNeeded: number }
   | { type: "order"; order: unknown }
   | { type: "limits"; limits: SessionLimits }
-  | { type: "notice"; level: "info" | "warn"; message: string }
+  | { type: "notice"; level: "info" | "warn"; message: string; add_person?: string }
   | { type: "done"; usage: Usage; costUsd: number; ms: number; toolCalls: number; trace?: TraceStep[] }
   | { type: "error"; message: string };
 
@@ -445,6 +445,9 @@ export async function runGenieTurn(opts: {
     .set({ limits, pending, updatedAt: new Date(), ...(seq === 0 ? { title: userText.slice(0, 60) } : {}) })
     .where(eq(schema.conversations.id, conv.id));
   if (JSON.stringify(limits) !== JSON.stringify(conv.limits ?? {})) emit({ type: "limits", limits });
+  // Ordering for someone not saved: show the person a card to add them (only they can save it).
+  const newPerson = actor.delegation ? undefined : unsavedPerson(userText, actor.household);
+  if (newPerson) emit({ type: "notice", level: "info", message: `Ordering for your ${newPerson}? Add their diet and allergies so every dish for them is checked against their rules.`, add_person: newPerson });
 
   const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
   // An account made without its allergies: the person saying any allergy, or "no allergies", settles it.
@@ -470,6 +473,9 @@ export async function runGenieTurn(opts: {
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
       (writtenScript(userText) ? `\nThe person wrote in ${writtenScript(userText)!.name}. Reply in it, in its own script; keep dish and restaurant names as on the menu, and amounts as ₹ with digits.` : "") +
+      (unsavedPerson(userText, actor.household)
+        ? `\nThey are ordering for their ${unsavedPerson(userText, actor.household)}, who isn't saved as someone they order for. Don't take that person's diet or allergies from the chat and don't loosen the account's own rules for them: dabba has shown a card to add them (name, diet, allergies). Ask them to fill it; once saved, tag dishes with for_member.`
+        : "") +
       (writesHinglish(userText) ? `\nThe person wrote Hinglish in Latin letters. Reply the same way (Hinglish, Latin script, short), keeping dish names as on the menu and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
       (await priceQuestionLine(actor, userText)) +

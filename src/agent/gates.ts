@@ -820,6 +820,20 @@ export const swapRequest = (text: string) => /\b(?:swap|instead|replace|change|s
 
 const SCRIPT_NAMES: Record<string, string> = { "hi-IN": "Hindi (Devanagari)", "bn-IN": "Bengali", "pa-IN": "Punjabi (Gurmukhi)", "gu-IN": "Gujarati", "or-IN": "Odia", "ta-IN": "Tamil", "te-IN": "Telugu", "kn-IN": "Kannada", "ml-IN": "Malayalam", "ur-IN": "Urdu", "sat-IN": "Santali (Ol Chiki)", "mni-IN": "Manipuri (Meitei Mayek)" };
 /** The Indian script a message is mostly written in, if any: the reply should be in it too. */
+/** "For my husband", "mom ke liye", "my brother wants": someone they're ordering for. */
+const FOR_PERSON = /\b(?:for|ke liye)\s+(?:my|mere|meri|our)\s+(husband|wife|mom|mum|mother|mummy|maa|dad|father|papa|son|daughter|kid|kids|child|brother|sister|bhai|didi|friend|grandma|grandpa|nani|dadi|nana|dada|boss|colleague|guest|roommate|flatmate|partner|girlfriend|boyfriend|uncle|aunty|aunt)\b|\b(?:my|mere|meri)\s+(husband|wife|mom|mum|mother|mummy|dad|father|papa|son|daughter|brother|sister|bhai|didi|friend|grandma|grandpa|nani|dadi|partner)\s+(?:wants|needs|is|can.?t|eats|ke liye|ko|ka|ki)\b|\b(husband|wife|mom|mummy|papa|bhai|didi|nani|dadi)\s+ke\s+liye\b/;
+/**
+ * Someone the message orders for who isn't one of the saved household members. Their diet and
+ * allergies come from the person, on a card only they can save, never from the chat or a model.
+ */
+export function unsavedPerson(text: string, household: readonly { name: string }[]): string | undefined {
+  const m = norm(text).match(FOR_PERSON);
+  const who = m?.slice(1).find((g) => g != null);
+  if (!who) return undefined;
+  const saved = household.map((h) => norm(h.name));
+  return saved.some((n) => n === who || n.includes(who) || who.includes(n)) ? undefined : who;
+}
+
 /** Hindi function words people type in Latin letters ("mujhe kuch teekha chahiye", "kya ye veg hai"). */
 const HINGLISH_WORDS = /\b(?:hai|hain|nahi|nahin|kya|kyu|kyun|mujhe|muje|humko|hume|chahiye|chaiye|karo|kar|kardo|karna|dena|dedo|bhejo|wala|wali|wale|aur|bhi|mein|mera|meri|mere|tum|aap|apna|kuch|kuchh|thoda|zyada|jyada|kam|accha|acha|theek|thik|haan|abhi|jaldi|sasta|teekha|tikha|khana|khaana|batao|bata|dikhao|lekin|par|toh|yaar|bhai|ke|ki|ka|ko|se)\b/g;
 /** The message is Hinglish in Latin script: at least three Hindi function words, and a good share of the words. */

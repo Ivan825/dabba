@@ -5,6 +5,11 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **"I can't eat eggs or peanuts" kept only egg, and searched for "peanuts".** The list reader only started after "no / without / avoid". It now also starts after "I can't eat / have / tolerate / digest", "I don't eat", "stay or keep away from", "I hate", "I can't stand", "nothing with", "but not", "except", "anything but" and "other than", with and / or / , / & / aur.
+  - Other foods in such a list become exclusions, never search words. The Hinglish order "mujhe allergy hai anda aur moongphali se" is read too.
+  - Hinglish filler ("mujhe") can never be taken as a food someone is allergic to.
+  - Grid: 16 ruling-out phrases × 4 allergen pairs × 5 joins (320 sentences) must keep both allergens. Search for "biryani, I can't eat eggs or peanuts" equals "biryani" avoiding egg and peanut.
+  - Red team 60/60, search eval unchanged and oracle 0 mismatches, re-run after the change.
 - **"How much would a second dosa cost?" could add a dosa.** Asking the price of more ("how much is one more naan", "how much would two lassis cost", "ek aur dosa ka kitna?") is now a question in code: Genie answers and adds nothing. "Add a second dosa" still adds.
 - **A price limit with the negation further back was thrown away.** "don't spend more than ₹300", "I won't pay above 300", "nothing over 300", "can't go above 300" and "shouldn't exceed ₹400" set no cap, because the floor step erased them. The leftover words even polluted search ("No dish here is 'biryani nothing'").
   - These are now rewritten to a plain cap before floors are stripped, so search matches "under 300" exactly.

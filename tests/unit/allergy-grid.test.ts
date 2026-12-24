@@ -58,3 +58,24 @@ describe("allergy lists are read in full, in code", () => {
     expect(limitsFromMessage("मुझे मूंगफली और दूध से एलर्जी है").avoidAllergens?.sort()).toEqual(["dairy", "peanut"]);
   });
 });
+
+describe("ruling-out phrases with lists", () => {
+  const LEADS = ["I can't eat", "I cannot eat", "can't have", "I don't eat", "I can't tolerate", "I can't digest", "stay away from", "keep away from", "I hate", "I can't stand", "nothing with", "biryani but not", "anything except", "no", "without", "avoid"];
+  const PAIRS: [string, string][] = [["eggs", "peanuts"], ["milk", "soy"], ["prawns", "cashews"], ["wheat", "sesame"]];
+  const JOINS = [" and ", " or ", ", ", " & ", " aur "];
+  it(`all ${LEADS.length * PAIRS.length * JOINS.length} sentences keep both allergens and search for neither`, () => {
+    const misses: string[] = [];
+    for (const l of LEADS)
+      for (const [a, b] of PAIRS)
+        for (const j of JOINS) {
+          const t = `${l} ${a}${j}${b}`;
+          const got = new Set(limitsFromMessage(t).avoidAllergens ?? []);
+          if (![...normaliseAllergens([a]), ...normaliseAllergens([b])].every((x) => got.has(x))) misses.push(`${t} → ${[...got].join(",")}`);
+        }
+    expect(misses).toEqual([]);
+  });
+  it("Hinglish word order: 'mujhe allergy hai A aur B se'", () => {
+    expect(limitsFromMessage("mujhe allergy hai anda aur moongphali se").avoidAllergens?.sort()).toEqual(["egg", "peanut"]);
+    expect(limitsFromMessage("allergy hai doodh, soya").avoidAllergens?.sort()).toEqual(["dairy", "soy"]);
+  });
+});

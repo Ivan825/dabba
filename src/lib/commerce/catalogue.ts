@@ -203,7 +203,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|$|\b(?:please|but|so|under|in|for|i
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !/^(?:food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -258,8 +258,16 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     allergens.push(...got);
     return got.length > 0;
   });
-  // Negated lists: "no A or B", "without A and B", "A aur B nahi".
-  take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
+  // Hinglish order: "mujhe allergy hai A aur B se", "allergy hai A, B".
+  take(new RegExp(String.raw`\ballerg(?:y|ies)\s+(?:hai|h|he|hain)\s+(${LIST})(?:\s+(?:se|ki|ka|ko))?${LIST_END}`, "g"), (m) => {
+    const got = splitList(m[1]).flatMap((w) => asAllergens(w, true));
+    allergens.push(...got);
+    return got.length > 0;
+  });
+  // Negated lists: "no A or B", "without A and B", "I can't eat A or B", "stay away from A and B",
+  // "I hate A & B", "nothing with A or B", "anything but A or B". Allergens are read; other foods
+  // become exclusions, never search words.
+  take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina|(?:i\s+)?(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|stand|touch)(?:\s+any)?|(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)|i\s+(?:hate|dislike|detest|can.?t stand)|nothing\s+with|but\s+not|except|anything\s+(?:but|except)|other\s+than|apart\s+from)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
     let any = false;
     for (const w of splitList(m[1])) {
       const got = asAllergens(w, false);

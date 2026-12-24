@@ -65,3 +65,17 @@ describe("a negated limit searches like a plain one", () => {
     }
   });
 });
+
+describe("a ruled-out list in a search avoids every item and searches for none", () => {
+  it("'biryani, I can't eat eggs or peanuts' = biryani avoiding egg and peanut", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `rl-${crypto.randomUUID()}@test.local`, name: "R", diet: "nonveg", allergens: [], allergiesConfirmed: true, address: defaultAddress("Mumbai"), isEval: true }).returning();
+    const actor = (await loadActor(u.id))!;
+    const key = (r: Awaited<ReturnType<typeof searchRestaurants>>) => JSON.stringify(r.restaurants.map((x) => [x.restaurant_id, x.top_dishes.map((d) => d.dish_id)]));
+    const plain = await searchRestaurants(actor, { query: "biryani", avoid_allergens: ["egg", "peanut"], limit: 5 });
+    for (const q of ["biryani, I can't eat eggs or peanuts", "biryani, stay away from eggs & peanuts", "biryani, I hate eggs and peanuts"]) {
+      const got = await searchRestaurants(actor, { query: q, limit: 5 });
+      expect([...(got.applied as { avoid_allergens: string[] }).avoid_allergens].sort(), q).toEqual(["egg", "peanut"]);
+      expect(key(got), q).toBe(key(plain));
+    }
+  });
+});

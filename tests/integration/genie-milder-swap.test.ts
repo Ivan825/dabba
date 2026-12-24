@@ -71,7 +71,8 @@ describe("swap it for something less spicy", () => {
     const { add, items } = await swap("swap it for something less spicy", sameSpicy);
     expect(add.ok).toBe(false);
     expect((add.result as { message: string }).message).toMatch(/less spicy than/);
-    expect(items).toEqual([]);
+    // The swap found no replacement, so the original dish is put back.
+    expect(items).toEqual([spicy]);
   }, 60_000);
 
   it("refuses a milder dish from another restaurant when this one has a milder dish", async () => {

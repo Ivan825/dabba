@@ -437,7 +437,6 @@ describe("words that look like a rule but aren't", () => {
     "a restaurant within 2 km",
     "250 grams paneer",
     "rated above 4",
-    "for 3 people",
     "I don't mind peanuts",
     "no rush",
     "peanut butter toast",
@@ -446,7 +445,8 @@ describe("words that look like a rule but aren't", () => {
   it.each([
     ["pure veg please", { diet: "veg" }],
     ["veg food under 300", { maxTotal: 300, diet: "veg" }],
-    ["under 250 for 2 people", { maxTotal: 250 }],
+    ["under 250 for 2 people", { maxTotal: 250, people: 2 }],
+    ["for 3 people", { people: 3 }],
     ["dairy free please", { avoidAllergens: ["dairy"] }],
   ] as const)("%s still sets its limit", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
 });
@@ -579,5 +579,30 @@ describe("turn control in code", () => {
     expect(followUpNudge({ ...base, stopReason: "end_turn", calls: found, wantsOrder: true, reply: "Which one would you like?" })).toBeUndefined();
     expect(wantsOrder("order a paneer dish")).toBe(true);
     expect(wantsOrder("paneer under 300")).toBe(false);
+  });
+});
+
+import { headcount, swapRequest, writtenScript } from "@/agent/gates";
+
+describe("headcount, script, swaps", () => {
+  it("reads how many the order feeds", () => {
+    expect(headcount("biryani for 4 people")).toBe(4);
+    expect(headcount("dinner for three of us")).toBe(3);
+    expect(headcount("char log ke liye khana")).toBe(4);
+    expect(headcount("family of five")).toBe(5);
+    expect(headcount("2 dosa please")).toBeUndefined();
+  });
+  it("knows the script a message is written in", () => {
+    expect(writtenScript("வேர்க்கடலை வேண்டாம்")?.name).toBe("Tamil");
+    expect(writtenScript("पनीर चाहिए")?.name).toMatch(/Hindi/);
+    expect(writtenScript("paneer chahiye")).toBeUndefined();
+  });
+  it("asks for the reply again in the person's script when it came back in another", () => {
+    const base = { stopReason: "end_turn", calls: [], cartItems: 0, saidYes: false, previewPending: false, onlyLooking: true };
+    const tamil = writtenScript("வேர்க்கடலை வேண்டாம்")!;
+    expect(followUpNudge({ ...base, reply: "Here are some options.", script: tamil })).toMatch(/Tamil/);
+    expect(followUpNudge({ ...base, reply: "இதோ சில விருப்பங்கள்.", script: tamil })).toBeUndefined();
+    expect(swapRequest("swap it for something cheaper")).toBe(true);
+    expect(swapRequest("remove the naan")).toBe(false);
   });
 });

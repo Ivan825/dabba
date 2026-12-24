@@ -2,6 +2,7 @@
  * Decisions Genie's code makes about the conversation, without asking the model:
  * did the person say yes, and what limits did they state. Pure functions, unit-tested.
  */
+import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery } from "@/lib/commerce/catalogue";
 import { normaliseIndic } from "@/lib/hindi";
@@ -92,6 +93,8 @@ export function limitsFromMessage(text: string): SessionLimits {
   // "under ₹300" in a request is read as a cap on the order total (the stricter reading).
   if (filters.max_price != null) out.maxTotal = filters.max_price;
   else if (filters.lift_total) out.liftTotal = true;
+  const people = headcount(text);
+  if (people) out.people = people;
   // "I'm vegetarian today", "jain food": a diet for this conversation, stricter than or equal to the profile.
   const diet = filters.diet ?? (filters.veg_only ? "veg" : undefined);
   if (diet && diet !== "nonveg") out.diet = diet;
@@ -131,6 +134,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.maxEtaMinutes ?? current.maxEtaMinutes;
+  const people = said.people ?? current.people;
   const spiceSaid = said.maxSpice != null || said.minSpice != null;
   const maxSpice = spiceSaid ? said.maxSpice : current.maxSpice;
   const minSpice = spiceSaid ? said.minSpice : current.minSpice;
@@ -141,6 +145,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
     ...(maxEtaMinutes ? { maxEtaMinutes } : {}),
     ...(maxSpice != null ? { maxSpice } : {}),
     ...(minSpice != null ? { minSpice } : {}),
+    ...(people ? { people } : {}),
   };
   const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
   const liftedPrice = said.liftTotal && current.maxTotal ? { from: current.maxTotal } : undefined;
@@ -651,8 +656,11 @@ export function followUpNudge(t: {
   onlyLooking: boolean;
   /** The message asked to order ("order…", "get me…", "I want…"), not only to see. */
   wantsOrder?: boolean;
+  /** The Indian script the person wrote in, if the reply should be in it. */
+  script?: { name: string; re: RegExp };
 }): string | undefined {
   if (t.stopReason === "max_tokens") return "Your reply was cut off. Finish it now in one or two short sentences.";
+  if (t.script && t.reply.trim() && !t.script.re.test(t.reply)) return `The person wrote in ${t.script.name}. Give your answer again, briefly, in ${t.script.name}, in its own script; keep dish and restaurant names as on the menu.`;
   const previewed = t.calls.some((c) => c.name === "preview_order" && c.ok);
   if (t.saidYes && !t.previewPending && t.cartItems > 0 && !previewed && !t.calls.some((c) => c.name === "place_order")) {
     return "The person said yes, but there is no preview for the cart as it is now. Call preview_order and show it; nothing is placed until they confirm that preview.";
@@ -667,3 +675,31 @@ export function followUpNudge(t: {
 
 /** The message asks to order something, not only to see it: "order a dosa", "get me biryani", "I want two", "bhej do". */
 export const wantsOrder = (text: string) => /\b(?:order|get me|i want|i.?ll have|i.?d like|add|book|send|deliver|bhej|mangwa|mangao|chahiye|de do|dila do|place)\b|\b(?:one|two|three|ek|do|teen|\d)\s+[a-z]{3,}/.test(norm(text));
+
+const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6 };
+/** "For 4 people", "for three of us", "char log ke liye", "family of five": how many the order feeds. */
+export function headcount(text: string): number | undefined {
+  const t = norm(text);
+  const m =
+    t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
+    t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
+    t.match(/\bfamily of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/);
+  if (!m) return undefined;
+  const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
+  return n >= 2 && n <= 30 ? n : undefined;
+}
+
+/** A dish taken out in a swap with nothing added in its place goes back: the swap didn't happen. */
+export const swapRequest = (text: string) => /\b(?:swap|instead|replace|change|switch|milder|less spicy|cheaper|faster|something else|another one|badlo|badal)\b/.test(norm(text));
+
+const SCRIPT_NAMES: Record<string, string> = { "hi-IN": "Hindi (Devanagari)", "bn-IN": "Bengali", "pa-IN": "Punjabi (Gurmukhi)", "gu-IN": "Gujarati", "or-IN": "Odia", "ta-IN": "Tamil", "te-IN": "Telugu", "kn-IN": "Kannada", "ml-IN": "Malayalam", "ur-IN": "Urdu", "sat-IN": "Santali (Ol Chiki)", "mni-IN": "Manipuri (Meitei Mayek)" };
+/** The Indian script a message is mostly written in, if any: the reply should be in it too. */
+export function writtenScript(text: string): { lang: string; name: string; re: RegExp } | undefined {
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  if (!letters) return undefined;
+  for (const [re, lang] of SCRIPT_LANG) {
+    const n = (text.match(re) ?? []).length;
+    if (n / letters >= 0.5) return { lang, name: SCRIPT_NAMES[lang] ?? lang, re: new RegExp(re.source) };
+  }
+  return undefined;
+}

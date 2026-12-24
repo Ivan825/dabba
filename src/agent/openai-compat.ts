@@ -64,7 +64,9 @@ async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): 
   const list = providers();
   if (!list.length) throw new CompatError(0, "no OpenAI-compatible provider is configured");
   let last: CompatError | undefined;
-  for (const p of list) {
+  for (const [index, p] of list.entries()) {
+    // With a backup waiting, the first provider gets less time before it's treated as stalled.
+    const limitMs = list.length > 1 && index === 0 ? Number(process.env.LLM_STALL_MS) || 20_000 : Number(process.env.LLM_TIMEOUT_MS) || 60_000;
     for (let attempt = 0; attempt < 2; attempt++) {
       let r: Response;
       try {
@@ -73,7 +75,7 @@ async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal): 
           headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
           body: JSON.stringify(build(p)),
           // Always a time limit, even inside a chat turn that has its own signal: a stalled model must not hold the turn.
-          signal: AbortSignal.any([AbortSignal.timeout(Number(process.env.LLM_TIMEOUT_MS) || 60_000), ...(signal ? [signal] : [])]),
+          signal: AbortSignal.any([AbortSignal.timeout(limitMs), ...(signal ? [signal] : [])]),
         });
       } catch (e) {
         if (signal?.aborted) throw e;

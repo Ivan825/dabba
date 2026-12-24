@@ -372,6 +372,8 @@ export type SessionLimits = {
   minSpice?: number;
   /** "Remove the ₹300 limit", "no budget limit": said in a message, never stored. */
   liftTotal?: boolean;
+  /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
+  people?: number;
 };
 
 export const conversations = pgTable(

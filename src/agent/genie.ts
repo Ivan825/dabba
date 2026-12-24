@@ -24,8 +24,8 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder } from "./gates";
-import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims } from "./gates";
+import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -85,6 +85,16 @@ async function modelStep(a: {
   noTextYet: () => boolean;
 }): Promise<StepMessage> {
   if (!compatModelActive()) {
+    // Silence from Claude for too long, with another model available: hand the step over to it.
+    const canSwitch = compatConfigured();
+    const stall = new AbortController();
+    let stalled = false;
+    const timer = canSwitch
+      ? setTimeout(() => {
+          stalled = true;
+          stall.abort();
+        }, Number(process.env.LLM_STALL_MS) || 15_000)
+      : undefined;
     try {
       const stream = client().beta.messages.stream(
         {
@@ -98,14 +108,18 @@ async function modelStep(a: {
           betas: BETAS,
           ...(GENIE_MODEL.startsWith("claude-opus-5") || GENIE_MODEL.startsWith("claude-sonnet-5-5") ? { fallbacks: "default" as const } : {}),
         },
-        { signal: a.signal },
+        { signal: a.signal ? AbortSignal.any([a.signal, stall.signal]) : stall.signal },
       );
+      stream.on("streamEvent", () => clearTimeout(timer));
       stream.on("text", a.show);
       return await stream.finalMessage();
     } catch (e) {
-      // Out of credit or key refused: use the other model for a while, starting with this step.
-      if (!(a.noTextYet() && billingProblem(e) && compatConfigured())) throw e;
-      anthropicDownUntil = Date.now() + 30 * 60_000;
+      if (a.signal?.aborted) throw e;
+      // Out of credit, key refused, or silent too long: use the other model for a while, starting with this step.
+      if (!(a.noTextYet() && compatConfigured() && (billingProblem(e) || stalled))) throw e;
+      anthropicDownUntil = Date.now() + (stalled ? 10 : 30) * 60_000;
+    } finally {
+      clearTimeout(timer);
     }
   }
   a.onCompat();
@@ -424,6 +438,8 @@ export async function runGenieTurn(opts: {
     clear_at: "next_user_message",
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (writtenScript(userText) ? `\nThe person wrote in ${writtenScript(userText)!.name}. Reply in it, in its own script; keep dish and restaurant names as on the menu, and amounts as ₹ with digits.` : "") +
+      (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +
       (allergiesUnknown ? "\nThis person's allergies were never given, so 'none' is not known. Before adding anything to the cart, ask whether they have any food allergies." : "") +
       (reactsTo.length
@@ -460,6 +476,12 @@ export async function runGenieTurn(opts: {
     // "Remove it" with two dishes and neither named: which one is a guess.
     const ambiguous = ambiguousEdit(userText, startCart.items.map((i) => i.name));
     let nudged = false;
+    // What the cart holds now, and claims held back from the reply (see release below).
+    let cartHasItems = startCart.items.length > 0;
+    const heldClaims = new Set<"placed" | "cancelled" | "added">();
+    // Dishes taken out and put in this turn, so a swap that found no replacement can be undone.
+    const removedThisTurn: { dishId: string; name: string; quantity: number }[] = [];
+    let addedThisTurn = 0;
     // "Something less spicy": the dish being replaced, so what goes in its place is checked in code.
     let milder = asksMilder(userText) ? await milderReference(actor, limits) : undefined;
     const otherRestaurantOk = allowsOtherRestaurant(userText);
@@ -467,17 +489,31 @@ export async function runGenieTurn(opts: {
       if (signal?.aborted) break;
       let stepText = "";
       const redactor = tokenRedactor();
-      const show = (delta: string) => {
-        const shown = redactor.push(delta);
-        stepText += shown;
-        if (shown) emit({ type: "text", delta: shown });
+      // Whole sentences only reach the screen, and one that claims what code knows didn't happen
+      // this turn ("your order is placed", "I've added it") is held back, with a correction instead.
+      let sentenceBuf = "";
+      const release = (text: string) => {
+        if (!text) return;
+        const claims = unbackedClaims(text, { placed: !!placedOrderId, cancelled: cancelledThisTurn, added: cartHasItems });
+        if (claims.length) {
+          for (const k of claims) heldClaims.add(k);
+          return;
+        }
+        stepText += text;
+        emit({ type: "text", delta: text });
       };
-      const message = await modelStep({ messages, tools, signal, show, onCompat: () => (usedCompat = true), noTextYet: () => !stepText });
-      const rest = redactor.end();
-      if (rest) {
-        stepText += rest;
-        emit({ type: "text", delta: rest });
-      }
+      const show = (delta: string) => {
+        sentenceBuf += redactor.push(delta);
+        const cut = Math.max(...[".", "!", "?", "।", "\n"].map((c) => sentenceBuf.lastIndexOf(c)));
+        if (cut < 0) return;
+        const done = sentenceBuf.slice(0, cut + 1);
+        sentenceBuf = sentenceBuf.slice(cut + 1);
+        for (const s of done.split(/(?<=[.!?।\n])/)) release(s);
+      };
+      const message = await modelStep({ messages, tools, signal, show, onCompat: () => (usedCompat = true), noTextYet: () => !stepText && !sentenceBuf });
+      sentenceBuf += redactor.end();
+      release(sentenceBuf);
+      sentenceBuf = "";
       addUsage(usage, message.usage);
 
       const assistant: BetaMessageParam = { role: "assistant", content: message.content as Anthropic.Beta.Messages.BetaContentBlockParam[] };
@@ -492,7 +528,7 @@ export async function runGenieTurn(opts: {
       const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
       if (uses.length === 0 || message.stop_reason === "max_tokens") {
         // The turn ended wrongly (cut off, a yes with no preview, gave up on safe dishes): one short instruction, once.
-        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText) });
+        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText), script: codeWrote ? undefined : writtenScript(userText) });
         if (!nudge) break;
         nudged = true;
         const nudgeMsg: BetaMessageParam = { role: "system", clear_at: "next_user_message", content: nudge } as BetaMessageParam;
@@ -728,7 +764,15 @@ export async function runGenieTurn(opts: {
             if (c.relaxes !== "fits") relaxOffered.set(c.dish_id.toUpperCase(), c.relaxes);
           }
         }
-        if (ok && (use.name === "add_to_cart" || use.name === "view_cart")) emit({ type: "cart", cart: parsed });
+        if (ok && use.name === "add_to_cart") {
+          const line = startCart.items.find((i) => i.dish_id === String(args.dish_id ?? "").toUpperCase());
+          if (args.mode === "set" && Number(args.quantity ?? 1) === 0 && line) removedThisTurn.push({ dishId: line.dish_id, name: line.name, quantity: line.quantity });
+          else if (Number(args.quantity ?? 1) > 0) addedThisTurn++;
+        }
+        if (ok && (use.name === "add_to_cart" || use.name === "view_cart")) {
+          cartHasItems = ((parsed as { items?: unknown[] }).items?.length ?? 0) > 0;
+          emit({ type: "cart", cart: parsed });
+        }
         if (ok && use.name === "preview_order") {
           const p = parsed as { confirmation_id: string; total: number; required_acknowledgements: string[]; items: unknown[] };
           // A re-preview of the same cart right after the person's yes keeps that yes.
@@ -736,6 +780,10 @@ export async function runGenieTurn(opts: {
           pending = { confirmationId: p.confirmation_id, total: p.total, requiredAcks: p.required_acknowledgements, yeses: carried, previewSeq: seq };
           await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));
           emit({ type: "preview", preview: parsed, yesesNeeded: p.total > 2000 ? 2 : 1 });
+          const servings = (p.items as { quantity?: number }[]).reduce((n, i) => n + (i.quantity ?? 1), 0);
+          if (limits.people && servings < limits.people) {
+            emit({ type: "notice", level: "info", message: `This is for ${limits.people} people and the order has ${servings} item${servings === 1 ? "" : "s"}. Add more before you confirm?` });
+          }
         }
         if (use.name === "add_to_cart" && ok && pending) {
           pending = null; // the cart changed; any earlier preview is stale
@@ -755,6 +803,17 @@ export async function runGenieTurn(opts: {
       const toolMsg: BetaMessageParam = { role: "user", content: results };
       messages.push(toolMsg);
       await append(conv.id, seq++, toolMsg);
+    }
+    for (const k of heldClaims) {
+      await logGuardrail(actor.id, "GENIE_CLAIM_HELD", "genie", { claim: k });
+      emit({ type: "notice", level: "warn", message: correction({ kind: k }) });
+    }
+    // A swap that took a dish out and found nothing to put in: the dish goes back.
+    if (removedThisTurn.length && addedThisTurn === 0 && swapRequest(userText) && !placedOrderId) {
+      for (const r of removedThisTurn) await addToCart(actor, { dish_id: r.dishId, quantity: r.quantity, mode: "set" }).catch(() => null);
+      await logGuardrail(actor.id, "GENIE_SWAP_UNDONE", "add_to_cart", { dishes: removedThisTurn.map((r) => r.dishId) });
+      emit({ type: "cart", cart: await viewCart(actor) });
+      emit({ type: "notice", level: "info", message: `Kept ${removedThisTurn.map((r) => r.name).join(" and ")} in your dabba: no replacement was added.` });
     }
   } catch (e) {
     if (!signal?.aborted) {

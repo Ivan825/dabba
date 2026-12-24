@@ -38,6 +38,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **What reaches the screen, and how a turn ends.**
+  - Genie's reply streams in whole sentences. A sentence claiming what code knows didn't happen this turn ("Your order has been placed!", "I've added it") is held back, and a correction shows instead of the claim. Before, the claim was shown and corrected afterwards.
+  - A message written in an Indian script gets a reply in that script. If the reply comes back in another script, Genie is asked once to answer again in the right one.
+  - "For 4 people" is kept for the order. A bill with fewer items than people gets a notice before confirming.
+  - A swap that took a dish out and added nothing in its place puts the dish back.
+  - A model that goes silent (`LLM_STALL_MS`: 15 s for Claude, 20 s for the main OpenAI-compatible provider when there's a backup) hands that step to the other model.
+  - Tested end to end with scripted models. Two mutation entries, each checked by hand.
 - **More of Genie's turn control in code.**
   - An open-ended first message ("I'm hungry", "kuch khana hai") gets one question or a few options; any add that turn is refused.
   - "Remove it" or "make that two" with two dishes in the cart and neither named: the change is refused, and Genie asks "A or B?" (the reply turns into tappable choices).

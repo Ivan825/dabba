@@ -1,4 +1,5 @@
 import { asc, desc, gte, sql } from "drizzle-orm";
+import { sandboxUser } from "@/lib/sandbox";
 import { db, schema } from "@/db";
 import { sha256 } from "@/lib/ids";
 
@@ -57,6 +58,11 @@ export async function verifyAudit(from?: number) {
   return { ok: true as const, entries: rows.length, head: prev };
 }
 
-export async function recentAudit(limit = 100) {
-  return db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.seq)).limit(limit);
+/** Latest entries; `sandboxOnly` keeps those made by sandbox accounts (for the demo staff login). */
+export async function recentAudit(limit = 100, sandboxOnly = false) {
+  const q = db.select().from(schema.auditLog);
+  const scoped = sandboxOnly
+    ? q.where(sql`${schema.auditLog.actorId} in (select ${schema.users.id}::text from ${schema.users} where ${sandboxUser})`)
+    : q;
+  return scoped.orderBy(desc(schema.auditLog.seq)).limit(limit);
 }

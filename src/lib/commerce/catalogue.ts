@@ -1,5 +1,5 @@
 import { db, schema } from "@/db";
-import { soldOutIds } from "./sold-out";
+import { sandboxViewer, soldOutIds } from "./sold-out";
 import { inr } from "@/lib/money";
 import type { Address } from "@/db/schema";
 import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo";
@@ -624,7 +624,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const blocked: { cuisine: string; dessert: boolean; veg: boolean }[] = [];
   // Only exclusions that name food count ("no rush" excludes nothing).
   const excluding = [...new Set(parsed.exclude.filter((w) => foodWords(cat).has(stem(w))))];
-  const soldOut = await soldOutIds();
+  const soldOut = await soldOutIds(sandboxViewer(user as { email?: string }));
   const isExcluded = (d: Dish) => soldOut.has(d.id) || (excluding.length > 0 && hits(excluding, tokens(d.name).map(stem)));
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
@@ -995,7 +995,7 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
   const profile: Profile = { diet: user.diet, allergens: avoid };
   const safe: DishView[] = [];
   const unsafe: (DishView & { why_not: string[] })[] = [];
-  const out = await soldOutIds();
+  const out = await soldOutIds(sandboxViewer(user as { email?: string }));
   const soldOutNames: string[] = [];
   for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
     if (out.has(d.id)) {

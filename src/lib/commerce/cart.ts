@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { assertInStock } from "./sold-out";
+import { assertInStock, sandboxViewer } from "./sold-out";
 import { inr } from "@/lib/money";
 import { db, schema, type Tx } from "@/db";
 import type { CartConstraints, OrderLine } from "@/db/schema";
@@ -245,7 +245,7 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
   const dish = await getDish(input.dish_id);
   const restaurant = await getRestaurant(dish.restaurantId);
   // Removing a sold-out dish is always allowed; adding or raising it isn't.
-  if (!(mode === "set" && qty === 0)) await assertInStock([{ id: dish.id, name: dish.name }]);
+  if (!(mode === "set" && qty === 0)) await assertInStock([{ id: dish.id, name: dish.name }], db, sandboxViewer(actor));
 
   return db.transaction(async (tx) => {
     const cart = await ensureCart(tx, actor.id);

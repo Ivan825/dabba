@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { assertInStock } from "./sold-out";
+import { assertInStock, sandboxViewer } from "./sold-out";
 import { applyPromo } from "./promos";
 import { db, schema } from "@/db";
 import { randomBytes, randomInt } from "node:crypto";
@@ -42,7 +42,7 @@ export async function previewOrder(actor: Actor, input: { promo_code?: string } 
       });
     }
   }
-  await assertInStock(lines.map((l) => ({ id: l.dishId, name: l.name })));
+  await assertInStock(lines.map((l) => ({ id: l.dishId, name: l.name })), db, sandboxViewer(actor));
   const base = totals(lines, restaurant, actor.address);
   const promo = input.promo_code?.trim() ? await applyPromo(actor.id, input.promo_code, base.subtotal) : null;
   const t = promo ? { ...base, total: base.total - promo.discount } : base;
@@ -257,7 +257,7 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
         throw new CommerceError("DISH_UNSAFE", `${l.name} is not safe for this profile.`, "Remove it and preview again.");
       }
     }
-    await assertInStock(lines.map((l) => ({ id: l.dishId, name: l.name })), tx);
+    await assertInStock(lines.map((l) => ({ id: l.dishId, name: l.name })), tx, sandboxViewer(actor));
     const t = totals(lines, restaurant, actor.address);
     // A code used on another order since this preview no longer applies.
     if (c.promoCode) await applyPromo(actor.id, c.promoCode, c.subtotal, tx);

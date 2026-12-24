@@ -246,6 +246,13 @@
       "when": 1798113855081,
       "tag": "0034_exotic_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798117408396,
+      "tag": "0035_cool_viper",
+      "breakpoints": true
     }
   ]
 }

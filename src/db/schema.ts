@@ -767,12 +767,14 @@ export const soldOut = pgTable(
   "sold_out",
   {
     dishId: text("dish_id")
-      .primaryKey()
+      .notNull()
       .references(() => dishes.id, { onDelete: "cascade" }),
+    /** Marked by the public demo's sandboxed partner: only sandbox shoppers see it (src/lib/sandbox.ts). */
+    sandbox: boolean("sandbox").notNull().default(false),
     restaurantId: text("restaurant_id").notNull(),
     until: timestamp("until", { withTimezone: true }).notNull(),
     byUserId: uuid("by_user_id"),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("sold_out_restaurant_idx").on(t.restaurantId)],
+  (t) => [primaryKey({ columns: [t.dishId, t.sandbox] }), index("sold_out_restaurant_idx").on(t.restaurantId)],
 );

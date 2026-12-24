@@ -61,6 +61,16 @@ export const DEMO_USERS: {
 ];
 export const DEMO_PASSWORD = "twiggy-demo-2026";
 
+/**
+ * Demo staff, partner and rider logins for the other dabba apps. They are sandboxed
+ * (src/lib/sandbox.ts): they see and act only on demo, guest and eval accounts, never real sign-ups.
+ */
+export const ROLE_USERS: { email: string; name: string; role: "staff" | "partner" | "rider" }[] = [
+  { email: "ops@twiggy.test", name: "Ops (demo support)", role: "staff" },
+  { email: "partner@twiggy.test", name: "Partner (demo kitchen)", role: "partner" },
+  { email: "rider@twiggy.test", name: "Rider (demo, Bengaluru)", role: "rider" },
+];
+
 async function main() {
   const restaurants = read<RawRestaurant[]>("restaurants.json");
   const dishes = read<RawDish[]>("dishes.json");
@@ -153,6 +163,16 @@ async function main() {
         address: defaultAddress(u.city, u.locality),
       })
       .onConflictDoNothing();
+  }
+
+  // The demo partner runs the first open Bengaluru restaurant, near Asha, so the whole loop can be tried.
+  const partnerOf = restaurantRows.filter((r) => r.city === "Bengaluru" && r.isOpen).map((r) => r.id).sort()[0];
+  for (const s of ROLE_USERS) {
+    const restaurant = s.role === "partner" ? partnerOf : null;
+    await db
+      .insert(schema.users)
+      .values({ email: s.email, name: s.name, passwordHash, diet: "nonveg", allergens: [], allergiesConfirmed: true, defaultBudget: 500, address: defaultAddress("Bengaluru", "Koramangala"), role: s.role, partnerRestaurantId: restaurant })
+      .onConflictDoUpdate({ target: schema.users.email, set: { role: s.role, partnerRestaurantId: restaurant } });
   }
 
   await seedDemoHistory(dishRows, restaurantRows);

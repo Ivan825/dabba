@@ -15,8 +15,11 @@ export async function SiteNav({ active }: { active?: string }) {
   // rather than push the account buttons off the edge.
   const compact = (await currentLang()) !== "en";
   const waiting = actor && !actor.delegation ? await waitingApprovals(actor).catch(() => []) : [];
+  // Staff, partner and rider accounts get their own app first in the nav.
+  const roleLink = actor?.role === "staff" ? { href: "/admin", label: "Support" } : actor?.role === "partner" ? { href: "/partner", label: "Kitchen" } : actor?.role === "rider" ? { href: "/rider", label: "Deliveries" } : null;
   const links = actor
     ? [
+        ...(roleLink ? [roleLink] : []),
         { href: "/app", label: t("genie") },
         { href: "/browse", label: t("browse") },
         { href: "/orders", label: t("orders") },

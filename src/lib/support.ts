@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { isSandboxEmail, isSandboxed, sandboxUser } from "@/lib/sandbox";
 import { db, schema } from "@/db";
 import { audit } from "@/lib/audit";
 import { CommerceError } from "@/lib/commerce/errors";
@@ -55,13 +56,23 @@ function requireStaff(staff: Actor) {
   if (staff.role !== "staff" || staff.delegation) throw new CommerceError("FORBIDDEN", "Staff only.");
 }
 
+/** A ticket a (possibly sandboxed) staff member may work on: sandboxed staff only see sandbox people's. */
+async function staffTicket(staff: Actor, id: string) {
+  const t = await ticketFor(id);
+  if (isSandboxed(staff)) {
+    const [u] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, t.userId));
+    if (!isSandboxEmail(u?.email)) throw new CommerceError("NOT_FOUND", "No such request.");
+  }
+  return t;
+}
+
 export async function queue(staff: Actor, status: "open" | "answered" | "closed" = "open") {
   requireStaff(staff);
   const rows = await db
     .select({ t: schema.supportTickets, name: schema.users.name })
     .from(schema.supportTickets)
     .innerJoin(schema.users, eq(schema.users.id, schema.supportTickets.userId))
-    .where(eq(schema.supportTickets.status, status))
+    .where(isSandboxed(staff) ? and(eq(schema.supportTickets.status, status), sandboxUser) : eq(schema.supportTickets.status, status))
     .orderBy(status === "open" ? schema.supportTickets.updatedAt : desc(schema.supportTickets.updatedAt))
     .limit(50);
   // Staff see a first name only, not the email or address.
@@ -70,7 +81,7 @@ export async function queue(staff: Actor, status: "open" | "answered" | "closed"
 
 export async function staffReply(staff: Actor, id: string, body: string, close = false) {
   requireStaff(staff);
-  const t = await ticketFor(id);
+  const t = await staffTicket(staff, id);
   const text = clean(body, 2000);
   if (!text) throw new CommerceError("INVALID_INPUT", "Write a reply.");
   await db
@@ -82,7 +93,7 @@ export async function staffReply(staff: Actor, id: string, body: string, close =
 
 export async function staffClose(staff: Actor, id: string) {
   requireStaff(staff);
-  await ticketFor(id);
+  await staffTicket(staff, id);
   await db.update(schema.supportTickets).set({ status: "closed", updatedAt: new Date() }).where(eq(schema.supportTickets.id, id));
   await audit({ actorId: staff.id, actorRole: "staff", action: "ticket.close", target: id });
 }
@@ -90,7 +101,7 @@ export async function staffClose(staff: Actor, id: string) {
 /** Cancel the ticket's order for the customer (only while it can still be cancelled). */
 export async function staffCancelOrder(staff: Actor, id: string, reason: string) {
   requireStaff(staff);
-  const t = await ticketFor(id);
+  const t = await staffTicket(staff, id);
   if (!t.orderId) throw new CommerceError("INVALID_INPUT", "This request isn't about an order.");
   const customer = await loadActor(t.userId);
   if (!customer) throw new CommerceError("NOT_FOUND", "The customer's account is gone.");
@@ -100,14 +111,16 @@ export async function staffCancelOrder(staff: Actor, id: string, reason: string)
   return result;
 }
 
-/** The console's headline figures: orders and rule blocks in the last 24 hours, open requests. */
-export async function dayFigures(now = new Date()) {
+/** The console's headline figures: orders and rule blocks in the last 24 hours, open requests (sandbox people only for sandboxed staff). */
+export async function dayFigures(staff: Actor, now = new Date()) {
+  requireStaff(staff);
   const since = new Date(now.getTime() - 86_400_000);
   const count = sql<number>`count(*)::int`;
+  const sb = isSandboxed(staff);
   const [[orders], [blocks], [open]] = await Promise.all([
-    db.select({ n: count }).from(schema.orders).where(gte(schema.orders.placedAt, since)),
-    db.select({ n: count }).from(schema.guardrailEvents).where(gte(schema.guardrailEvents.at, since)),
-    db.select({ n: count }).from(schema.supportTickets).where(eq(schema.supportTickets.status, "open")),
+    db.select({ n: count }).from(schema.orders).innerJoin(schema.users, eq(schema.users.id, schema.orders.userId)).where(sb ? and(gte(schema.orders.placedAt, since), sandboxUser) : gte(schema.orders.placedAt, since)),
+    db.select({ n: count }).from(schema.guardrailEvents).innerJoin(schema.users, eq(schema.users.id, schema.guardrailEvents.userId)).where(sb ? and(gte(schema.guardrailEvents.at, since), sandboxUser) : gte(schema.guardrailEvents.at, since)),
+    db.select({ n: count }).from(schema.supportTickets).innerJoin(schema.users, eq(schema.users.id, schema.supportTickets.userId)).where(sb ? and(eq(schema.supportTickets.status, "open"), sandboxUser) : eq(schema.supportTickets.status, "open")),
   ]);
-  return { orders, blocks, open };
+  return { orders, blocks, open, sandboxed: sb };
 }

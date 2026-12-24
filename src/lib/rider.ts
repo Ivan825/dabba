@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { isSandboxEmail, isSandboxed, sandboxUser } from "@/lib/sandbox";
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { audit } from "@/lib/audit";
@@ -20,12 +21,15 @@ function requireRider(actor: Actor) {
 export async function riderDeliveries(actor: Actor, now = new Date()) {
   requireRider(actor);
   const cat = await loadCatalogue();
-  const rows = await db
-    .select()
-    .from(schema.orders)
-    .where(gte(schema.orders.placedAt, new Date(now.getTime() - 3 * 3_600_000)))
-    .orderBy(desc(schema.orders.placedAt))
-    .limit(200);
+  const rows = (
+    await db
+      .select({ o: schema.orders })
+      .from(schema.orders)
+      .innerJoin(schema.users, eq(schema.users.id, schema.orders.userId))
+      .where(and(gte(schema.orders.placedAt, new Date(now.getTime() - 3 * 3_600_000)), isSandboxed(actor) ? sandboxUser : undefined))
+      .orderBy(desc(schema.orders.placedAt))
+      .limit(200)
+  ).map((r) => r.o);
   return rows
     .filter((o) => o.status !== "CANCELLED" && o.address.city === actor.address.city && !o.handedOverAt)
     .map((o) => {
@@ -54,8 +58,10 @@ export async function riderDeliveries(actor: Actor, now = new Date()) {
 /** Take a delivery; only one rider gets it. */
 export async function takeDelivery(actor: Actor, orderId: string) {
   requireRider(actor);
-  const [o] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId));
-  if (!o || o.address.city !== actor.address.city || o.status === "CANCELLED") throw new CommerceError("NOT_FOUND", "No such delivery in your city.");
+  const [row] = await db.select({ o: schema.orders, email: schema.users.email }).from(schema.orders).innerJoin(schema.users, eq(schema.users.id, schema.orders.userId)).where(eq(schema.orders.id, orderId));
+  const o = row?.o;
+  // The demo rider only ever touches sandbox people's orders.
+  if (!o || o.address.city !== actor.address.city || o.status === "CANCELLED" || (isSandboxed(actor) && !isSandboxEmail(row.email))) throw new CommerceError("NOT_FOUND", "No such delivery in your city.");
   const taken = await db
     .update(schema.orders)
     .set({ riderId: actor.id })

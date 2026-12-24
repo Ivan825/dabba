@@ -179,6 +179,11 @@ pnpm evals       # end-to-end evals over the 40 sample intents (needs ANTHROPIC_
 | `rohan@twiggy.test` | `twiggy-demo-2026` | Non-veg, shellfish allergy, Mumbai (Bandra West), budget ₹800 |
 | `meera@twiggy.test` | `twiggy-demo-2026` | Jain, gluten-free, Delhi (Hauz Khas), budget ₹400 |
 | `kabir@twiggy.test` | `twiggy-demo-2026` | Eggetarian, Pune (Koregaon Park), budget ₹600 |
+| `ops@twiggy.test` | `twiggy-demo-2026` | **Support staff** → `/admin`: help requests, cancel an order, audit log |
+| `partner@twiggy.test` | `twiggy-demo-2026` | **Restaurant partner** (a Bengaluru kitchen, R001) → `/partner`: today's orders, sold-out switches; also `partner_*` MCP tools with its own token |
+| `rider@twiggy.test` | `twiggy-demo-2026` | **Rider** (Bengaluru) → `/rider`: take a delivery, hand over with the customer's code |
+
+The staff, partner and rider logins are **sandboxed**: they see and act only on demo, guest and eval accounts (emails ending in `twiggy.test`), never on real sign-ups, and the demo partner's sold-out marks are seen only by those accounts. To try the whole loop, order from R001 as `asha@twiggy.test`, ask for help on the order, then answer it as `ops@`, see it on `partner@`'s board, and deliver it as `rider@` using the code on Asha's order page.
 
 MCP tokens: sign in → **Connect AI** → *Create token*, or `POST /api/eval/token` as above. Tokens are shown once and stored only as SHA-256 hashes.
 
@@ -303,7 +308,7 @@ Data model, request flow and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). W
 
 ## Limitations
 
-- Orders, payments and riders are simulated; nothing is charged or delivered. Staff, partner and rider roles are set in the database; no public demo accounts exist for them.
+- Orders, payments and riders are simulated; nothing is charged or delivered. Staff, partner and rider roles are set in the database; the public demo logins for them are sandboxed to demo, guest and eval accounts.
 - Not built, because they need the owner's accounts: Google sign-in (OAuth client), email verification and password reset (an email provider), web push with every tab closed (VAPID keys).
 - Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent, but it cannot detect one the data does not list.
 - Rate limits are shared through Postgres (fixed windows); if the database is unreachable they fall back to each server's own memory rather than refusing everyone.

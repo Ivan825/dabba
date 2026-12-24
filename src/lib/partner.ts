@@ -1,4 +1,5 @@
 import { and, desc, eq, gte } from "drizzle-orm";
+import { isSandboxed, sandboxUser } from "@/lib/sandbox";
 import { db, schema } from "@/db";
 import { audit } from "@/lib/audit";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
@@ -23,7 +24,7 @@ export async function partnerOrders(actor: Actor, now = new Date()) {
     .select({ o: schema.orders, name: schema.users.name })
     .from(schema.orders)
     .innerJoin(schema.users, eq(schema.users.id, schema.orders.userId))
-    .where(and(eq(schema.orders.restaurantId, rid), gte(schema.orders.placedAt, new Date(now.getTime() - 86_400_000))))
+    .where(and(eq(schema.orders.restaurantId, rid), gte(schema.orders.placedAt, new Date(now.getTime() - 86_400_000)), isSandboxed(actor) ? sandboxUser : undefined))
     .orderBy(desc(schema.orders.placedAt))
     .limit(50);
   return rows.map(({ o, name }) => {
@@ -45,7 +46,7 @@ export async function partnerMenu(actor: Actor) {
   const cat = await loadCatalogue();
   const r = cat.restaurants.get(rid);
   if (!r) throw new CommerceError("NOT_FOUND", "Your restaurant isn't in the catalogue.");
-  const out = await soldOutIds(true);
+  const out = await soldOutIds(isSandboxed(actor), true);
   return {
     restaurant: { restaurant_id: r.id, name: r.name, city: r.city, cuisine: r.cuisine },
     dishes: (cat.dishesByRestaurant.get(rid) ?? []).map((d) => ({ dish_id: d.id, name: d.name, price: d.price, veg_type: d.vegType, allergens: d.allergens, sold_out: out.has(d.id) })),
@@ -54,7 +55,7 @@ export async function partnerMenu(actor: Actor) {
 
 export async function partnerSetSoldOut(actor: Actor, dishId: string, soldOut: boolean) {
   const rid = restaurantOf(actor);
-  const result = await setSoldOut(rid, dishId, soldOut, actor.id);
+  const result = await setSoldOut(rid, dishId, soldOut, actor.id, { sandbox: isSandboxed(actor) });
   await audit({ actorId: actor.id, actorRole: actor.delegation ? `partner via ${actor.delegation.label}` : "partner", action: soldOut ? "dish.sold_out" : "dish.back_in_stock", target: result.dish_id, detail: { restaurant: rid } });
   return result;
 }

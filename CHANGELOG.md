@@ -58,6 +58,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Sandboxed demo logins for the other apps:** `ops@twiggy.test` (support console), `partner@twiggy.test` (kitchen board for R001 in Bengaluru) and `rider@twiggy.test` (Bengaluru), all with the demo password. Each gets its app first in the nav.
+  - They see and act only on sandbox people, meaning demo, guest and eval accounts (emails ending in `twiggy.test`): tickets, orders, deliveries, figures and audit entries. Real sign-ups are invisible to them, and acting on a real person's ticket or order returns "not found".
+  - The demo partner's sold-out marks are stored with a sandbox flag (migration 0035, primary key now dish + sandbox), so only sandbox shoppers see them, in search, menus, cart, preview and placing. A role given to a real email by the owner is not sandboxed.
+  - Tested end to end.
 - **Rider view with handover codes.**
   - A rider account (`role = 'rider'`) sees, at `/rider`, deliveries in its city that are cooking or on the road, with trip progress, refreshing every 15 s. It shows the drop area only, never the street address or the customer's name.
   - "Take this delivery" is first come, first served: one rider only, enforced with a conditional update.

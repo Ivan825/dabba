@@ -8,14 +8,14 @@
  */
 export type Block =
   | { type: "text"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown }
+  | { type: "tool_use"; id: string; name: string; input: unknown; compat_extra?: unknown }
   | { type: "tool_result"; tool_use_id: string; content?: unknown; is_error?: boolean }
   | { type: string; [k: string]: unknown };
 export type Msg = { role: "user" | "assistant" | "system"; content: string | Block[] };
 export type Tool = { name: string; description?: string; input_schema: unknown };
 type ChatMsg =
   | { role: "system" | "user"; content: string }
-  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string } }[] }
+  | { role: "assistant"; content: string | null; tool_calls?: { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown }[] }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export const COMPAT = () => ({
@@ -33,7 +33,14 @@ const asText = (c: unknown): string =>
  * kept (on Anthropic it is "cleared at the next user message"), and it joins the system prompt as
  * one leading system message: some APIs (Gemini's among them) take instructions only there.
  */
-export function toChat(system: string, messages: readonly Msg[]): ChatMsg[] {
+/**
+ * Gemini 3 attaches a "thought signature" to each tool call and refuses the next request unless it
+ * comes back with the call. It is kept on the tool_use block (compat_extra) and sent back here. A call
+ * without one (made by Claude, or written by code) gets Google's documented placeholder.
+ */
+const SIGNATURE_PLACEHOLDER = { google: { thought_signature: "skip_thought_signature_validator" } };
+
+export function toChat(system: string, messages: readonly Msg[], opts: { gemini?: boolean } = {}): ChatMsg[] {
   const lastSystem = messages.map((m) => m.role).lastIndexOf("system");
   const context = lastSystem >= 0 ? asText(messages[lastSystem].content) : "";
   const out: ChatMsg[] = [{ role: "system", content: context ? `${system}\n\n## This turn\n${context}` : system }];
@@ -44,7 +51,10 @@ export function toChat(system: string, messages: readonly Msg[]): ChatMsg[] {
       const text = blocks.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("");
       const calls = blocks
         .filter((b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use")
-        .map((b) => ({ id: b.id, type: "function" as const, function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } }));
+        .map((b) => {
+          const extra = b.compat_extra ?? (opts.gemini ? SIGNATURE_PLACEHOLDER : undefined);
+          return { id: b.id, type: "function" as const, function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) }, ...(extra ? { extra_content: extra } : {}) };
+        });
       out.push({ role: "assistant", content: text || null, ...(calls.length ? { tool_calls: calls } : {}) });
       return;
     }
@@ -102,7 +112,7 @@ export async function compatComplete(args: { system: string; messages: readonly 
     headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
     body: JSON.stringify({
       model,
-      messages: toChat(args.system, args.messages),
+      messages: toChat(args.system, args.messages, { gemini: baseUrl.includes("generativelanguage.googleapis.com") }),
       ...(args.tools.length ? { tools: args.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: plainSchema(t.input_schema) } })) } : {}),
       max_tokens: args.maxTokens ?? 4000,
     }),
@@ -110,7 +120,7 @@ export async function compatComplete(args: { system: string; messages: readonly 
   });
   if (!r.ok) throw new Error(`model API ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const j = (await r.json()) as {
-    choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[];
+    choices?: { finish_reason?: string; message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string }; extra_content?: unknown }[] } }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const choice = j.choices?.[0];
@@ -123,7 +133,7 @@ export async function compatComplete(args: { system: string; messages: readonly 
     } catch {
       input = {};
     }
-    content.push({ type: "tool_use", id: c.id || `call_${Date.now()}_${i}`, name: c.function?.name ?? "", input });
+    content.push({ type: "tool_use", id: c.id || `call_${Date.now()}_${i}`, name: c.function?.name ?? "", input, ...(c.extra_content ? { compat_extra: c.extra_content } : {}) });
   }
   const hasTools = content.some((b) => b.type === "tool_use");
   return {
@@ -131,4 +141,13 @@ export async function compatComplete(args: { system: string; messages: readonly 
     stop_reason: hasTools ? "tool_use" : choice?.finish_reason === "length" ? "max_tokens" : "end_turn",
     usage: { input_tokens: j.usage?.prompt_tokens ?? 0, output_tokens: j.usage?.completion_tokens ?? 0 },
   };
+}
+
+/** The same history for Anthropic, without the fields only the OpenAI-compatible model reads. */
+export function forAnthropic<T>(messages: T[]): T[] {
+  return messages.map((m) => {
+    const c = (m as { content?: unknown }).content;
+    if (!Array.isArray(c) || !c.some((b) => b && typeof b === "object" && "compat_extra" in b)) return m;
+    return { ...m, content: c.map((b) => (b && typeof b === "object" && "compat_extra" in b ? (({ compat_extra: _x, ...rest }) => (void _x, rest))(b as Record<string, unknown>) : b)) };
+  });
 }

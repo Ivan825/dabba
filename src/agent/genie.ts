@@ -5,7 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
-import { compatComplete, compatConfigured, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
+import { compatComplete, compatConfigured, forAnthropic, type Msg as CompatMsg, type Tool as CompatTool } from "./openai-compat";
 import { normaliseIndic } from "@/lib/hindi";
 import { ENGLISH_NAME, translate, type Lang } from "@/lib/i18n/dictionary";
 import { inr } from "@/lib/money";
@@ -92,7 +92,7 @@ async function modelStep(a: {
           max_tokens: 8000,
           system: GENIE_SYSTEM,
           tools: a.tools,
-          messages: a.messages,
+          messages: forAnthropic(a.messages),
           cache_control: { type: "ephemeral" },
           output_config: { effort: EFFORT },
           betas: BETAS,

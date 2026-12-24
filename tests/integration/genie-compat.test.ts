@@ -26,7 +26,7 @@ beforeAll(async () => {
       const hasResult = body.messages.some((m: { role: string }) => m.role === "tool");
       const message = hasResult
         ? { role: "assistant", content: "I found paneer dishes under ₹300 for you." }
-        : { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "search_restaurants", arguments: JSON.stringify({ query: "paneer", max_price: 300, limit: 3 }) } }] };
+        : { role: "assistant", content: null, tool_calls: [{ id: "call_1", type: "function", function: { name: "search_restaurants", arguments: JSON.stringify({ query: "paneer", max_price: 300, limit: 3 }) }, extra_content: { google: { thought_signature: "SIG-1" } } }] };
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ choices: [{ finish_reason: hasResult ? "stop" : "tool_calls", message }], usage: { prompt_tokens: 100, completion_tokens: 20 } }));
     });
@@ -64,5 +64,7 @@ describe("Genie on an OpenAI-compatible model", () => {
     // The model saw the 8 tools, and the tool result came back as a tool message.
     expect(seen[0].body.tools?.length).toBe(8);
     expect(seen.at(-1)!.body.messages.some((m) => m.role === "tool" && m.tool_call_id === "call_1")).toBe(true);
+    // The tool call's signature (Gemini 3 needs it) went back with the call on the next request.
+    expect(JSON.stringify(seen.at(-1)!.body.messages)).toContain("SIG-1");
   }, 60_000);
 });

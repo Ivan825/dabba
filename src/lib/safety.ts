@@ -108,6 +108,35 @@ export const RECOGNISED_UNCHECKABLE = ["fish", "sesame", "mustard", "celery", "s
 
 const TASTE_NOT_ALLERGY = /^(?:(?:not |less |no |non |mild |very |too |extra |kam |zyada )*(?:too |very |so )?(?:spicy|spice|spiciness|teekha|tikha|hot|chilli hot|oily|oil|sweet|salty|sour|bland)(?: food)?|mild|mildly spicy)$/;
 
+/** Edit distance with swaps counted once ("diary" → "dairy" is 1): optimal string alignment. */
+export function typoDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  return d[a.length][b.length];
+}
+
+/**
+ * A misspelled allergen ("penuts", "diary", "shelfish", "glutten", "eggz", "wallnuts"): the alias
+ * words within 1 edit (2 for words of 7+ letters). If it could be more than one allergen, all of
+ * them: a wrongly hidden dish is cheap, a wrongly shown one is not.
+ */
+function typoAllergens(word: string): string[] {
+  if (!/^[a-z]{4,15}$/.test(word)) return [];
+  const max = word.length >= 7 ? 2 : 1;
+  const out = new Set<string>();
+  for (const [alias, codes] of Object.entries(ALLERGEN_ALIASES)) {
+    if (alias.length < 4 || Math.abs(alias.length - word.length) > max) continue;
+    if (typoDistance(word, alias) <= max) codes.forEach((c) => out.add(c));
+  }
+  return [...out];
+}
+
 /** Normalise free-text allergens ("Peanuts", "nuts", "soya") to dataset codes. Unknown words are kept. */
 export function normaliseAllergens(input: readonly string[] | undefined | null): string[] {
   const out = new Set<string>();
@@ -117,7 +146,9 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
     // A taste ("not too spicy", "less oily") is a preference, not an allergy: it doesn't belong here.
     if (TASTE_NOT_ALLERGY.test(key)) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
+    const typo = mapped ? [] : typoAllergens(key);
     if (mapped) mapped.forEach((a) => out.add(a));
+    else if (typo.length) typo.forEach((a) => out.add(a));
     else out.add(key.replace(/ /g, "_"));
   }
   return [...out].sort();

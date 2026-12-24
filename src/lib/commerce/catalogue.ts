@@ -6,7 +6,7 @@ import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo"
 import { clockNow } from "@/lib/clock";
 import { readDeadline } from "@/lib/deadline";
 import { normaliseIndic } from "@/lib/hindi";
-import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, typoDistance, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
 export const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
@@ -194,6 +194,16 @@ export function deadlineFit(etaMinutes: number, limit?: number): { slack_minutes
   return { slack_minutes: slack, deadline_fit: slack < Math.max(5, Math.ceil(limit / 6)) ? "tight" : "comfortable" };
 }
 
+const ALLERGY_WORDS = ["allergic", "allergy", "allergies", "intolerant", "intolerance"] as const;
+/** "alergic", "allergik", "allegic", "alergy", "alergies", "intolerent" → the word meant. */
+export function fixAllergyWords(text: string): string {
+  return text.replace(/\b(?:al|el|in)[a-z]{4,10}\b/g, (w) => {
+    if ((ALLERGY_WORDS as readonly string[]).includes(w)) return w;
+    const best = ALLERGY_WORDS.map((a) => [a, typoDistance(w, a)] as const).sort((x, y) => x[1] - y[1])[0];
+    return best[1] > 0 && best[1] <= 2 && w[0] === best[0][0] ? best[0] : w;
+  });
+}
+
 // ─── Allergy lists ───────────────────────────────────────────────────────────
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
 const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
@@ -244,7 +254,7 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     });
   };
   // After the word: "allergic to A, B and C", "allergies: A, B", "allergy to A and B".
-  take(new RegExp(String.raw`\b(?:allergic\s+to|allerg(?:y|ies)\s+(?:to|of)|allergies\s*:|allergy\s*:|intolerant\s+to)\s+(${LIST})${LIST_END}`, "g"), (m) => {
+  take(new RegExp(String.raw`\b(?:allergic\s+to|allerg(?:y|ies)\s+(?:to|of)|allergies\s*:|allergy\s*:|intolerant\s+to|sensitive\s+to|(?:i\s+)?(?:have\s+)?(?:a\s+)?(?:problem|issue|issues|trouble)\s+with|react(?:s)?\s+(?:badly\s+)?to)\s+(${LIST})${LIST_END}`, "g"), (m) => {
     const got = splitList(m[1]).flatMap((w) => asAllergens(w, true));
     allergens.push(...got);
     return got.length > 0;
@@ -258,6 +268,12 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     allergens.push(...got);
     return got.length > 0;
   });
+  // "peanuts are a problem for me", "dairy doesn't agree with me", "keep nuts out": allergens only.
+  take(new RegExp(String.raw`\b(${LIST})\s+(?:is|are|s)\s+(?:a\s+)?(?:problem|issue|no go|no-go)(?:\s+for\s+(?:me|us|him|her))?\b|\b(${LIST})\s+(?:doesn.?t|does not|don.?t|do not)\s+agree\s+with\s+me\b|\bkeep\s+(${LIST})\s+out\b`, "g"), (m) => {
+    const got = splitList(m[1] ?? m[2] ?? m[3]).flatMap((w) => asAllergens(w, false));
+    allergens.push(...got);
+    return got.length > 0;
+  });
   // Hinglish order: "mujhe allergy hai A aur B se", "allergy hai A, B".
   take(new RegExp(String.raw`\ballerg(?:y|ies)\s+(?:hai|h|he|hain)\s+(${LIST})(?:\s+(?:se|ki|ka|ko))?${LIST_END}`, "g"), (m) => {
     const got = splitList(m[1]).flatMap((w) => asAllergens(w, true));
@@ -267,7 +283,7 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   // Negated lists: "no A or B", "without A and B", "I can't eat A or B", "stay away from A and B",
   // "I hate A & B", "nothing with A or B", "anything but A or B". Allergens are read; other foods
   // become exclusions, never search words.
-  take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina|(?:i\s+)?(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|stand|touch)(?:\s+any)?|(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)|i\s+(?:hate|dislike|detest|can.?t stand)|nothing\s+with|but\s+not|except|anything\s+(?:but|except)|other\s+than|apart\s+from)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
+  take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina|(?:i\s+)?(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|stand|touch|do)(?:\s+any)?|(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)|i\s+(?:hate|dislike|detest|can.?t stand)|nothing\s+with|but\s+not|except|anything\s+(?:but|except)|other\s+than|apart\s+from)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
     let any = false;
     for (const w of splitList(m[1])) {
       const got = asAllergens(w, false);
@@ -300,7 +316,7 @@ const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|k
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
 /** A cap word, then the amount: "under 300", "not more than 300", "at most 300", "my limit is 300", "keep it 300". */
 const CAP_BEFORE = new RegExp(
-  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?|around|approx(?:imately)?\.?|about|roughly|lagbhag|takriban)\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
+  String.raw`\b(?:under|below|less than|within|upto|up to|max(?:imum)?(?:\s+of)?|budget(?:\s+(?:of|is))?|(?:can |will )?(?:spend|pay)(?: up to)?|not more than|no more than|not over|no over|at most|at the most|(?:my\s+)?limit(?:\s+(?:is|of))?|keep it(?:\s+(?:under|to|at|within))?|cap(?:\s+it)?(?:\s+at)?|around|approx(?:imately)?\.?|about|roughly|lagbhag|takriban|(?:set|change|update|make|raise|lower|increase|reduce|bump|move|put)\s+(?:my|the|our)\s+(?:limit|budget|cap|max)\s+(?:to|at)|(?:my\s+|the\s+)?(?:limit|budget|cap)\s+is\s+now|new\s+(?:limit|budget)(?:\s+is)?|budget\s+(?:hai|h|rakho|rakhna))\s*${CURRENCY}\s*(\d{2,5})\b` + NOT_MONEY,
   "gi",
 );
 /** The amount, then the cap word: "300 max", "300 or less", "300 tops", "300 ke andar", "300 se zyada nahi". */
@@ -313,7 +329,7 @@ const CAP_SIGN = /(?:₹|\brs\.?\s*)(\d{2,5})\b/gi;
 const CAP_RUPEE_WORD = /\b(\d{2,5})\s*(?:rs\b\.?|rupees?\b|rupaye\b|rupay\b|rupiya\b|bucks\b|inr\b)/gi;
 /** The amount first, then what it is: "300 is my limit", "300 is my hard stop", "300 is all I have", "sirf 300 hai mere paas". */
 const CAP_STATED = new RegExp(
-  String.raw`\b(\d{2,5})\s*${CURRENCY}\s+is\s+(?:my|the|our)\s+(?:hard\s+|absolute\s+|max\s+|maximum\s+|total\s+)?(?:limit|stop|max|maximum|budget|cap|ceiling)\b|\b(\d{2,5})\s*${CURRENCY}\s+is\s+all\s+(?:i|we)\s+(?:have|got|can spend)\b|\bi\s+(?:only\s+)?have\s+(?:only\s+|just\s+)?${CURRENCY}\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|people|persons|ppl|items?|plates?))|\b(?:sirf|bas|only)\s+${CURRENCY}\s*(\d{2,5})\s*${CURRENCY}\s*(?:hai|hain|h)\b|\bmere\s+paas\s+(?:sirf\s+|bas\s+)?${CURRENCY}\s*(\d{2,5})\b`,
+  String.raw`\b(\d{2,5})\s*${CURRENCY}\s+is\s+(?:my|the|our)\s+(?:hard\s+|absolute\s+|max\s+|maximum\s+|total\s+)?(?:limit|stop|max|maximum|budget|cap|ceiling)\b|\b(\d{2,5})\s*${CURRENCY}\s+is\s+all\s+(?:i|we)\s+(?:have|got|can spend)\b|\bi(?:'?ve|\s+have)?\s+(?:only\s+|just\s+)?got\s+(?:only\s+|just\s+)?${CURRENCY}\s*(\d{2,5})\b(?:\s+to\s+spend)?|\bi\s+(?:only\s+)?have\s+(?:only\s+|just\s+)?${CURRENCY}\s*(\d{2,5})\b(?!\s*(?:min|mins|minutes|people|persons|ppl|items?|plates?))|\b(?:sirf|bas|only)\s+${CURRENCY}\s*(\d{2,5})\s*${CURRENCY}\s*(?:hai|hain|h)\b|\bmere\s+paas\s+(?:sirf\s+|bas\s+)?${CURRENCY}\s*(\d{2,5})\b`,
   "gi",
 );
 /** A bare amount right after a correction ("… sorry, I meant 200"): counts only when a cap was already stated. */
@@ -384,6 +400,9 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // "Prawns make my throat swell", "kathal se gala band ho jata hai", "doctor ne baingan mana kiya":
   // a reaction or a doctor's rule names a food to avoid as surely as "allergic to" does. Read first,
   // so "spicy food gives me acidity" is never taken as a request for spicy food.
+  // Misspelled allergy words ("alergic", "allergik", "alergy", "intolerent") read as meant, so
+  // the readers below see them; misspelled foods are handled in normaliseAllergens.
+  text = fixAllergyWords(text);
   // Lists and denials first ("allergic to peanuts, milk and eggs", "peanut aur doodh se allergy",
   // "no peanut allergy"): the single-item readers would keep only one item of a list.
   const listed = readAllergyLists(text);
@@ -418,7 +437,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:extra|very|super|really) (?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\bbahut (?:teekha|tikha|teekhi)\b/, () => {
     filters.min_spice ??= 5;
   });
-  take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery)\b/, () => {
+  take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery|chatpata|chatpati|chatpate|masaledar)\b/, () => {
     filters.min_spice ??= 4;
   });
   // "I used to be vegetarian", "is it veg?", "is this vegan": a past or a question, not a rule.
@@ -475,7 +494,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   for (const re of [
     // Ways of ruling a food out that name the food after them. Non-allergen words here become
     // exclusions ("I can't eat chicken"), like "no chicken".
-    new RegExp(String.raw`\b(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|want|put|add|include|use|give|send|like|need)\s+(?:any\s+|in\s+any\s+|me\s+)?([a-z_ ]{3,20}?)` + END, "g"),
+    new RegExp(String.raw`\b(?:can.?t|cannot|can not|don.?t|do not|must not|mustn.?t|should not|shouldn.?t|never|won.?t|unable to)\s+(?:eat|have|take|tolerate|digest|consume|handle|want|put|add|include|use|give|send|like|need|do)\s+(?:any\s+|in\s+any\s+|me\s+)?([a-z_ ]{3,20}?)` + END, "g"),
     // "I hate peanuts", "I can't stand egg": the strict reading of a food someone rejects is to keep it out.
     new RegExp(String.raw`\bi\s+(?:hate|dislike|detest|can.?t stand)\s+([a-z_ ]{3,20}?)` + END, "g"),
     new RegExp(String.raw`\b(?:stay|keep|steer)\s+(?:away|clear)\s+(?:from|of)\s+([a-z_ ]{3,20}?)` + END, "g"),

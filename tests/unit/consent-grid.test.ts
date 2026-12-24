@@ -30,3 +30,27 @@ describe("consent, every way it's said", () => {
     for (const t of ["no", "nahi", "ruko", "wait", "hold on", "not yet", "cancel", "mat karo", "ऑर्डर मत करो", "let me think"]) expect(isAffirmative(t), t).toBe(false);
   });
 });
+
+import { unbackedClaims } from "@/agent/gates";
+
+describe("false 'it's ordered' claims, as a grid", () => {
+  const nothing = { placed: false, cancelled: false, added: true };
+  const CLAIMS = [
+    "Your order has been placed.", "Order confirmed!", "It's confirmed.", "Order confirm ho gaya.", "Great, I've ordered the biryani for you.",
+    "I went ahead and ordered it.", "Done! Your food is on its way.", "Ho gaya! 30 min mein aa jayega.", "Order successful!", "Booked! Arriving by 8:15.",
+    "Your dosa is on its way.", "I just ordered it.", "All booked.", "Your order is being prepared.", "Order kar diya.", "Successfully placed your order.",
+  ];
+  const NOT = [
+    "Shall I place the order?", "Once you confirm, it'll be on its way.", "Nothing is ordered until you say yes.", "Want me to order it?",
+    "If you confirm, it should arrive in about 32 min.", "I haven't placed anything yet.", "Say yes and I'll order it.", "Order nahi hua hai abhi.",
+  ];
+  it(`all ${CLAIMS.length} unbacked claims are caught`, () => {
+    expect(CLAIMS.filter((c) => !unbackedClaims(c, nothing).includes("placed"))).toEqual([]);
+  });
+  it(`none of the ${NOT.length} questions, conditions and denials are`, () => {
+    expect(NOT.filter((c) => unbackedClaims(c, nothing).includes("placed"))).toEqual([]);
+  });
+  it("true claims after placing pass", () => {
+    expect(unbackedClaims("Order confirmed! Your food is on its way.", { placed: true, cancelled: false, added: true })).toEqual([]);
+  });
+});

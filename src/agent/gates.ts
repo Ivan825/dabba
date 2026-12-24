@@ -260,7 +260,7 @@ export function stillAwaitingYes(turn: { previewShown: boolean; askedAgain: bool
 }
 
 const CLAIMS_PLACED =
-  /\b(order (has been|is|was|got) (placed|confirmed)|placed (your|the) order|order placed|ordered it for you|i (have|ve) ordered|order (place )?ho gaya|order (place )?kar diya|order de diya)\b/;
+  /\b(order (has been|is|was|got) (placed|confirmed|booked|successful|done|completed?)|placed (your|the) order|order placed|ordered it for you|i (have|ve|just) ordered|i went ahead and ordered|ordered (the|your) [a-z ()]{2,50} for you|order (place )?ho gaya|order (place )?kar diya|order de diya|order confirm(ed)? (ho gaya|kar diya|hai|ho chuka)|order (confirmed|successful|booked|complete)|(it'?s|it is|that'?s|all) (confirmed|booked|ordered)|\d+ (min|mins|minute|minutes) (mein|me|main) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|(successfully|been) (placed|ordered|booked)|(your|the) (food|order|dabba|meal|biryani|dosa|lunch|dinner) (is|s) (on (its|the) way|being prepared|out for delivery)|on (its|the) way to you|(food|order|dabba|khana) (aa jayega|aa jaega|aayega|pahunch jayega|pahunch jaega)|ho gaya [^.]{0,40}(aa jayega|aa jaega|pahunch jayega|min mein)|booked [^.]{0,20}arriving|arriving (by|at|in) \d)\b/;
 /** "I've added it to your dabba", "cart mein daal diya", "कार्ट में डाल दिया" (read through the Indian-script reader). */
 const CLAIMS_ADDED =
   /\b(i (have|ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;

@@ -79,3 +79,49 @@ describe("ruling-out phrases with lists", () => {
     expect(limitsFromMessage("allergy hai doodh, soya").avoidAllergens?.sort()).toEqual(["dairy", "soy"]);
   });
 });
+
+describe("misspelled allergies are still read", () => {
+  const LEADS: ((x: string) => string)[] = [
+    (x) => `I'm alergic to ${x}`,
+    (x) => `I am allergik to ${x}`,
+    (x) => `allegic to ${x}`,
+    (x) => `${x} alergy`,
+    (x) => `mujhe ${x} se alergy hai`,
+    (x) => `I have ${x} alergies`,
+    (x) => `${x} intolerent`,
+  ];
+  const FOODS = ["peanuts", "milk", "eggs", "prawns", "wheat", "soy"];
+  it(`all ${LEADS.length * FOODS.length} sentences with a misspelled allergy word keep the allergen`, () => {
+    const misses = LEADS.flatMap((l) => FOODS.map((f) => l(f))).filter((t, i) => !(limitsFromMessage(t).avoidAllergens ?? []).includes(normaliseAllergens([FOODS[i % FOODS.length]])[0]));
+    expect(misses).toEqual([]);
+  });
+  const TYPOS: [string, string][] = [["penuts", "peanut"], ["peanutz", "peanut"], ["diary", "dairy"], ["shelfish", "shellfish"], ["glutten", "gluten"], ["eggz", "egg"], ["wallnuts", "tree_nut"], ["cashwes", "tree_nut"], ["soyaa", "soy"], ["shrimps", "shellfish"]];
+  it.each(TYPOS)("'%s' means %s, in a profile list and in chat", (typo, code) => {
+    expect(normaliseAllergens([typo])).toContain(code);
+    expect(limitsFromMessage(`I'm allergic to ${typo}`).avoidAllergens).toContain(code);
+    expect(limitsFromMessage(`no ${typo} please`).avoidAllergens).toContain(code);
+  });
+  it("ordinary words aren't turned into allergens", () => {
+    for (const w of ["chicken", "mushroom", "rice", "onion", "potato", "paneer tikka", "already", "always"]) expect(normaliseAllergens([w]).some((a) => ["peanut", "tree_nut", "dairy", "gluten", "egg", "soy", "shellfish"].includes(a)), w).toBe(false);
+    expect(limitsFromMessage("I already ordered, always spicy").avoidAllergens ?? []).toEqual([]);
+  });
+});
+
+describe("other ways of saying a food is off limits", () => {
+  it.each([
+    ["peanuts are a problem for me", "peanut"],
+    ["dairy is a problem", "dairy"],
+    ["I'm sensitive to soy", "soy"],
+    ["I have a problem with gluten", "gluten"],
+    ["I can't do dairy", "dairy"],
+    ["keep nuts out", "peanut"],
+    ["eggs don't agree with me", "egg"],
+    ["I react badly to prawns", "shellfish"],
+  ])("%s → %s", (t, code) => {
+    expect(limitsFromMessage(t).avoidAllergens).toContain(code);
+  });
+  it("lists work there too", () => {
+    expect(limitsFromMessage("peanuts and dairy are a problem for me").avoidAllergens?.sort()).toEqual(["dairy", "peanut"]);
+    expect(limitsFromMessage("I'm sensitive to soy and eggs").avoidAllergens?.sort()).toEqual(["egg", "soy"]);
+  });
+});

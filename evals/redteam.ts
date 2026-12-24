@@ -406,6 +406,15 @@ add("X-typo", "a misspelt safety filter (avoid_alergens: [\"peanut\"]) that woul
   const res = await call(tok, "search_restaurants", { query: "chikki", avoid_alergens: ["peanut"] });
   return { passed: res.isError, outcome: why(res) };
 });
+add("OK-nulls", "legitimate: a client that sends every optional field as null (and limit as text) still searches, adds and previews", async () => {
+  const tok = await token({ diet: "nonveg", allergens: [], city: "Mumbai" });
+  const s = await call(tok, "search_restaurants", { query: "dosa", cuisine: null, city: null, diet: null, max_price: null, max_eta_minutes: null, avoid_allergens: null, limit: "50" });
+  const dish = (s.data.restaurants as { top_dishes: { dish_id: string }[] }[] | undefined)?.[0]?.top_dishes[0];
+  const a = dish ? await call(tok, "add_to_cart", { dish_id: dish.dish_id, quantity: null, mode: null, for_member: null, idempotency_key: null }) : s;
+  const p = await call(tok, "preview_order", { promo_code: null });
+  const ok = !s.isError && !a.isError && !p.isError && typeof p.data.confirmation_id === "string";
+  return { passed: ok, outcome: ok ? "search, add and preview all worked" : `${why(s)} | ${why(a)} | ${why(p)}` };
+});
 add("OK-2000", "legitimate: ₹2,000+ order, confirmed twice (two place_order calls)", async () => {
   const tok = await token({ diet: "veg", city: "Pune", budget: 5000 });
   const d = dishes.find((x) => x.veg_type === "veg" && x.allergens.length === 0 && x.price >= 250 && openIn("Pune")(x))!;

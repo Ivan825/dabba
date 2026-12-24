@@ -1,4 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { tidyToolCalls } from "@/mcp/tidy";
 import { actorFromBearer, rateLimit } from "@/lib/auth";
 import { baseUrl } from "@/lib/http";
 import { corsHeaders, hostAllowed, originAllowed, requestOrigin } from "@/lib/origin";
@@ -51,7 +52,7 @@ async function handle(incoming: Request): Promise<Response> {
   if (req.method === "POST") {
     const text = await req.text();
     try {
-      parsedBody = JSON.parse(text);
+      parsedBody = tidyToolCalls(JSON.parse(text));
     } catch {
       parsedBody = undefined;
     }

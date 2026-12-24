@@ -5,6 +5,15 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A misspelled allergy was ignored completely.** "I'm alergic to dairy" returned 32 dairy dishes, and "penuts" in a profile matched nothing.
+  - Misspelled allergy words (alergic, allergik, allegic, alergy, alergies, intolerent) are read as meant.
+  - Misspelled allergens (penuts, diary, shelfish, glutten, eggz, wallnuts, cashwes…) map to the allergen within one edit, or two for longer words, with a swap counted once. If a typo could mean two allergens, both are avoided. Ordinary words ("already", "chicken", "rice") are never turned into allergens.
+  - New wordings are read: "peanuts are a problem for me", "I'm sensitive to soy", "I have a problem with gluten", "I can't do dairy", "keep nuts out", "eggs don't agree with me", "I react badly to prawns".
+  - Grid: 7 misspelled allergy words × 6 foods, plus 10 misspelled allergens read in profiles, "allergic to" and "no …".
+- **MCP clients that send every optional field as null were refused on every call.** Null values are now dropped before the strict argument check, so a missing required field is still refused. A text limit ("50") is read and capped at 20. A new red-team legitimate flow replays search, add and preview with all-null fields.
+- **Many false "it's ordered" replies weren't caught:** "Order confirmed!", "It's confirmed", "Order confirm ho gaya", "I went ahead and ordered it", "Done! Your food is on its way", "30 min mein aa jayega", "Order successful!", "Booked! Arriving by 8:15". They are now held back and corrected. Questions, conditions and denials ("Once you confirm, it'll be on its way") are left alone. Claim grid: 16 claims caught, 8 non-claims passed.
+- **Budget changes with a bare number:** "set my limit to 400", "change my budget to 400", "my limit is now 400", "I've only got 400 to spend" and "budget hai 400" now cap. "Kuch chatpata" is read as a spice wish, not a dish.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **"I can't eat eggs or peanuts" kept only egg, and searched for "peanuts".** The list reader only started after "no / without / avoid". It now also starts after "I can't eat / have / tolerate / digest", "I don't eat", "stay or keep away from", "I hate", "I can't stand", "nothing with", "but not", "except", "anything but" and "other than", with and / or / , / & / aur.
   - Other foods in such a list become exclusions, never search words. The Hinglish order "mujhe allergy hai anda aur moongphali se" is read too.
   - Hinglish filler ("mujhe") can never be taken as a food someone is allergic to.

@@ -66,3 +66,12 @@ describe("negated and number-first limits", () => {
     for (const t of ["don't add more than 10 pieces", "nothing over 30 min", "not more than 12 people", "I have only 3 people"]) expect(limitsFromMessage(t).maxTotal, t).toBeUndefined();
   });
 });
+
+describe("changing the budget with a bare number", () => {
+  it.each(["set my limit to 400", "change my budget to 400", "update the limit to 400", "raise my budget to 400", "my limit is now 400", "new budget 400", "I've only got 400 to spend", "I only got 400", "budget hai 400", "budget 400 rakho"])("%s → ₹400", (t) => {
+    expect(limitsFromMessage(t).maxTotal).toBe(400);
+  });
+  it("'kuch chatpata' is a spice wish, not a dish", () => {
+    expect(limitsFromMessage("kuch chatpata").minSpice).toBeGreaterThanOrEqual(3);
+  });
+});

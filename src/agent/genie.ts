@@ -27,8 +27,8 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, unbackedClaims, type ClaimKind } from "./gates";
-import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, unbackedClaims, type ClaimKind } from "./gates";
+import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
@@ -178,6 +178,8 @@ async function loadConversation(actor: Actor, conversationId?: string) {
     }
   }
   const [c] = await db.insert(schema.conversations).values({ userId: actor.id }).returning();
+  // A new chat starts from the profile: rules said in an earlier chat don't carry over to an empty cart.
+  if (!actor.delegation) await clearStaleCartRules(actor);
   return { conv: c, messages: [] as BetaMessageParam[], nextSeq: 0 };
 }
 
@@ -402,6 +404,14 @@ export async function runGenieTurn(opts: {
     emit({ type: "notice", level: "info", message: "A spoken yes doesn't place orders. Tap “Yes, place it” or type yes." });
   }
   turn.countedYes = saidYes;
+  // "I'm not allergic to gluten, I was just asking": a chat-only allergy is taken back by the
+  // person's own words (never the model's); profile allergies stay until changed on the Profile page.
+  const takenBack = retractedAllergens(userText).filter((a) => (conv.limits?.avoidAllergens ?? []).includes(a) && !normaliseAllergens(actor.allergens).includes(a));
+  if (takenBack.length) {
+    conv.limits = { ...conv.limits, avoidAllergens: (conv.limits?.avoidAllergens ?? []).filter((a) => !takenBack.includes(a)) };
+    await forgetChatAllergens(actor, takenBack);
+    emit({ type: "notice", level: "info", message: `Okay: ${takenBack.join(", ").replace(/_/g, " ")} is no longer avoided in this chat. Your profile is unchanged.` });
+  }
   const applied = applyMessageLimits(conv.limits ?? {}, limitsFromTurn(userText, lastReply));
   const limits = applied.limits;
   if (applied.liftedPrice) {
@@ -727,7 +737,9 @@ export async function runGenieTurn(opts: {
           // The number the person said for this dish ("10 paneer biryanis") is the number added.
           const asked = Number(args.quantity ?? 1);
           if (asked > 0) {
-            const said = await statedQuantityOf(String(args.dish_id ?? ""), userText);
+            // A dish picked without its name ("2 of those", "pehla wala, do") takes the count said, when it's the only add.
+            const onlyAdd = message.content.filter((b) => b.type === "tool_use" && (b as { name: string }).name === "add_to_cart").length === 1;
+            const said = (await statedQuantityOf(String(args.dish_id ?? ""), userText)) ?? (onlyAdd ? pickedCount(userText) : undefined);
             if (said && said !== asked) {
               await guard(actor.id, "GENIE_QUANTITY_FROM_PERSON", "add_to_cart", { dish_id: args.dish_id, model_quantity: asked, said });
               args.quantity = said;

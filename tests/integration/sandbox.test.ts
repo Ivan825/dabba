@@ -46,12 +46,12 @@ describe("the public demo's staff, partner and rider logins are sandboxed", () =
     }
     const realTicket = (await openTicket(real, { subject: "real", body: "help" })).ticket_id;
     const guestTicket = (await openTicket(guest, { subject: "guest", body: "help" })).ticket_id;
-    const seen = (await queue(demoStaff)).map((t) => t.id);
+    const seen = (await queue(demoStaff, "open", 10_000)).map((t) => t.id);
     expect(seen).toContain(guestTicket);
     expect(seen).not.toContain(realTicket);
     await expect(staffReply(demoStaff, realTicket, "hi")).rejects.toThrow(/No such request/);
     await staffReply(demoStaff, guestTicket, "hi");
-    expect((await queue(realStaff)).map((t) => t.id)).toContain(realTicket);
+    expect((await queue(realStaff, "open", 10_000)).map((t) => t.id)).toContain(realTicket);
     expect((await dayFigures(demoStaff)).sandboxed).toBe(true);
     expect((await dayFigures(realStaff)).sandboxed).toBe(false);
 

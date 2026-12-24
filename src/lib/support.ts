@@ -66,7 +66,7 @@ async function staffTicket(staff: Actor, id: string) {
   return t;
 }
 
-export async function queue(staff: Actor, status: "open" | "answered" | "closed" = "open") {
+export async function queue(staff: Actor, status: "open" | "answered" | "closed" = "open", limit = 50) {
   requireStaff(staff);
   const rows = await db
     .select({ t: schema.supportTickets, name: schema.users.name })
@@ -74,7 +74,7 @@ export async function queue(staff: Actor, status: "open" | "answered" | "closed"
     .innerJoin(schema.users, eq(schema.users.id, schema.supportTickets.userId))
     .where(isSandboxed(staff) ? and(eq(schema.supportTickets.status, status), sandboxUser) : eq(schema.supportTickets.status, status))
     .orderBy(status === "open" ? schema.supportTickets.updatedAt : desc(schema.supportTickets.updatedAt))
-    .limit(50);
+    .limit(limit);
   // Staff see a first name only, not the email or address.
   return rows.map(({ t, name }) => ({ ...t, customer: name.split(" ")[0] }));
 }

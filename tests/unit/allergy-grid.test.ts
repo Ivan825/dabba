@@ -144,3 +144,23 @@ describe("denials never become allergies", () => {
     expect(limitsFromMessage("not allergic to anything except shellfish").avoidAllergens).toEqual(["shellfish"]);
   });
 });
+
+import { retractedAllergens } from "@/agent/gates";
+
+describe("label questions and taking an allergy back", () => {
+  it.each(["is the butter naan gluten free?", "kya ye gluten free hai?", "is the dal makhani dairy free?", "are these nut free?", "is it egg free?", "does this come gluten-free?"])("%s adds no allergy", (t) => {
+    expect(limitsFromMessage(t).avoidAllergens ?? []).toEqual([]);
+  });
+  it("asking for gluten-free food is still a filter", () => {
+    expect(limitsFromMessage("is there anything gluten free?").avoidAllergens).toContain("gluten");
+    expect(limitsFromMessage("gluten free biryani please").avoidAllergens).toContain("gluten");
+  });
+  it.each([
+    ["I'm not allergic to gluten, I was just asking", ["gluten"]],
+    ["not allergic to dairy just curious", ["dairy"]],
+    ["eggs are fine for me", ["egg"]],
+    ["mujhe gluten se allergy nahi", ["gluten"]],
+  ])("%s takes back %j", (t, want) => {
+    expect(retractedAllergens(t)).toEqual(want);
+  });
+});

@@ -5,6 +5,17 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A yes that repeats the amount or waves the warning through wasn't counted.** "Yes, ₹2,401 is fine", "confirm ₹2,401", "haan 2401 theek hai", "yes, over budget is fine", "place it anyway", "Yes, continue" were all asked again, at exactly the over-budget and above-₹2,000 steps.
+  - With a preview open, its own total and approval phrases ("anyway", "the extra is fine", "over budget chalega") are taken out before the yes check.
+  - Any other number still makes it an edit ("yes, 1500 is fine" isn't a yes), and "but", "wait" and "no" still block.
+  - Consent grid: 12 yeses that count, 7 lookalikes that don't.
+- **A question about a dish's label became an allergy that outlived the chat.** "Is the butter naan gluten free?", "kya ye gluten free hai?" and "are these nut free?" added the allergen, voided the preview and blocked the dish asked about.
+  - They are now questions answered from the label. "Is there anything gluten free?" still filters.
+  - A chat-only allergy can be taken back in the person's own words ("I'm not allergic to gluten, I was just asking", "eggs are fine for me", "gluten se allergy nahi"); profile allergies never are.
+  - A new Genie chat with an empty cart starts from the profile, without rules from an earlier chat.
+- **Switching the delivery address after a preview kept the old address.** Any switch now voids the open preview (the cart version moves), so the person previews again for the new address instead of the food going to the old one.
+- **"2 of those", "add the first one, 2 of them" and "pehla wala, do"** set the quantity in code for the one dish added that turn.
+- Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Every MCP refusal threw in SDK clients that had listed the tools, Genie included.** Since earlier today, refusals carried `structuredContent`, which the official client checks against the tool's *success* schema once `listTools` has run. So "unsafe dish", "closed restaurant", "stale confirmation" and the ₹2,000 `SECOND_CONFIRMATION_REQUIRED` step-up surfaced as a `-32602` schema error, and Genie's turn ended in "Something went wrong".
   - Refusals are back to `isError` plus a JSON text body (`error`, `message`, `remedy`), as `docs/DECISIONS.md` §5 decided, with the same object in `_meta["dabba/error"]`.
   - A new test calls every tool after `listTools` and checks each refusal arrives as a refusal.

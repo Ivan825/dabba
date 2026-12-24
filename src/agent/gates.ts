@@ -240,8 +240,26 @@ export function isExplicitPlace(text: string): boolean {
  * … "want something milder?") a bare "yes" answers that question, not the order; "place it"
  * still names the order and counts.
  */
+/**
+ * A yes to a preview often repeats its amount or waves the warning through: "Yes, ₹2,401 is fine",
+ * "confirm 2401", "haan 2401 theek hai", "yes, over budget is fine", "place it anyway". With a
+ * preview open, the preview's own total and these approval phrases are taken out before the yes
+ * check. Any other number still makes it an edit, and "but", "wait" and "no" still block it.
+ */
+export function previewYesText(text: string, total: number | undefined): string {
+  let t = text;
+  if (total != null) {
+    const n = String(total);
+    const withCommas = total.toLocaleString("en-IN");
+    const amt = new RegExp(String.raw`(?:₹|rs\.?|inr)?\s*(?:${n}|${withCommas.replace(/,/g, ",?")})(?:\s*(?:rs|rupees?|rupaye))?(?:\s+(?:is|total|ka bill|wala bill))?(?:\s+(?:fine|ok|okay|good|alright|theek hai|thik hai|theek|chalega))?\b`, "gi");
+    t = t.replace(amt, " ");
+  }
+  t = t.replace(/\b(?:(?:the\s+)?(?:extra|total|amount|price|bill)\s+(?:is\s+)?(?:fine|ok|okay|good|alright)|(?:going\s+)?over\s+(?:the\s+)?budget\s+(?:is\s+)?(?:fine|ok|okay|alright)|over\s+budget\s+(?:chalega|theek hai)|anyway|anyways|continue|proceed|chalega)\b/gi, " ");
+  return t.replace(/\s*,\s*(?=,|$)/g, "").replace(/\s+/g, " ").trim() || text;
+}
+
 export function yesConfirmsPreview(
-  pending: (Pick<PendingConfirmation, "awaitingYes"> & Partial<Pick<PendingConfirmation, "confirmationId">>) | null,
+  pending: (Pick<PendingConfirmation, "awaitingYes"> & Partial<Pick<PendingConfirmation, "confirmationId" | "total">>) | null,
   text: string,
   opts: { voice?: boolean; confirms?: string } = {},
 ): boolean {
@@ -250,7 +268,7 @@ export function yesConfirmsPreview(
   // A tap on a preview's own Yes button names that preview: an old screen or another tab
   // can't confirm a different preview that is pending now.
   if (opts.confirms !== undefined && opts.confirms !== pending?.confirmationId) return false;
-  if (!pending || !isAffirmative(text)) return false;
+  if (!pending || !isAffirmative(previewYesText(text, pending.total))) return false;
   return pending.awaitingYes !== false || isExplicitPlace(text);
 }
 
@@ -485,6 +503,23 @@ export function statedQuantity(message: string, dishName: string): number | unde
     } else if (score === best.score && n !== best.n) tie = true;
   }
   return best && !tie ? best.n : undefined;
+}
+
+const PICK_COUNT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5 };
+/**
+ * A count for a dish picked from what was shown, without naming it: "2 of those", "add the first
+ * one, 2 of them", "pehla wala, do", "the second one x3". Used for the one dish added this turn.
+ */
+export function pickedCount(message: string): number | undefined {
+  const t = norm(message);
+  const m =
+    t.match(/\b(\d{1,2}|one|two|three|four|five|six)\s+(?:of\s+)?(?:those|these|them|that one|this one)\b/) ??
+    t.match(/\b(?:first|second|third|last|top|pehla|pehli|doosra|doosri|dusra|teesra|that|this)\s+(?:one|wala|wali|dish)?\s*,?\s*(?:x\s*)?(\d{1,2}|two|three|four|five|six|do|teen|char|chaar|paanch)\b(?:\s+(?:of\s+them|plates?|pieces?))?$/) ??
+    t.match(/\b(?:first|second|third|last|top|pehla|doosra|teesra)\s+(?:one|wala|wali)\s+(\d{1,2}|ek|do|teen|char)\s+(?:kar\s+do|de\s+do|bhejo|chahiye)\b/);
+  const w = m?.[1];
+  if (!w) return undefined;
+  const n = PICK_COUNT[w] ?? Number(w);
+  return n >= 1 && n <= 20 ? n : undefined;
 }
 
 /** Allergies said in this message that the profile already has (all of them, or none: a new one is news). */
@@ -837,6 +872,21 @@ export function unsavedPerson(text: string, household: readonly { name: string }
   if (!who) return undefined;
   const saved = household.map((h) => norm(h.name));
   return saved.some((n) => n === who || n.includes(who) || who.includes(n)) ? undefined : who;
+}
+
+/**
+ * "I'm not allergic to gluten, I was just asking", "gluten is fine for me": the person takes back
+ * an allergy said earlier in this chat. Only chat-only allergies can be taken back this way (the
+ * caller checks against the profile); a profile allergy changes only on the Profile page.
+ */
+export function retractedAllergens(text: string): string[] {
+  const t = norm(text);
+  const out: string[] = [];
+  for (const m of t.matchAll(/\b(?:i'?m|i am|am)?\s*not\s+(?:actually\s+|really\s+)?allergic\s+to\s+([a-z ]{3,40}?)(?=\s+(?:i|just|only|was|it|but|so)\b|$)|\b([a-z]{3,15})\s+(?:is|s|are)\s+(?:fine|ok|okay|alright)\s+for\s+me\b|\b(?:mujhe\s+)?([a-z]{3,15})\s+se\s+allergy\s+nahi\b/g)) {
+    const w = (m[1] ?? m[2] ?? m[3]).trim();
+    out.push(...normaliseAllergens(w.split(/\s+(?:and|or|aur)\s+|,\s*/)));
+  }
+  return [...new Set(out)];
 }
 
 /** Hindi function words people type in Latin letters ("mujhe kuch teekha chahiye", "kya ye veg hai"). */

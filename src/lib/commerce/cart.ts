@@ -94,6 +94,31 @@ export async function setCartPriceCap(actor: Actor, cap: number | null) {
  * placed: an assistant that searched "no peanuts" can't then add a peanut dish by id because it
  * left avoid_allergens off add_to_cart. Only tightens; never touches the price cap.
  */
+/**
+ * The person took back an allergy said earlier in chat ("not allergic to gluten, just asking"):
+ * drop it from the cart's own rules. Profile allergies are never removed here.
+ */
+export async function forgetChatAllergens(actor: Actor, allergens: readonly string[]) {
+  const profile = new Set(normaliseAllergens(actor.allergens));
+  const drop = new Set(normaliseAllergens([...allergens]).filter((a) => !profile.has(a)));
+  if (!drop.size) return [];
+  const [cart] = await db.select().from(schema.carts).where(eq(schema.carts.userId, actor.id));
+  const before = cart?.constraints?.avoidAllergens ?? [];
+  const dropped = before.filter((a) => drop.has(a));
+  if (dropped.length) await db.update(schema.carts).set({ constraints: { ...cart!.constraints, avoidAllergens: before.filter((a) => !drop.has(a)) } }).where(eq(schema.carts.userId, actor.id));
+  return dropped;
+}
+
+/** A new Genie chat with an empty cart starts from the profile alone: rules said in an earlier chat don't linger. */
+export async function clearStaleCartRules(actor: Actor) {
+  const [cart] = await db.select().from(schema.carts).where(eq(schema.carts.userId, actor.id));
+  if (!cart || !cart.constraints || !Object.keys(cart.constraints).length) return false;
+  const items = await db.select({ id: schema.cartItems.dishId }).from(schema.cartItems).where(eq(schema.cartItems.userId, actor.id)).limit(1);
+  if (items.length) return false;
+  await db.update(schema.carts).set({ constraints: {}, version: cart.version + 1 }).where(eq(schema.carts.userId, actor.id));
+  return true;
+}
+
 export async function rememberSearchLimits(actor: Actor, stated: { avoid_allergens?: string[]; diet?: Diet; veg_only?: boolean }): Promise<boolean> {
   const diet = stated.veg_only ? stricterDiet("veg", stated.diet) : stated.diet;
   if (!stated.avoid_allergens?.length && !diet) return false;

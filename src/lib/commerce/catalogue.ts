@@ -204,6 +204,11 @@ export function fixAllergyWords(text: string): string {
   });
 }
 
+const LABEL_QUESTION = new RegExp(
+  String.raw`\b(?:is|are|does|do|kya)\s+(?:it|this|that|these|those|they|ye|yeh|wo|woh|the\s+[a-z ]{2,40}?|my\s+[a-z ]{2,30}?|your\s+[a-z ]{2,30}?)\s+(?:come\s+|get\s+made\s+|made\s+|be\s+made\s+|cooked\s+)?(?:also\s+|really\s+|completely\s+|fully\s+)?[a-z_]{3,12}[- ]free\b(?:\s+(?:hai|h|hain))?(?:\s+kya)?\s*\?|\bkya\s+(?:ye|yeh|wo|woh|the\s+[a-z ]{2,40}?)\s+[a-z_]{3,12}[- ]free\s+(?:hai|h|hain)\b`,
+  "g",
+);
+
 // ─── Allergy lists ───────────────────────────────────────────────────────────
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
 const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
@@ -408,6 +413,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // Misspelled allergy words ("alergic", "allergik", "alergy", "intolerent") read as meant, so
   // the readers below see them; misspelled foods are handled in normaliseAllergens.
   text = fixAllergyWords(text);
+  // "Is the butter naan gluten free?", "kya ye gluten free hai?", "are these nut free?": a question
+  // about a dish's label, answered from the label. It is not an allergy ("is there anything gluten
+  // free?" asks for a filter, and still gets one).
+  text = text.replace(LABEL_QUESTION, " ");
   // Lists and denials first ("allergic to peanuts, milk and eggs", "peanut aur doodh se allergy",
   // "no peanut allergy"): the single-item readers would keep only one item of a list.
   const listed = readAllergyLists(text);

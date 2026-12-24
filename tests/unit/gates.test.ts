@@ -719,3 +719,21 @@ describe("ordering for someone not saved", () => {
     expect(unsavedPerson("food for 4 people", [])).toBeUndefined();
   });
 });
+
+import { pickedCount } from "@/agent/gates";
+
+describe("a count for a dish picked without its name", () => {
+  it.each([
+    ["2 of those", 2],
+    ["add the first one, 2 of them", 2],
+    ["pehla wala, do", 2],
+    ["the second one x3", 3],
+    ["three of these please", 3],
+    ["pehla wala do kar do", 2],
+  ])("%s → %i", (t, n) => {
+    expect(pickedCount(t)).toBe(n);
+  });
+  it.each(["show me those", "the first one looks good", "do you have the second one", "2 people"])("%s → none", (t) => {
+    expect(pickedCount(t)).toBeUndefined();
+  });
+});

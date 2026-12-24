@@ -47,7 +47,7 @@ describe("support", () => {
     const { ticket_id } = await openTicket(customer, { subject: "Wrong address", body: "Please cancel", order_id: order.order_id });
 
     await expect(queue(customer)).rejects.toThrow(/Staff only/);
-    const q = await queue(staff);
+    const q = await queue(staff, "open", 10_000);
     const t = q.find((x) => x.id === ticket_id)!;
     expect(t.customer).toBe("Nia");
     expect(JSON.stringify(t)).not.toContain(customer.email);

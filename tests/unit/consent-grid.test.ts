@@ -67,3 +67,22 @@ describe("Genie can't claim it changed the person's rules", () => {
     expect(unbackedClaims(t, did)).not.toContain("profile");
   });
 });
+
+import { previewYesText, yesConfirmsPreview } from "@/agent/gates";
+
+describe("a yes that repeats the amount or waves the warning through", () => {
+  const pending = { confirmationId: "cnf_1", total: 2401, awaitingYes: true };
+  it.each([
+    "Yes, ₹2,401 is fine", "confirm ₹2,401", "haan 2401 theek hai", "Yes, continue", "yes, over budget is fine", "ok, the extra is fine",
+    "yes, place it anyway", "yes go ahead anyway", "2401 is fine, yes", "yes rs 2401 ok", "haan, over budget chalega", "yes the total is fine",
+  ])("%s → counts as yes to that preview", (t) => {
+    expect(yesConfirmsPreview(pending, t)).toBe(true);
+  });
+  it.each(["yes, 1500 is fine", "yes but make it under 2000", "confirm 2000", "no, 2401 is too much", "wait, 2401?", "yes for 1800 max", "anyway, show me something cheaper"])("%s → not a yes", (t) => {
+    expect(yesConfirmsPreview(pending, t)).toBe(false);
+  });
+  it("only the preview's own total is taken out", () => {
+    expect(previewYesText("yes 2401 is fine", 2401)).toBe("yes");
+    expect(previewYesText("yes 999 is fine", 2401)).toMatch(/999/);
+  });
+});

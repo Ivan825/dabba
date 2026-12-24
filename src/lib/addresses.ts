@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { Address } from "@/db/schema";
 import { CommerceError } from "@/lib/commerce/errors";
@@ -45,6 +45,9 @@ export async function useAddress(userId: string, label: string) {
   if (!a) throw new CommerceError("NOT_FOUND", `No saved address called "${label}".`);
   await db.update(schema.users).set({ address: a, savedAddresses: saved }).where(eq(schema.users.id, userId));
   if (a.city !== current.city) await db.delete(schema.cartItems).where(eq(schema.cartItems.userId, userId));
+  // Any switch voids an open preview: it was priced and timed for the old address, and placing it
+  // would deliver there. The person previews again for the new one.
+  await db.update(schema.carts).set({ version: sql`${schema.carts.version} + 1` }).where(eq(schema.carts.userId, userId));
   return { current: a, cityChanged: a.city !== current.city };
 }
 

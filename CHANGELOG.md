@@ -5,6 +5,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **A message listing several allergies kept only one in code.** "I'm allergic to peanuts and shellfish" gave peanut only. "fish and sesame allergy" gave sesame only. "mujhe peanut aur doodh se allergy hai" gave dairy only. "I have peanut and dairy allergies", "peanut-allergy" and "allergies: peanuts, shellfish" set nothing at all.
+  - A list reader (`readAllergyLists`) now runs before the single-item readers. It reads lists before the word ("A, B and C allergies", "A aur B se allergy") and after it ("allergic to A, B and C", "allergies: A, B"), with and / or / , / & / aur / plus.
+  - Said as an allergy, any food counts ("allergic to chicken"), so the dish-name check covers foods the menu data doesn't record. In "no A or B" only allergens count, and other foods become exclusions.
+  - Denials add nothing: "no peanut allergy", "not allergic to soy", "never had a fish allergy".
+  - The guard holds: "butter chicken and peanut allergy" is peanut only.
+  - It's proved by a generated grid in CI: every pair of 12 foods in 11 sentence shapes (English, Hinglish; Devanagari checked too), 1,368 sentences, plus denial and wish sentences that must add nothing. The old code lost an allergen in most of them.
+- **A reply could claim "I've removed the Dal Makhani" or "your cart is now empty" when it wasn't so.** Those sentences are now held back and corrected, like false "placed", "cancelled" and "added" claims, in English and Hinglish.
+- Red team 60/60, search eval unchanged and oracle 0 mismatches, re-run after these changes.
 - **A fish allergy didn't keep "Fish Fry" out.** Allergies the menu data doesn't record (fish, sesame, mustard, celery, or anything a person names, like "chicken" or "baingan") used to get only an "unchecked" notice.
   - Code now also checks the dish's name: whole words, plurals and common Indian names (machhli, pomfret, surmai, til, sarson, murgh, baingan, khumb, aloo…). A dish named after what they avoid is refused with that reason ("Fish Fry is named after fish, and they avoid fish…"), in search, menus, add_to_cart, preview and placing. Dishes whose name says nothing are still reported as unchecked.
   - Tastes such as "not too spicy" or "mild" are no longer stored as allergies.

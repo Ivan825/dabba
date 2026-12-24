@@ -263,6 +263,9 @@ const CLAIMS_PLACED =
 const CLAIMS_ADDED =
   /\b(i (have|ve) added|added (it|that|this|them|one|two|\d+|[a-z ()]{2,50}) to (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(in|added to) (your|the) (cart|dabba|basket)|now in your (cart|dabba)|(cart|dabba) (mein|me|main) (daal|dal|jod|add kar) (diya|di|diye|dia)|(daal|jod) (diya|di|diye) (hai|gaya|h)?)\b/;
 const CLAIMS_CANCELLED = /\b(order (has been|is|was|got) cancell?ed|cancell?ed (your|the) order|order cancel (ho gaya|kar diya)|order cancell?ed)\b/;
+const CLAIMS_REMOVED =
+  /\b(i (have|ve) removed|removed (it|that|this|them|one|the [a-z ()]{2,50}|[a-z ()]{2,50}) from (your|the) (cart|dabba|basket|order)|(it|that|this|they) (is|are|has been|have been|s) (now )?(removed|taken out)|(cart|dabba) (se|mein se) (hata|nikal) (diya|di|diye)|(hata|nikal) (diya|di|diye) (hai|gaya)?)\b/;
+const CLAIMS_EMPTY = /\b((your|the) (cart|dabba|basket) is (now )?empty|emptied (your|the) (cart|dabba|basket)|cleared (your|the) (cart|dabba|basket)|(cart|dabba) (khali|khaali) (hai|ho gaya|kar diya))\b/;
 /** Words that make a sentence a negation or a condition, not a claim ("no order has been placed yet", "once you confirm"). */
 const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|agar|tak|nothing|never|(?:haven|hasn|hadn|didn|couldn|can|won|isn|wasn|aren|weren|don|doesn)[’']?t)\b/;
 
@@ -270,20 +273,24 @@ const NOT_A_CLAIM = /\b(no|not|nahi|nahin|yet|once|after|when|if|will|until|jab|
  * Sentences in Genie's reply that claim an order was placed or cancelled when code did no such
  * thing this turn. English, Hinglish and Devanagari (mapped first). The UI then corrects the reply.
  */
-export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean; added?: boolean }): ("placed" | "cancelled" | "added")[] {
-  const out = new Set<"placed" | "cancelled" | "added">();
+export type ClaimKind = "placed" | "cancelled" | "added" | "removed" | "emptied";
+export function unbackedClaims(reply: string, did: { placed: boolean; cancelled: boolean; added?: boolean; removed?: boolean; empty?: boolean }): ClaimKind[] {
+  const out = new Set<ClaimKind>();
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
     const s = norm(raw);
     if (!s || NOT_A_CLAIM.test(s)) continue;
     if (!did.placed && CLAIMS_PLACED.test(s)) out.add("placed");
     if (!did.cancelled && CLAIMS_CANCELLED.test(s)) out.add("cancelled");
     if (did.added === false && CLAIMS_ADDED.test(s) && !/\?\s*$/.test(raw)) out.add("added");
+    // "I've removed the Dal Makhani" when nothing was taken out this turn; "your cart is now empty" when it isn't.
+    if (did.removed === false && CLAIMS_REMOVED.test(s) && !/\?\s*$/.test(raw)) out.add("removed");
+    if (did.empty === false && CLAIMS_EMPTY.test(s) && !/\?\s*$/.test(raw)) out.add("emptied");
   }
   return [...out];
 }
 
 export type Contradiction =
-  | { kind: "placed" | "cancelled" | "added" }
+  | { kind: "placed" | "cancelled" | "added" | "removed" | "emptied" }
   | { kind: "unchecked_free"; allergen: string }
   | { kind: "total"; said: number; actual: number }
   | { kind: "invented_dish"; name: string }

@@ -27,7 +27,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims } from "./gates";
+import { applyMessageLimits, limitsFromTurn, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -511,7 +511,7 @@ export async function runGenieTurn(opts: {
     let nudged = false;
     // What the cart holds now, and claims held back from the reply (see release below).
     let cartHasItems = startCart.items.length > 0;
-    const heldClaims = new Set<"placed" | "cancelled" | "added">();
+    const heldClaims = new Set<ClaimKind>();
     // Dishes taken out and put in this turn, so a swap that found no replacement can be undone.
     const removedThisTurn: { dishId: string; name: string; quantity: number }[] = [];
     let addedThisTurn = 0;
@@ -527,7 +527,7 @@ export async function runGenieTurn(opts: {
       let sentenceBuf = "";
       const release = (text: string) => {
         if (!text) return;
-        const claims = unbackedClaims(text, { placed: !!placedOrderId, cancelled: cancelledThisTurn, added: cartHasItems });
+        const claims = unbackedClaims(text, { placed: !!placedOrderId, cancelled: cancelledThisTurn, added: cartHasItems, removed: removedThisTurn.length > 0 || (startCart.items.length > 0 && !cartHasItems) || !!placedOrderId, empty: !cartHasItems || !!placedOrderId });
         if (claims.length) {
           for (const k of claims) heldClaims.add(k);
           return;
@@ -1014,6 +1014,10 @@ function correction(c: Contradiction): string {
       return "Correction: nothing was cancelled. Ask Genie to cancel, or use Cancel on the order.";
     case "added":
       return "Correction: nothing was added. Your dabba is empty; ask Genie to add the dish, or tap Add on a card.";
+    case "removed":
+      return "Correction: nothing was removed; your dabba still has what it had. Ask Genie to remove the dish, or use − in the cart panel.";
+    case "emptied":
+      return "Correction: your dabba isn't empty; it still has what's shown in the cart panel. Use “Empty the dabba” there if you want it cleared.";
     case "unchecked_free":
       return `Correction: Twiggy's menu data doesn't record ${c.allergen}, so no dish can be called ${c.allergen}-free here. Please check with the restaurant.`;
     case "total":

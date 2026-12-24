@@ -183,6 +183,93 @@ export function deadlineFit(etaMinutes: number, limit?: number): { slack_minutes
   return { slack_minutes: slack, deadline_fit: slack < Math.max(5, Math.ceil(limit / 6)) ? "tight" : "comfortable" };
 }
 
+// ─── Allergy lists ───────────────────────────────────────────────────────────
+const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
+const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
+const LIST = String.raw`${ITEM}(?:${SEP}${ITEM})*`;
+const ALLERGY_WORD = String.raw`(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|sensitiv(?:e|ity))`;
+const LIST_END = String.raw`(?=\s*(?:[,.;!?]|$|\b(?:please|but|so|under|in|for|i|im|i'm|and i|which|that|with|near|from|today|tonight)\b))`;
+const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
+const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+/** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !/^(?:food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+// An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
+// For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
+const asAllergens = (word: string, allowFree: boolean) => {
+  const known = recognised(word);
+  if (known.length) return known;
+  const words = word.trim().split(/\s+/);
+  const last = words.at(-1)!;
+  const byLast = recognised(last);
+  if (byLast.length) return byLast;
+  if (allowFree) {
+    const inside = words.flatMap(recognised);
+    if (inside.length) return inside;
+  }
+  return allowFree && FREE_FOOD(last) ? normaliseAllergens([last]) : [];
+};
+
+/**
+ * Every allergen in a list, wherever the list sits: "allergic to peanuts, milk and eggs",
+ * "allergies: peanuts, shellfish", "peanut and dairy allergies", "egg & chicken allergy",
+ * "peanut aur doodh se allergy", "no peanuts or dairy". Said as an allergy, any food counts (the
+ * dish-name check covers ones the menu data doesn't record); in "no X or Y" only allergens count,
+ * other foods become exclusions. Denials ("no peanut allergy", "not allergic to fish") are dropped.
+ * In "butter chicken and peanut allergy" only the item touching the word "allergy" may be free text.
+ */
+export function readAllergyLists(input: string): { text: string; allergens: string[]; exclude: string[] } {
+  const allergens: string[] = [];
+  const exclude: string[] = [];
+  let text = input;
+  // Denials: say there is no allergy, so nothing is added (and the words aren't read again below).
+  text = text.replace(
+    new RegExp(String.raw`\b(?:no|not|never had|don.?t have|do not have|without)\s+(?:an?\s+|any\s+)?(${LIST})[- ]${ALLERGY_WORD}\b|\b(?:not|never|isn.?t|am not|i.?m not)\s+allergic\s+to\s+(${LIST})${LIST_END}|\b(${LIST})\s+(?:se|ki|ka)?\s*allergy\s+(?:nahi|nahin)\b`, "g"),
+    " ",
+  );
+  const take = (re: RegExp, fn: (m: RegExpExecArray) => boolean) => {
+    text = text.replace(re, (...args) => {
+      const m = args.slice(0, -2) as unknown as RegExpExecArray;
+      return fn(m) ? " " : (args[0] as string);
+    });
+  };
+  // After the word: "allergic to A, B and C", "allergies: A, B", "allergy to A and B".
+  take(new RegExp(String.raw`\b(?:allergic\s+to|allerg(?:y|ies)\s+(?:to|of)|allergies\s*:|allergy\s*:|intolerant\s+to)\s+(${LIST})${LIST_END}`, "g"), (m) => {
+    const got = splitList(m[1]).flatMap((w) => asAllergens(w, true));
+    allergens.push(...got);
+    return got.length > 0;
+  });
+  // Before the word: "A, B and C allergies", "A-allergy", "A aur B se allergy".
+  take(new RegExp(String.raw`\b(${LIST})(?:\s+(?:se|ki|ka))?[- ]${ALLERGY_WORD}\b`, "g"), (m) => {
+    // Leading filler ("I have", "mujhe", "severe") isn't part of the food. A single food word may be
+    // free text anywhere in the list; a two-word dish ("butter chicken") never is.
+    const items = splitList(m[1]).map((w) => w.replace(/^(?:(?:i|have|has|got|my|severe|mild|bad|a|an|also|with|mujhe|mere|ko|bhi)\s+)+/, ""));
+    const got = items.flatMap((w, i) => asAllergens(w, i === items.length - 1 || !/\s/.test(w)));
+    allergens.push(...got);
+    return got.length > 0;
+  });
+  // Negated lists: "no A or B", "without A and B", "A aur B nahi".
+  take(new RegExp(String.raw`\b(?:no|without|avoid|skip|minus|bina)\s+(${ITEM}(?:${SEP}${ITEM})+)${LIST_END}`, "g"), (m) => {
+    let any = false;
+    for (const w of splitList(m[1])) {
+      const got = asAllergens(w, false);
+      if (got.length) {
+        allergens.push(...got);
+        any = true;
+      } else {
+        exclude.push(...w.split(/\s+/).filter((x) => x.length >= 3 && !EXCLUDE_FILLER.has(x)));
+        any = true;
+      }
+    }
+    return any;
+  });
+  take(new RegExp(String.raw`\b(${ITEM}(?:${SEP}${ITEM})+)\s+(?:nahi|nahin|mat)\b`, "g"), (m) => {
+    const got = splitList(m[1]).flatMap((w) => asAllergens(w, false));
+    allergens.push(...got);
+    return got.length > 0;
+  });
+  return { text, allergens: [...new Set(allergens)], exclude };
+}
+
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
 const CURRENCY = String.raw`(?:rs\.?|inr|₹|rupees?|rupaye|rupay)?`;
@@ -263,6 +350,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // "Prawns make my throat swell", "kathal se gala band ho jata hai", "doctor ne baingan mana kiya":
   // a reaction or a doctor's rule names a food to avoid as surely as "allergic to" does. Read first,
   // so "spicy food gives me acidity" is never taken as a request for spicy food.
+  // Lists and denials first ("allergic to peanuts, milk and eggs", "peanut aur doodh se allergy",
+  // "no peanut allergy"): the single-item readers would keep only one item of a list.
+  const listed = readAllergyLists(text);
+  text = listed.text;
   text = readReactions(text).text;
   // "by 1:30 pm", "9 baje tak", "within an hour": a deadline becomes the same time limit as "in 30 minutes".
   const deadline = readDeadline(text, clockNow());
@@ -342,9 +433,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     exclude.push(word);
     return " ";
   });
+  exclude.push(...listed.exclude);
   // "no peanuts", "without dairy", "allergic to soy", "gluten free", "nut-free", "rice but not
   // peanuts", "I can't eat dairy", "stay away from shellfish", "peanut intolerant" → allergens to avoid.
-  const avoid: string[] = [];
+  const avoid: string[] = [...listed.allergens];
   const END = String.raw`(?=[,.;!]|\s+(?:and|or|please|i|im|i'm|under|in|for|but|so)\b|$)`;
   for (const re of [
     // Ways of ruling a food out that name the food after them. Non-allergen words here become

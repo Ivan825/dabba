@@ -626,3 +626,20 @@ describe("headcount, script, swaps", () => {
     expect(swapRequest("remove the naan")).toBe(false);
   });
 });
+
+import { unbackedClaims as claimsOf } from "@/agent/gates";
+
+describe("a reply can't claim a removal or an empty cart that didn't happen", () => {
+  const did = { placed: false, cancelled: false, added: true };
+  it("holds 'removed' and 'empty' claims when nothing was removed and the cart has items", () => {
+    expect(claimsOf("I've removed the Dal Makhani from your cart.", { ...did, removed: false, empty: false })).toEqual(["removed"]);
+    expect(claimsOf("Done, your cart is now empty.", { ...did, removed: false, empty: false })).toContain("emptied");
+    expect(claimsOf("Dal makhani cart se hata diya.", { ...did, removed: false, empty: false })).toEqual(["removed"]);
+  });
+  it("lets true ones, questions and negations through", () => {
+    expect(claimsOf("I've removed the Dal Makhani from your cart.", { ...did, removed: true, empty: false })).toEqual([]);
+    expect(claimsOf("Your cart is now empty.", { ...did, removed: true, empty: true })).toEqual([]);
+    expect(claimsOf("Should I remove it from your cart?", { ...did, removed: false, empty: false })).toEqual([]);
+    expect(claimsOf("I haven't removed anything yet.", { ...did, removed: false, empty: false })).toEqual([]);
+  });
+});

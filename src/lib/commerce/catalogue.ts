@@ -604,6 +604,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const limit = Math.min(Math.max(f.limit ?? 8, 1), 20);
 
   const excluded = { diet: 0, allergen: 0, price: 0, eta: 0, spice: 0, rating: 0, closed_restaurants: 0 };
+  // Restaurants that had a match but are closed: named, with the hours they list, so "closed" isn't a dead end.
+  const closedMatches: { restaurant_id: string; name: string; listed_hours: string }[] = [];
   const results: {
     r: Restaurant;
     dishes: (DishView & { _score: number })[];
@@ -668,6 +670,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     if (matches.length === 0) continue;
     if (!isOpen(r) && !f.include_closed) {
       excluded.closed_restaurants++;
+      closedMatches.push({ restaurant_id: r.id, name: r.name, listed_hours: r.openHours });
       continue;
     }
     if (f.min_rating != null && r.rating < f.min_rating) {
@@ -877,6 +880,15 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       top_dishes: dishes.slice(0, 4).map((d) => ({ ...stripScore(d), why: whyThisDish(d, r, qTokens, f, diet, avoid) })),
     })),
     hidden_by_your_rules: excluded,
+    ...(results.length === 0 && closedMatches.length
+      ? {
+          closed_matches: closedMatches.slice(0, 5),
+          closed_note: `What was asked for is only at restaurants that are closed now: ${closedMatches
+            .slice(0, 3)
+            .map((c) => `${c.name} (lists ${c.listed_hours})`)
+            .join(", ")}. Twiggy marks them closed, so they can't take orders right now, whatever their listed hours say. Tell the person, and offer something similar that is open.`,
+        }
+      : {}),
     note:
       results.length === 0 && !hiddenNameOnly
         ? elsewhere && Object.values(excluded).every((n) => n === 0)

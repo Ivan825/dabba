@@ -107,4 +107,17 @@ describe("approve each order on dabba", () => {
     const p = await previewFor(assistant);
     expect((await placeOrder(assistant, { confirmation_id: p.confirmation_id })).status).toBe("PLACED");
   });
+
+  it("an assistant can't flood the person: the 11th approval request in 10 minutes is refused", async () => {
+    const { assistant } = await setup();
+    for (let i = 0; i < 10; i++) {
+      const p = await previewFor(assistant, 1);
+      expect(await code(placeOrder(assistant, { confirmation_id: p.confirmation_id }))).toBe("NEEDS_APPROVAL");
+    }
+    const p = await previewFor(assistant, 1);
+    const e = await fails(placeOrder(assistant, { confirmation_id: p.confirmation_id }));
+    expect(e?.code).toBe("DELEGATION_LIMIT");
+    expect(e?.message).toMatch(/10 minutes/);
+  });
 });
+

@@ -38,6 +38,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **An assistant can't flood the person with approval requests.** For assistants set to "approve each order on dabba", each one gets at most 10 approval requests in 10 minutes. The 11th is refused (`DELEGATION_LIMIT`), and the assistant is told the earlier requests are waiting.
+- **When only closed restaurants have it,** search names them and their listed hours (`closed_matches`), and its note says they can't take orders right now, whatever their hours say (the data's open/closed flag decides), so offer something open.
 - **MCP surface.**
   - **Structured errors:** a refused tool call now returns its error in `structuredContent` as well as text: a code to branch on (`DISH_UNSAFE`, `NOT_FOUND`…), a message for the person, and a `remedy` for the assistant.
   - **Two new read-only resources:** `twiggy://cart` and `twiggy://suggestions` (meal of the day by time, a weather hint, usual orders, and top-rated dishes that already fit the person).

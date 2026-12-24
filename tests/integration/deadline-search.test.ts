@@ -62,3 +62,13 @@ describe("a reaction in the request is an allergy in search", () => {
     for (const d of res.restaurants.flatMap((r) => r.top_dishes)) expect(d.allergens).not.toContain("shellfish");
   });
 });
+
+describe("when only closed restaurants have it", () => {
+  it("names them and their listed hours, and says they can't take orders now", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `closed-${crypto.randomUUID()}@test.local`, name: "C", diet: "nonveg", allergens: [], address: defaultAddress("Chennai"), isEval: true }).returning();
+    const res = (await searchRestaurants((await loadActor(u.id))!, { query: "rogan josh" })) as unknown as { count: number; closed_matches?: { name: string; listed_hours: string }[]; closed_note?: string };
+    expect(res.count).toBe(0);
+    expect(res.closed_matches?.[0].name).toBe("Tadka Junction 78");
+    expect(res.closed_note).toMatch(/can't take orders right now/);
+  });
+});

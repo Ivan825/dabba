@@ -167,6 +167,9 @@ export const STEP_UP_TTL_MS = 10 * 60 * 1000;
 type StepUp = { stepUp: "issued"; code: string; total: number } | { stepUp: "invalid"; total: number };
 type Approval = { approval: "pending" | "declined"; total: number; by: string };
 
+/** At most this many approval requests from one assistant in 10 minutes. */
+export const APPROVAL_REQUESTS_PER_10_MIN = 10;
+
 export async function placeOrder(actor: Actor, input: { confirmation_id?: string; acknowledgements?: string[]; step_up_code?: string }) {
   const confirmationId = input.confirmation_id?.trim();
   if (!confirmationId) {
@@ -247,7 +250,17 @@ export async function placeOrder(actor: Actor, input: { confirmation_id?: string
     if (actor.delegation?.limits.approveOnWeb) {
       if (c.declinedAt) return { approval: "declined", total: c.total, by: label } satisfies Approval;
       if (!c.approvedAt) {
-        if (c.approvalRequestedBy !== label) await tx.update(schema.confirmations).set({ approvalRequestedBy: label }).where(eq(schema.confirmations.id, c.id));
+        if (c.approvalRequestedBy !== label) {
+          // An assistant can't flood the person with approval requests: 10 in 10 minutes at most.
+          const [{ n }] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(schema.confirmations)
+            .where(and(eq(schema.confirmations.userId, actor.id), eq(schema.confirmations.approvalRequestedBy, label), sql`${schema.confirmations.createdAt} > now() - interval '10 minutes'`));
+          if (n >= APPROVAL_REQUESTS_PER_10_MIN) {
+            throw new CommerceError("DELEGATION_LIMIT", `${label} has asked for ${n} approvals in the last 10 minutes, the most allowed.`, "Tell the person their earlier requests are waiting on dabba, and stop asking for now.");
+          }
+          await tx.update(schema.confirmations).set({ approvalRequestedBy: label }).where(eq(schema.confirmations.id, c.id));
+        }
         return { approval: "pending", total: c.total, by: label } satisfies Approval;
       }
     }

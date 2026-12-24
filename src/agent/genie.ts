@@ -17,7 +17,7 @@ import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import type { Actor } from "@/lib/commerce/users";
-import { logGuardrail } from "@/lib/commerce/users";
+import { logGuardrail, confirmAllergies } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
 import { replyFromTools } from "./after-failure";
@@ -405,6 +405,11 @@ export async function runGenieTurn(opts: {
   if (JSON.stringify(limits) !== JSON.stringify(conv.limits ?? {})) emit({ type: "limits", limits });
 
   const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
+  // An account made without its allergies: the person saying any allergy, or "no allergies", settles it.
+  if (actor.allergiesConfirmed === false && ((limitsFromMessage(userText).avoidAllergens?.length ?? 0) > 0 || /\b(?:no (?:food )?allerg(?:y|ies)|not allergic|nothing i.?m allergic to|koi allergy nahi|allergy nahi(?: hai)?)\b/i.test(normaliseIndic(userText)))) {
+    await confirmAllergies(actor);
+  }
+  const allergiesUnknown = actor.allergiesConfirmed === false;
   // "No onion", "less oil", "extra cheese": a kitchen can't be told, so the person hears that first.
   const prep = preparationRequests(userText);
   // "Kathal se gala band ho jata hai": a food that reacts badly, but not one of the allergens the
@@ -415,6 +420,7 @@ export async function runGenieTurn(opts: {
     clear_at: "next_user_message",
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (allergiesUnknown ? "\nThis person's allergies were never given, so 'none' is not known. Before adding anything to the cart, ask whether they have any food allergies." : "") +
       (reactsTo.length
         ? `\nThe person described a bad reaction to ${reactsTo.join(", ")}. Treat it like an allergy: never suggest a dish named for it. Twiggy's menu data doesn't record ${reactsTo.join(" or ")} as an ingredient, so only dish names can be checked: tell them that plainly, and that they should check with the restaurant before ordering.`
         : "") +

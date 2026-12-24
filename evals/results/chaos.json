@@ -1,0 +1,11 @@
+{
+  "ran_at": "2026-12-24T08:49:03.281Z",
+  "people": 40,
+  "place_attempts": 207,
+  "errors_seen": 167,
+  "connections_killed": 45,
+  "orders": 40,
+  "violations": [],
+  "recovered": true,
+  "seconds": 1
+}

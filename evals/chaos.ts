@@ -104,12 +104,22 @@ export async function runChaos(opts: { people?: number; killEveryMs?: number; ki
   pool.off("connect", onConnect);
   await killer.end();
 
+  // No connection may stay checked out once the failures stop: a leak would starve the pool.
+  const p = pool as unknown as { totalCount: number; idleCount: number; waitingCount: number };
+  let leaked = p.totalCount - p.idleCount;
+  for (let i = 0; i < 50 && leaked > 0; i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    leaked = p.totalCount - p.idleCount;
+  }
+  console.log(`pool after failures: total ${p.totalCount}, idle ${p.idleCount}, waiting ${p.waitingCount}`);
+
   // Invariants, from the database.
   const ids = actors.map((a) => a.id);
   const orders = await db.select().from(schema.orders).where(inArray(schema.orders.userId, ids));
   const confs = await db.select().from(schema.confirmations).where(inArray(schema.confirmations.userId, ids));
   const confById = new Map(confs.map((c) => [c.id, c]));
   const violations: string[] = [];
+  if (leaked > 0) violations.push(`${leaked} database connection(s) still checked out 5 s after the failures stopped`);
   const perConf = new Map<string, number>();
   for (const o of orders) {
     const c = o.confirmationId ? confById.get(o.confirmationId) : undefined;

@@ -58,6 +58,8 @@ export const users = pgTable(
     diet: dietEnum("diet").notNull().default("veg"),
     /** Normalised allergen codes: dairy, gluten, soy, peanut, tree_nut, egg, shellfish. */
     allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
+    /** False when an account was made without saying its allergies (an evaluation token with no allergens field): "none" isn't known, so assistants are told to ask. */
+    allergiesConfirmed: boolean("allergies_confirmed").notNull().default(true),
     /** Default budget per order, in rupees. */
     defaultBudget: integer("default_budget").notNull().default(500),
     address: jsonb("address").$type<Address>().notNull(),

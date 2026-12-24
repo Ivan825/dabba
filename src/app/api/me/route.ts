@@ -40,7 +40,7 @@ export const PATCH = withActor(async (req, actor) => {
     .set({
       ...(d.name ? { name: d.name } : {}),
       ...(d.diet ? { diet: d.diet } : {}),
-      ...(d.allergens ? { allergens: normaliseAllergens(d.allergens) } : {}),
+      ...(d.allergens ? { allergens: normaliseAllergens(d.allergens), allergiesConfirmed: true } : {}),
       ...(d.budget ? { defaultBudget: d.budget } : {}),
       ...(address ? { address } : {}),
       ...(d.household ? { household: d.household.map((m) => ({ name: m.name, diet: m.diet, allergens: normaliseAllergens(m.allergens) })) } : {}),

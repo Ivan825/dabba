@@ -14,6 +14,8 @@ export type Actor = {
   address: Address;
   preferences: Preferences;
   household: HouseholdMember[];
+  /** False when the account was made without saying its allergies; assistants are told to ask. */
+  allergiesConfirmed?: boolean;
   /** Set when an assistant acts through an MCP token: which one, and its limits. */
   delegation?: { tokenId: string; label: string; limits: DelegationLimits; clientCaps?: { elicitationForm: boolean; elicitationUrl?: boolean; protocolVersion?: string; clientName?: string } };
 };
@@ -31,7 +33,15 @@ export async function loadActor(userId: string): Promise<Actor | null> {
     address: u.address,
     preferences: u.preferences ?? {},
     household: u.household ?? [],
+    ...(u.allergiesConfirmed === false ? { allergiesConfirmed: false } : {}),
   };
+}
+
+/** Allergies were stated (even "none"): the account no longer needs asking. */
+export async function confirmAllergies(actor: Actor) {
+  if (actor.allergiesConfirmed !== false) return;
+  await db.update(schema.users).set({ allergiesConfirmed: true }).where(eq(schema.users.id, actor.id));
+  actor.allergiesConfirmed = true;
 }
 
 export function profileSummary(a: Actor) {
@@ -42,6 +52,7 @@ export function profileSummary(a: Actor) {
     default_budget: a.defaultBudget,
     delivery_address: a.address.line,
     city: a.address.city,
+    ...(a.allergiesConfirmed === false ? { allergies_confirmed: false } : {}),
     ...(a.household.length ? { household: a.household.map((m) => ({ name: m.name, diet: m.diet, allergens: m.allergens })) } : {}),
     ...(a.preferences.spiceComfort ? { learned: { spice_comfort: a.preferences.spiceComfort, from_ratings: a.preferences.spiceRatings ?? 0 } } : {}),
   };

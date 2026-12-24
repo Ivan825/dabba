@@ -39,5 +39,29 @@ globalForDb.pool = pool;
 
 export const db = drizzle(pool, { schema });
 export type Db = typeof db;
+
+/** A connection the database dropped or ended: never hand it back to the pool. */
+const brokenConnection = (e: unknown) =>
+  e instanceof Error && (/ECONNRESET|EPIPE|Connection terminated|terminating connection|Client was closed|Client has encountered a connection error/i.test(e.message) || ["57P01", "57P02", "57P03", "08006", "08003", "08000"].includes((e as { code?: string }).code ?? ""));
+
+/**
+ * Every transaction returns its connection to the pool, whatever happens. drizzle sends BEGIN before
+ * its own try/finally, so a connection that dies at BEGIN was never released, and enough of those
+ * starve the pool (found by evals/chaos.ts). Here the connection is taken and released by us; a
+ * broken one is destroyed instead of reused.
+ */
+const safeTransaction: Db["transaction"] = async (fn, config) => {
+  const client = await pool.connect();
+  let failure: unknown;
+  try {
+    return await drizzle(client, { schema }).transaction(fn as never, config);
+  } catch (e) {
+    failure = e;
+    throw e;
+  } finally {
+    client.release(brokenConnection(failure) ? (failure as Error) : undefined);
+  }
+};
+(db as { transaction: Db["transaction"] }).transaction = safeTransaction;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export { schema };

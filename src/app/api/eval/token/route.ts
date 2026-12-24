@@ -48,6 +48,8 @@ export async function POST(req: Request) {
       defaultBudget: budget,
       address: defaultAddress(city),
       isEval: true,
+      // No allergens field at all: "none" isn't known, so assistants are told to ask.
+      allergiesConfirmed: !!raw && typeof raw === "object" && "allergens" in raw,
     })
     .returning({ id: schema.users.id });
   const { token } = await createApiToken(user.id, "eval");
@@ -56,7 +58,7 @@ export async function POST(req: Request) {
     {
       token,
       user_id: user.id,
-      profile: { diet, allergens, city, budget, address: defaultAddress(city).line },
+      profile: { diet, allergens, city, budget, address: defaultAddress(city).line, ...(raw && typeof raw === "object" && "allergens" in raw ? {} : { allergies_confirmed: false }) },
       mcp_url: `${baseUrl(req)}/mcp`,
     },
     { status: 200 },

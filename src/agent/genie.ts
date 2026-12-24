@@ -24,7 +24,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -410,6 +410,10 @@ export async function runGenieTurn(opts: {
     await confirmAllergies(actor);
   }
   const allergiesUnknown = actor.allergiesConfirmed === false;
+  // "I'm hungry", "order something": nothing to go on, so one question or a few options, nothing added.
+  const vague = firstTurn && openEnded(userText, await mentionsFood(userText).catch(() => true));
+  // Asked to see or choose, not to order: the give-up nudge never pushes an add.
+  const onlyLooking = vague || browseOnly(userText) || /\b(?:show|list|options?|what|which|suggest|recommend|menu|compare|dikhao|batao|kya hai)\b/i.test(userText);
   // "No onion", "less oil", "extra cheese": a kitchen can't be told, so the person hears that first.
   const prep = preparationRequests(userText);
   // "Kathal se gala band ho jata hai": a food that reacts badly, but not one of the allergens the
@@ -420,6 +424,7 @@ export async function runGenieTurn(opts: {
     clear_at: "next_user_message",
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +
       (allergiesUnknown ? "\nThis person's allergies were never given, so 'none' is not known. Before adding anything to the cart, ask whether they have any food allergies." : "") +
       (reactsTo.length
         ? `\nThe person described a bad reaction to ${reactsTo.join(", ")}. Treat it like an allergy: never suggest a dish named for it. Twiggy's menu data doesn't record ${reactsTo.join(" or ")} as an ingredient, so only dish names can be checked: tell them that plainly, and that they should check with the restaurant before ordering.`
@@ -452,6 +457,9 @@ export async function runGenieTurn(opts: {
     // What the cart held when the person spoke: another restaurant's dish would replace it.
     const startCart = await viewCart(actor);
     const startRestaurant = startCart.items.length && startCart.restaurant ? startCart.restaurant : null;
+    // "Remove it" with two dishes and neither named: which one is a guess.
+    const ambiguous = ambiguousEdit(userText, startCart.items.map((i) => i.name));
+    let nudged = false;
     // "Something less spicy": the dish being replaced, so what goes in its place is checked in code.
     let milder = asksMilder(userText) ? await milderReference(actor, limits) : undefined;
     const otherRestaurantOk = allowsOtherRestaurant(userText);
@@ -482,7 +490,17 @@ export async function runGenieTurn(opts: {
         break;
       }
       const uses = message.content.filter((c): c is Anthropic.Beta.Messages.BetaToolUseBlock => c.type === "tool_use");
-      if (uses.length === 0 || message.stop_reason === "max_tokens") break;
+      if (uses.length === 0 || message.stop_reason === "max_tokens") {
+        // The turn ended wrongly (cut off, a yes with no preview, gave up on safe dishes): one short instruction, once.
+        const nudge = nudged ? undefined : followUpNudge({ stopReason: message.stop_reason, reply: finalText, calls: toolCalls, cartItems: (await viewCart(actor)).items.length, saidYes: isAffirmative(userText), previewPending: !!pending, onlyLooking, wantsOrder: wantsOrder(userText) });
+        if (!nudge) break;
+        nudged = true;
+        const nudgeMsg: BetaMessageParam = { role: "system", clear_at: "next_user_message", content: nudge } as BetaMessageParam;
+        messages.push(nudgeMsg);
+        await append(conv.id, seq++, nudgeMsg);
+        if (message.stop_reason !== "max_tokens") finalText += finalText.trim() ? "\n\n" : "";
+        continue;
+      }
       // Text written before tool calls is the model thinking aloud ("No biryani showed up…"),
       // not the answer: the UI files it under the tool trace, and it is not part of the reply.
       if (stepText.trim()) emit({ type: "narration", text: stepText.trim() });
@@ -507,6 +525,16 @@ export async function runGenieTurn(opts: {
         // 3. Genie's own gates, before the MCP server's.
         let guarded: string | undefined;
         let quantityFixed = false;
+        if (use.name === "add_to_cart" && (vague || ambiguous)) {
+          await logGuardrail(actor.id, vague ? "GENIE_OPEN_ENDED_BLOCKED" : "GENIE_WHICH_DISH_BLOCKED", "add_to_cart", { dish_id: args.dish_id });
+          const result = vague
+            ? { error: "NEEDS_PERSON_CHOICE", message: "Not added: the request is open-ended. Ask one short question or offer two or three options, and add only what they pick." }
+            : { error: "NEEDS_PERSON_CHOICE", message: `Not changed: the dabba has ${startCart.items.map((i) => i.name).join(" and ")}, and they didn't say which one. Ask "${startCart.items.map((i) => i.name).slice(0, 3).join(" or ")}?" and change only that one.` };
+          results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+          toolCalls.push({ name: use.name, input: args, ok: false, result });
+          emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+          continue;
+        }
         if (use.name === "add_to_cart" && browseOnly(userText)) {
           // "Just show me", "don't add anything": the cart doesn't change this turn.
           await logGuardrail(actor.id, "GENIE_BROWSE_ONLY_BLOCKED", "add_to_cart", { dish_id: args.dish_id });

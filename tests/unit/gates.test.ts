@@ -554,3 +554,30 @@ describe("a dish leaves the cart only when the person asks", () => {
   it.each(["remove the dosa", "without the naan", "swap it for something milder", "dosa hatao", "naan nahi chahiye", "just the biryani", "make it cheaper"])("%s", (t) => expect(removalAllowed(t, "")).toBe(true));
   it.each(["add a biryani", "yes", "what's the ETA"])("%s doesn't allow a removal", (t) => expect(removalAllowed(t, "")).toBe(false));
 });
+
+import { ambiguousEdit, followUpNudge, openEnded, wantsOrder } from "@/agent/gates";
+
+describe("turn control in code", () => {
+  it("an open-ended first message: no food, no limits, no preference", () => {
+    for (const t of ["I'm hungry", "order something", "kuch khana hai", "what's good for dinner"]) expect(openEnded(t.replace("?", ""), false), t).toBe(true);
+    for (const t of ["paneer under 300", "something with no onion", "anything is fine", "is it veg?"]) expect(openEnded(t, false), t).toBe(false);
+    expect(openEnded("I'm hungry", true)).toBe(false);
+  });
+  it("'remove it' with two dishes and neither named", () => {
+    expect(ambiguousEdit("remove it", ["Masala Dosa", "Paneer Tikka"])).toBe(true);
+    expect(ambiguousEdit("make that two", ["Masala Dosa", "Paneer Tikka"])).toBe(true);
+    expect(ambiguousEdit("remove the dosa", ["Masala Dosa", "Paneer Tikka"])).toBe(false);
+    expect(ambiguousEdit("remove it", ["Masala Dosa"])).toBe(false);
+  });
+  it("one follow-up when a turn ends wrongly, none when it ends well", () => {
+    const base = { reply: "Here you go.", calls: [], cartItems: 0, saidYes: false, previewPending: false, onlyLooking: false };
+    expect(followUpNudge({ ...base, stopReason: "max_tokens" })).toMatch(/cut off/);
+    expect(followUpNudge({ ...base, stopReason: "end_turn", saidYes: true, cartItems: 1 })).toMatch(/preview_order/);
+    const found = [{ name: "search_restaurants", ok: true, result: { count: 3 } }];
+    expect(followUpNudge({ ...base, stopReason: "end_turn", calls: found, wantsOrder: true })).toMatch(/add the best match/);
+    expect(followUpNudge({ ...base, stopReason: "end_turn", calls: found })).toBeUndefined(); // only looking at dishes
+    expect(followUpNudge({ ...base, stopReason: "end_turn", calls: found, wantsOrder: true, reply: "Which one would you like?" })).toBeUndefined();
+    expect(wantsOrder("order a paneer dish")).toBe(true);
+    expect(wantsOrder("paneer under 300")).toBe(false);
+  });
+});

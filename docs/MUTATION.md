@@ -2,7 +2,7 @@
 
 **80 of 80** guardrails, each removed on purpose one at a time, made the test suite fail. 6 removals survived by design: a second, independent guard in the same path still refused, and removing both is caught. Run `pnpm mutate` (`scripts/mutate.ts`); every file is restored afterwards.
 
-*Run on ca2ff44, 24 Dec. Eleven guards added after that run started were each checked by hand the same way (removed, tests fail, restored): an allergy described as a reaction, a bare yes after a two-question reply, cancelling only when asked, an order's limits ending with it, a floor never becoming a price cap, another restaurant's dish never replacing the cart without a yes, a chosen dish leaving the cart only when asked, "don't put / don't want X" read as a ban, "I'm vegan" read as veg with no dairy, "I don't eat meat" read as veg, and a vegan group-order guest avoiding dairy. They run in the next full `pnpm mutate`.*
+*Run on ca2ff44, 24 Dec. Thirteen guards added after that run started were each checked by hand the same way (removed, tests fail, restored): an allergy described as a reaction, a bare yes after a two-question reply, cancelling only when asked, an order's limits ending with it, a floor never becoming a price cap, another restaurant's dish never replacing the cart without a yes, a chosen dish leaving the cart only when asked, "don't put / don't want X" read as a ban, "I'm vegan" read as veg with no dairy, "I don't eat meat" read as veg, a vegan group-order guest avoiding dairy, an open-ended request or unnamed \u201cremove it\u201d changing nothing, and one follow-up for a turn that ended wrongly. They run in the next full `pnpm mutate`.*
 
 | Guard removed | Caught? | Test files that failed |
 |---|---|---|

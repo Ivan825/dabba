@@ -119,8 +119,15 @@ const asText = (c: unknown): string =>
 const SIGNATURE_PLACEHOLDER = { google: { thought_signature: "skip_thought_signature_validator" } };
 
 export function toChat(system: string, messages: readonly Msg[], opts: { gemini?: boolean } = {}): ChatMsg[] {
-  const lastSystem = messages.map((m) => m.role).lastIndexOf("system");
-  const context = lastSystem >= 0 ? asText(messages[lastSystem].content) : "";
+  // This turn's instructions: every system message since the person's latest words (the turn's
+  // context, and any follow-up instruction), not only the last one.
+  const isPersonText = (m: Msg) => m.role === "user" && (typeof m.content === "string" || m.content.some((b) => b.type === "text"));
+  const lastPerson = messages.map(isPersonText).lastIndexOf(true);
+  const context = messages
+    .slice(Math.max(0, lastPerson))
+    .filter((m) => m.role === "system")
+    .map((m) => asText(m.content))
+    .join("\n\n");
   const out: ChatMsg[] = [{ role: "system", content: context ? `${system}\n\n## This turn\n${context}` : system }];
   messages.forEach((m) => {
     if (m.role === "system") return;

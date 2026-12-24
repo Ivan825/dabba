@@ -605,3 +605,65 @@ export function agreesToSwitch(userText: string, lastReply: string): boolean {
 const REMOVE_WORDS = /\b(?:remove|delete|drop|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
 /** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
 export const removalAllowed = (userText: string, lastReply: string) => REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply);
+
+/**
+ * An open-ended first message ("I'm hungry", "order something", "kuch khana hai"): no food, no
+ * limits, nothing to go on. Genie asks one short question or offers a few options; nothing is added.
+ */
+export function openEnded(text: string, namesFood: boolean): boolean {
+  const t = norm(text);
+  if (namesFood || /[?？]/.test(text)) return false;
+  // "Something with no onion", "anything without dairy": a preference, so not open-ended.
+  if (/\b(?:no|without|bina|except|not)\s+[a-z]{3,}/.test(t) || preparationRequests(text).length) return false;
+  const l = limitsFromMessage(text);
+  if (Object.keys(l).length) return false;
+  if (DELEGATING.test(t)) return false;
+  const words = t.split(" ").filter(Boolean);
+  return words.length <= 8 && /\b(?:hungry|starving|food|eat|something|order|anything good|kuch|khana|khaana|bhook|bhookh|dinner|lunch|breakfast|snack)\b/.test(t);
+}
+
+/**
+ * "Remove it", "make that two", "double it" with two or more dishes in the cart and none named:
+ * which dish is a guess, so Genie asks instead.
+ */
+export function ambiguousEdit(text: string, cartNames: readonly string[]): boolean {
+  if (cartNames.length < 2) return false;
+  const t = norm(text);
+  if (!/\b(?:remove|delete|drop|make|change|double|halve|one less|one more|another|swap|replace|hatao|badlo)\b/.test(t)) return false;
+  if (!/\b(?:it|that|this|one|them|wala|woh|vo)\b/.test(t)) return false;
+  const words = new Set(t.split(" "));
+  const named = cartNames.some((n) => norm(n).split(" ").some((w) => w.length >= 4 && words.has(w)));
+  return !named;
+}
+
+/**
+ * After the model's last reply in a turn: one short instruction if the turn ended wrongly. At most
+ * one per turn. Cut off mid-reply; the person said yes but no preview exists for the cart; or safe
+ * dishes were found and the reply neither added one nor asked anything.
+ */
+export function followUpNudge(t: {
+  stopReason: string | null;
+  reply: string;
+  calls: readonly { name: string; ok: boolean; result?: unknown }[];
+  cartItems: number;
+  saidYes: boolean;
+  previewPending: boolean;
+  onlyLooking: boolean;
+  /** The message asked to order ("order…", "get me…", "I want…"), not only to see. */
+  wantsOrder?: boolean;
+}): string | undefined {
+  if (t.stopReason === "max_tokens") return "Your reply was cut off. Finish it now in one or two short sentences.";
+  const previewed = t.calls.some((c) => c.name === "preview_order" && c.ok);
+  if (t.saidYes && !t.previewPending && t.cartItems > 0 && !previewed && !t.calls.some((c) => c.name === "place_order")) {
+    return "The person said yes, but there is no preview for the cart as it is now. Call preview_order and show it; nothing is placed until they confirm that preview.";
+  }
+  const found = t.calls.some((c) => c.name === "search_restaurants" && c.ok && ((c.result as { count?: number } | undefined)?.count ?? 0) > 0);
+  const triedAdd = t.calls.some((c) => c.name === "add_to_cart");
+  if (found && t.wantsOrder && !triedAdd && !t.onlyLooking && t.cartItems === 0 && !/[?？]/.test(t.reply)) {
+    return "You found safe dishes but neither added one nor asked anything. Either add the best match for what they asked, or ask one short question.";
+  }
+  return undefined;
+}
+
+/** The message asks to order something, not only to see it: "order a dosa", "get me biryani", "I want two", "bhej do". */
+export const wantsOrder = (text: string) => /\b(?:order|get me|i want|i.?ll have|i.?d like|add|book|send|deliver|bhej|mangwa|mangao|chahiye|de do|dila do|place)\b|\b(?:one|two|three|ek|do|teen|\d)\s+[a-z]{3,}/.test(norm(text));

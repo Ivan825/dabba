@@ -5,6 +5,7 @@
  * only a first-party app can make: it reads what the person typed, so it knows whether
  * they actually said yes.
  */
+import { modelReadAllergens } from "./allergy-reader";
 import { budgetKind, limitsFor } from "./budget";
 import { ownModelFor, type OwnModel } from "@/lib/own-model";
 import { SHORT_TOOL_DESCRIPTIONS } from "./short-tools";
@@ -412,7 +413,16 @@ export async function runGenieTurn(opts: {
     await forgetChatAllergens(actor, takenBack);
     emit({ type: "notice", level: "info", message: `Okay: ${takenBack.join(", ").replace(/_/g, " ")} is no longer avoided in this chat. Your profile is unchanged.` });
   }
-  const applied = applyMessageLimits(conv.limits ?? {}, limitsFromTurn(userText, lastReply));
+  const saidThisTurn = limitsFromTurn(userText, lastReply);
+  // A second reader for allergies the rules missed ("my throat goes funny with groundnuts"): it can
+  // only add recognised allergens, never remove one (src/agent/allergy-reader.ts).
+  const modelAllergens = opts.basicOnly ? [] : await modelReadAllergens(userText, saidThisTurn.avoidAllergens ?? []);
+  if (modelAllergens.length) {
+    saidThisTurn.avoidAllergens = [...(saidThisTurn.avoidAllergens ?? []), ...modelAllergens];
+    await guard(actor.id, "GENIE_MODEL_READ_ALLERGY", "genie", { allergens: modelAllergens });
+    emit({ type: "notice", level: "info", message: `From your message, dishes with ${modelAllergens.join(", ").replace(/_/g, " ")} are now left out. Say so if that's wrong.` });
+  }
+  const applied = applyMessageLimits(conv.limits ?? {}, saidThisTurn);
   const limits = applied.limits;
   // "I have an allergy" without the food: hold previews and orders until it's named (or denied).
   if (admitsUnnamedAllergy(userText)) limits.allergyUnnamed = true;

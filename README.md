@@ -308,6 +308,8 @@ Why the confirmation id lives in code, how Genie decides to ask or act, and the 
 
 Data model, request flow and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). Why the important choices were made: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
+**Rules first, a model reader second, and the reader can only add.** Allergies, diet, budget and consent are read by code (the grids above). Natural language has a long tail, so when a message sounds health-related and the rules found no allergen, a small model call lists the foods to avoid (`src/agent/allergy-reader.ts`). Its answer can only *add* recognised allergens. It cannot remove a rule, approve an order or loosen a limit, so a mistake hides more dishes and never shows an unsafe one.
+
 ## Limitations
 
 - Orders, payments and riders are simulated; nothing is charged or delivered. Staff, partner and rider roles are set in the database; the public demo logins for them are sandboxed to demo, guest and eval accounts.

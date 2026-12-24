@@ -24,9 +24,9 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd } from "./gates";
+import { applyMessageLimits, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse } from "./gates";
 import { rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
-import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant } from "@/lib/commerce/catalogue";
+import { loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -392,11 +392,17 @@ export async function runGenieTurn(opts: {
   const userMsg: BetaMessageParam = { role: "user", content: [{ type: "text", text: userText }] };
   // "No onion", "less oil", "extra cheese": a kitchen can't be told, so the person hears that first.
   const prep = preparationRequests(userText);
+  // "Kathal se gala band ho jata hai": a food that reacts badly, but not one of the allergens the
+  // menu data records. Search leaves out dishes named for it; the person must hear that's all it is.
+  const reactsTo = readReactions(normaliseIndic(userText)).foods.filter((f) => !normaliseAllergens([f]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)));
   const ctxMsg: BetaMessageParam = {
     role: "system",
     clear_at: "next_user_message",
     content:
       (await turnContext(actor, limits, pending, saidYes, yesAfterDetour, yesByVoice)) +
+      (reactsTo.length
+        ? `\nThe person described a bad reaction to ${reactsTo.join(", ")}. Treat it like an allergy: never suggest a dish named for it. Twiggy's menu data doesn't record ${reactsTo.join(" or ")} as an ingredient, so only dish names can be checked: tell them that plainly, and that they should check with the restaurant before ordering.`
+        : "") +
       (prep.length
         ? `\nThe person asked to change how a dish is made (${prep.map((p) => `"${p}"`).join(", ")}). Twiggy can't pass cooking instructions to the restaurant: every dish comes as listed. Say so plainly before adding anything${onlyOnionGarlic(prep) ? ", and offer Jain-friendly dishes, which are made without onion or garlic" : ", and offer a dish that already fits if there is one"}. Never say the kitchen was told or that a dish will be made differently.`
         : "") +
@@ -695,7 +701,8 @@ export async function runGenieTurn(opts: {
 
   // The preview stays the open question only if this turn was about it.
   if (pending && !placedOrderId) {
-    const awaitingYes = stillAwaitingYes(turn);
+    // A reply that also asks something else ("…Want a lassi too?") leaves a bare yes ambiguous.
+    const awaitingYes = stillAwaitingYes(turn) && !asksSomethingElse(finalText);
     if (pending.awaitingYes !== awaitingYes) {
       pending = { ...pending, awaitingYes };
       await db.update(schema.conversations).set({ pending }).where(eq(schema.conversations.id, conv.id));

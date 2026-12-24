@@ -499,3 +499,10 @@ describe("asking the kitchen to change a dish", () => {
     for (const r of ["I can't pass cooking instructions to the kitchen, so it comes with onion.", "Twiggy isn't able to tell the restaurant to skip onion.", "Here are Jain-friendly dishes made without onion or garlic.", "Paneer Tikka is ₹240."]) expect(promisesKitchenChange(r), r).toBe(false);
   });
 });
+
+import { asksSomethingElse } from "@/agent/gates";
+
+describe("a reply that asks two things leaves a bare yes ambiguous", () => {
+  it.each(["Kadai Paneer for ₹272. Shall I place it? Want a lassi too?", "Shall I place it, or would you like the larger one?", "Want me to add a dessert as well?", "Shall I place it? Also, any drinks?"])("%s", (r) => expect(asksSomethingElse(r)).toBe(true));
+  it.each(["Kadai Paneer from Tadka Cafe for ₹272 (30 min). Shall I place it?", "₹544 in total. Confirm?", "Order kar doon?", "Here's your preview."])("%s asks only about placing", (r) => expect(asksSomethingElse(r)).toBe(false));
+});

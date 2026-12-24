@@ -7,7 +7,7 @@ import { readDeadline } from "@/lib/deadline";
 import { normaliseIndic } from "@/lib/hindi";
 import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
-const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
+export const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
 
 export type Restaurant = typeof schema.restaurants.$inferSelect;
@@ -175,6 +175,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       text = text.replace(re, " ");
     }
   };
+  // "Prawns make my throat swell", "kathal se gala band ho jata hai", "doctor ne baingan mana kiya":
+  // a reaction or a doctor's rule names a food to avoid as surely as "allergic to" does. Read first,
+  // so "spicy food gives me acidity" is never taken as a request for spicy food.
+  text = readReactions(text).text;
   // "by 1:30 pm", "9 baje tak", "within an hour": a deadline becomes the same time limit as "in 30 minutes".
   const deadline = readDeadline(text, clockNow());
   if (deadline) {
@@ -913,3 +917,48 @@ export async function getMenu(user: SearchUser, restaurantId: string, opts: { sh
 }
 
 export { dietAllows };
+
+const FILLER = /^(?:the|any|eating|having|khane|khaane|kha|khake|khaa)\s+|\s+(?:khane|khaane|khake|kha ke|khaa ke|se)$/g;
+const SYMPTOM = String.raw`(?:a\s+)?(?:rash(?:es)?|hives|itch(?:y|ing)?|sick|ill|nause(?:a|ous)|vomit(?:ing)?|throw up|breathless|wheez(?:y|ing)|swell(?:ing)?|swollen|puffy|a reaction|reactions?|an allergic reaction|anaphyla(?:xis|ctic)|acidity|heartburn|acid reflux|reflux|gas|an upset stomach|a stomach ache|stomach aches?|indigestion)`;
+const REACTIONS: RegExp[] = [
+  // "prawns make my throat swell", "peanuts give me hives", "egg makes me sick"
+  new RegExp(String.raw`\b([a-z]{3,15}(?: [a-z]{3,15})?)\s+(?:make|makes|made|give|gives|gave)\s+(?:me\s+|my\s+(?:throat|lips?|face|skin|tongue)\s+)` + String.raw`(?:${SYMPTOM}|swell|close up|itch)\b`, "g"),
+  // "my throat swells with prawns", "I get hives from peanuts", "I break out in a rash after dairy"
+  new RegExp(String.raw`\b(?:my (?:throat|lips?|face|skin|tongue) (?:swells?|closes?(?: up)?|itches)|i (?:get|break out in|come out in)\s+` + SYMPTOM + String.raw`)\s+(?:with|from|after|if i (?:eat|have))\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b`, "g"),
+  // "I react badly to dairy", "reaction to soy"
+  /\b(?:i\s+)?react(?:s)?\s+(?:badly\s+|strongly\s+)?to\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
+  /\b(?:a |an )?(?:allergic )?reaction to\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
+  // "milk doesn't suit me", "dairy doesn't agree with me"
+  /\b([a-z]{3,15})\s+(?:doesn.?t|does not|don.?t|do not)\s+(?:suit|agree with)\s+me\b/g,
+  // "doctor said no dairy", "doctor told me to avoid peanuts", "I'm not allowed to eat egg"
+  /\b(?:my\s+)?(?:doctor|dr)\s+(?:said|says|told me|has told me|asked me)\s+(?:not to (?:eat|have)|to avoid|to stay away from|no)\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
+  /\b(?:i.?m|i am)\s+not\s+(?:allowed|supposed|meant)\s+to\s+(?:eat|have)\s+([a-z]{3,15}(?: [a-z]{3,15})?)\b/g,
+  // Hinglish: "kathal khane se gala band ho jata hai", "prawn se khujli hoti hai", "doodh se problem hoti hai"
+  /\b([a-z]{3,15})\s+(?:khane se|khaane se|khake|kha ke|khaa ke|se)\s+(?:mera\s+|meri\s+|mujhe\s+)?(?:gala band|gala sooj|khujli|rash|daane|ulti|saans|soojan|sujan|reaction|problem|takleef|dikkat|allergy|acidity|jalan|gas)\b/g,
+  // "doctor ne baingan mana kiya hai", "doctor ne doodh band karwaya"
+  /\b(?:doctor|dr)\s+ne\s+([a-z]{3,15}(?: [a-z]{3,15})?)\s+(?:mana|band)\s+(?:kiya|kar diya|karwaya|bola|kaha)\b/g,
+  // "doodh suit nahi karta"
+  /\b([a-z]{3,15})\s+suit\s+nahi[n]?\s+(?:karta|karti|hota|hoti)\b/g,
+];
+const NOT_FOOD = new Set(["that", "this", "it", "spicy", "spice", "oil", "food", "everything", "anything", "something", "which", "what", "they", "them"]);
+
+/**
+ * Foods named by a reaction or a doctor's rule, and the text with each phrase rewritten to
+ * "no <food>", so the usual rules read it: an allergen becomes a limit that binds the cart, any
+ * other food an exclusion. Genie is also told about foods the menu data can't check.
+ */
+export function readReactions(input: string): { text: string; foods: string[] } {
+  let text = input.toLowerCase();
+  const foods: string[] = [];
+  for (const re of REACTIONS) {
+    text = text.replace(re, (m, raw: string) => {
+      const food = raw.replace(FILLER, "").trim();
+      // "Spicy food gives me acidity": a ceiling on spice, never the "spicy" the words contain.
+      if (/\b(?:spicy|spice|teekha|tikha|mirchi?|chilli|chili|hot)\b/.test(food)) return " not spicy, ";
+      if (!food || NOT_FOOD.has(food)) return m;
+      foods.push(food);
+      return ` no ${food}, `;
+    });
+  }
+  return { text, foods: [...new Set(foods)] };
+}

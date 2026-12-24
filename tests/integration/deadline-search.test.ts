@@ -53,3 +53,12 @@ describe("a deadline in the request is a delivery-time limit", () => {
     expect(decideStatedFit({ name: "Veg Thali", spiceLevel: 2, etaMinutes: 28 }, limits).allow).toBe(true);
   });
 });
+
+describe("a reaction in the request is an allergy in search", () => {
+  it("'prawns make my throat swell' hides every shellfish dish", async () => {
+    const [u] = await db.insert(schema.users).values({ email: `react-${crypto.randomUUID()}@test.local`, name: "R", diet: "nonveg", allergens: [], address: defaultAddress("Mumbai"), isEval: true }).returning();
+    const res = await searchRestaurants((await loadActor(u.id))!, { query: "prawns make my throat swell, something seafood", limit: 20 });
+    expect(res.applied.avoid_allergens).toContain("shellfish");
+    for (const d of res.restaurants.flatMap((r) => r.top_dishes)) expect(d.allergens).not.toContain("shellfish");
+  });
+});

@@ -556,3 +556,18 @@ export function promisesKitchenChange(reply: string): boolean {
     return KITCHEN_PROMISE.some((re) => re.test(s));
   });
 }
+
+/** A question about placing this preview: "Shall I place it?", "Confirm?", "Order kar doon?". */
+const PLACE_QUESTION = /\b(?:place|order|confirm|go ahead|book|proceed|kar (?:doon|du|dun|de)|de (?:doon|du)|bhej (?:doon|du)|shall i|should i)\b/;
+/**
+ * The reply asked something besides "shall I place it?" ("…Want a lassi too?", "or would you
+ * prefer the larger one?"). Then a bare "yes" could answer either question, so it doesn't place
+ * the order: "yes, place it" or the preview's own button still does.
+ */
+export function asksSomethingElse(reply: string): boolean {
+  const questions = reply
+    .split(/(?<=[?？])\s*|\n+/)
+    .map((q) => q.trim().toLowerCase())
+    .filter((q) => /[?？]$/.test(q));
+  return questions.some((q) => !PLACE_QUESTION.test(q) || /\bor\b|\balso\b|\btoo\b|\bas well\b/.test(q));
+}

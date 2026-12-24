@@ -27,8 +27,25 @@ export function utteranceFor(text: string, address?: string): SpeechSynthesisUtt
   const lang = speechLang(text);
   const u = new SpeechSynthesisUtterance(forSpeech(text, address));
   const voices = typeof speechSynthesis !== "undefined" ? speechSynthesis.getVoices() : [];
-  const voice = voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(lang.slice(0, 2)));
+  const pref = voicePreference();
+  // The chosen voice is used when it speaks the reply's language (a Hindi reply still gets a Hindi voice).
+  const chosen = pref.voice ? voices.find((v) => v.name === pref.voice && v.lang.slice(0, 2) === lang.slice(0, 2)) : undefined;
+  const voice = chosen ?? voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(lang.slice(0, 2)));
   u.lang = voice ? voice.lang : lang;
   if (voice) u.voice = voice;
+  u.rate = pref.rate;
   return u;
+}
+
+export const VOICE_KEY = "dabba:voice";
+
+/** The person's chosen voice and speed, kept in this browser. */
+export function voicePreference(): { voice?: string; rate: number } {
+  try {
+    const p = JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(VOICE_KEY)) || "{}");
+    const rate = Number(p.rate);
+    return { voice: typeof p.voice === "string" ? p.voice : undefined, rate: rate >= 0.6 && rate <= 1.6 ? rate : 1 };
+  } catch {
+    return { rate: 1 };
+  }
 }

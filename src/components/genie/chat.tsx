@@ -1,4 +1,5 @@
 "use client";
+import { VoicePicker } from "./voice-picker";
 import type { TraceStep } from "@/agent/genie";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n";
@@ -42,7 +43,14 @@ export type ChatProps = {
 const uid = () => Math.random().toString(36).slice(2);
 
 // Minimal typing for the browser speech APIs (not in the TS DOM lib everywhere).
-type Recognition = { lang: string; interimResults: boolean; onresult: (e: { results: { 0: { transcript: string } }[] }) => void; onend: () => void; start: () => void; stop: () => void };
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  onresult: (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void;
+  onend: () => void;
+  start: () => void;
+  stop: () => void;
+};
 
 export function GenieChat(props: ChatProps) {
   const t = useT();
@@ -274,13 +282,19 @@ export function GenieChat(props: ChatProps) {
       recRef.current?.stop();
       return;
     }
+    // Barge-in: talking over Genie stops it reading aloud.
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     const rec = new Ctor();
     rec.lang = listenLang.current; // the language of the person's last message
-    rec.interimResults = false;
+    rec.interimResults = true; // the words appear in the box while they're spoken
     rec.onresult = (e) => {
-      const said = e.results[0][0].transcript;
+      const parts = Array.from(e.results);
+      const said = parts.map((r) => r[0].transcript).join("").trim();
       setInput(said);
-      void send(said, { voice: true }); // marked as speech: a spoken yes never places an order
+      if (parts.length && parts[parts.length - 1].isFinal) {
+        rec.stop();
+        void send(said, { voice: true }); // marked as speech: a spoken yes never places an order
+      }
     };
     rec.onend = () => setListening(false);
     recRef.current = rec;
@@ -483,7 +497,11 @@ export function GenieChat(props: ChatProps) {
             ref={inputRef}
             rows={1}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              // Starting to type stops Genie reading aloud.
+              if (!input && "speechSynthesis" in window && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+              setInput(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -508,6 +526,7 @@ export function GenieChat(props: ChatProps) {
           <label className="flex cursor-pointer items-center gap-1">
             <input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> {t("readAloud")}
           </label>
+          {speak && <VoicePicker />}
           {stats && (
             <details className="font-mono">
               <summary className="cursor-pointer">

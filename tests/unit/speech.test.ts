@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { forSpeech, speechLang } from "@/lib/speech";
+import { afterEach, describe, expect, it } from "vitest";
+import { forSpeech, speechLang, voicePreference } from "@/lib/speech";
 
 describe("read-aloud never speaks the address", () => {
   it("replaces the saved address and drops markdown", () => {
@@ -25,4 +25,20 @@ describe("speech in the reply's language", () => {
     ["आपका Kadai Paneer तैयार है, ₹272 में", "hi-IN"],
     ["Okay ₹", "en-IN"],
   ])("%s → %s", (t, lang) => expect(speechLang(t)).toBe(lang));
+});
+
+describe("voice preference", () => {
+  afterEach(() => {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+  const store = (v: string | null) => ((globalThis as { localStorage?: unknown }).localStorage = { getItem: () => v });
+  it("defaults to automatic voice at normal speed, keeps a chosen voice, and clamps odd speeds", () => {
+    expect(voicePreference()).toEqual({ rate: 1 });
+    store(JSON.stringify({ voice: "Rishi", rate: 1.2 }));
+    expect(voicePreference()).toEqual({ voice: "Rishi", rate: 1.2 });
+    store(JSON.stringify({ rate: 9 }));
+    expect(voicePreference().rate).toBe(1);
+    store("not json");
+    expect(voicePreference()).toEqual({ rate: 1 });
+  });
 });

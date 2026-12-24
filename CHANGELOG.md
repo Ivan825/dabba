@@ -49,6 +49,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Live order tracking stopped about 5 minutes in.** The server ends each live-update stream after 290 seconds (a function's time limit) and expects the browser to reconnect. The tracker closed the connection on the first error instead, so it froze before a typical delivery finished. It now reconnects after 1, 2, 4… up to 15 seconds, and at once when the tab comes back into view or the network returns. Each new stream starts with the current order, so nothing is missed. It shows "Reconnecting to live updates…" while it waits, and stops for good when the order is delivered or cancelled or can't be found (`src/lib/follow-order.ts`, tested with a fake EventSource). Found by checking our tracker after the competitor scan.
 
 ### Added
+- **Voice: barge-in, live words, voice and speed.**
+  - Tapping the mic, or starting to type, stops Genie reading aloud.
+  - Your words appear in the box as you speak, and send when you finish. A spoken yes still never places an order.
+  - With read-aloud on, a picker chooses the voice (Indian-language and English voices installed in the browser) and the speed (0.8–1.4×), kept in this browser. A Hindi reply still gets a Hindi voice if the chosen one can't speak it.
 - **Promo codes, checked by the server.** FIRSTDABBA takes 20% off a first order (up to ₹100, on ₹199 of food or more). DABBA50 takes ₹50 off orders of ₹400 or more. A code goes in at checkout or through `preview_order`'s optional `promo_code`; Genie is told never to invent one.
   - The discount comes off the total before the budget and ₹2,000 checks, and it is in the signed checkout.
   - Each code works once per person, and first-order codes only before any placed order. The code is checked again inside the placing transaction, so two previews can't both use it.

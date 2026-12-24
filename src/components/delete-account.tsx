@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 /** Delete the account: type your email to confirm. Demo accounts are refused by the server. */
@@ -6,6 +7,7 @@ export function DeleteAccount({ email }: { email: string }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const router = useRouter();
 
   async function remove() {
     setBusy(true);
@@ -14,7 +16,8 @@ export function DeleteAccount({ email }: { email: string }) {
       const res = await fetch("/api/me", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm: typed }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message ?? `Couldn't delete the account (error ${res.status}).`);
-      window.location.href = "/?deleted=1";
+      router.replace("/?deleted=1");
+      router.refresh();
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Couldn't reach dabba. Check your connection and try again.");
       setBusy(false);

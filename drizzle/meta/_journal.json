@@ -162,6 +162,13 @@
       "when": 1798101523507,
       "tag": "0022_tiresome_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798103835301,
+      "tag": "0023_unusual_dazzler",
+      "breakpoints": true
     }
   ]
 }

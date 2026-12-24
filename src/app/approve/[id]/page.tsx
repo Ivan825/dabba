@@ -49,7 +49,7 @@ export default async function ApprovePage({ params }: { params: Promise<{ id: st
               <span className="display text-2xl font-extrabold">₹{v.total.toLocaleString("en-IN")}</span>
             </div>
           </div>
-          <ApprovalButtons id={v.confirmation_id} total={v.total} asksTwice={v.asks_twice} status={v.status} assistant={v.assistant ?? "the assistant"} />
+          <ApprovalButtons id={v.confirmation_id} total={v.total} asksTwice={v.asks_twice} needsPasskey={v.needs_passkey} status={v.status} assistant={v.assistant ?? "the assistant"} />
           <p className="mt-4 text-xs text-muted">
             Your diet, allergies and limits were already checked by the server. Nothing is ordered until you approve here and the assistant places it. This preview expires at{" "}
             {new Date(v.expires_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })} IST.

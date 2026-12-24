@@ -25,6 +25,7 @@ export type ErrorCode =
   | "NEEDS_APPROVAL"
   | "NOT_A_YES"
   | "APPROVAL_DECLINED"
+  | "PASSKEY_REQUIRED"
   | "CANNOT_CANCEL"
   | "INVALID_INPUT";
 
@@ -68,6 +69,7 @@ export const HTTP_STATUS: Record<ErrorCode, number> = {
   NEEDS_APPROVAL: 428,
   NOT_A_YES: 428,
   APPROVAL_DECLINED: 403,
+  PASSKEY_REQUIRED: 403,
   CANNOT_CANCEL: 409,
   INVALID_INPUT: 400,
 };

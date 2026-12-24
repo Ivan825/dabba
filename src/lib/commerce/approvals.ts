@@ -7,6 +7,7 @@
  * Only the person can decide: calls made through an assistant's token are refused, so an
  * assistant can never approve its own order.
  */
+import { hasPasskey } from "@/lib/passkeys";
 import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { HIGH_VALUE_THRESHOLD } from "@/lib/safety";
@@ -42,12 +43,13 @@ export async function approvalView(actor: Actor, confirmationId: string) {
     eta_minutes: c.etaMinutes,
     expires_at: c.expiresAt.toISOString(),
     asks_twice: c.total > HIGH_VALUE_THRESHOLD,
+    needs_passkey: c.total > HIGH_VALUE_THRESHOLD && (await hasPasskey(actor.id)),
     status: statusOf(c),
   };
 }
 
 /** The person's answer. `second` must be true to approve above ₹2,000 (the page's second tap). */
-export async function decideApproval(actor: Actor, confirmationId: string, decision: "approve" | "decline", opts: { second?: boolean } = {}) {
+export async function decideApproval(actor: Actor, confirmationId: string, decision: "approve" | "decline", opts: { second?: boolean; passkeyVerified?: boolean } = {}) {
   if (actor.delegation) {
     await logGuardrail(actor.id, "ASSISTANT_SELF_APPROVAL", "approve", { token: actor.delegation.label });
     throw new CommerceError("DELEGATION_LIMIT", "An assistant can't approve orders. Only the person can, signed in on dabba.");
@@ -59,6 +61,10 @@ export async function decideApproval(actor: Actor, confirmationId: string, decis
   if (status !== "waiting") return { status };
   if (decision === "approve" && c.total > HIGH_VALUE_THRESHOLD && !opts.second) {
     throw new CommerceError("SECOND_CONFIRMATION_REQUIRED", `This order is ₹${c.total.toLocaleString("en-IN")}, above ₹2,000. Tap again to confirm.`);
+  }
+  // With a passkey registered, a big order also needs a passkey tap: a signed-in session alone isn't enough.
+  if (decision === "approve" && c.total > HIGH_VALUE_THRESHOLD && !opts.passkeyVerified && (await hasPasskey(actor.id))) {
+    throw new CommerceError("PASSKEY_REQUIRED", `Approving ₹${c.total.toLocaleString("en-IN")} needs your passkey.`, "Approve again and use your passkey when asked.");
   }
   const now = new Date();
   await db

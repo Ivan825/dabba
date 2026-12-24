@@ -1,9 +1,10 @@
 "use client";
+import { startAuthentication } from "@simplewebauthn/browser";
 import { useState } from "react";
 import type { ApprovalStatus } from "@/lib/commerce/approvals";
 
 /** Approve / Decline for an assistant's order. Above ₹2,000 approving takes a second tap. */
-export function ApprovalButtons({ id, total, asksTwice, status: initial, assistant }: { id: string; total: number; asksTwice: boolean; status: ApprovalStatus; assistant: string }) {
+export function ApprovalButtons({ id, total, asksTwice, needsPasskey = false, status: initial, assistant }: { id: string; total: number; asksTwice: boolean; needsPasskey?: boolean; status: ApprovalStatus; assistant: string }) {
   const [status, setStatus] = useState<ApprovalStatus>(initial);
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -13,10 +14,22 @@ export function ApprovalButtons({ id, total, asksTwice, status: initial, assista
     if (decision === "approve" && asksTwice && !armed) return setArmed(true);
     setBusy(true);
     setError("");
+    // A big order with a passkey registered: the second tap also asks for the passkey.
+    let passkey: unknown;
+    if (decision === "approve" && needsPasskey) {
+      try {
+        const o = await fetch(`/api/approvals/${encodeURIComponent(id)}/passkey`, { method: "POST" });
+        if (!o.ok) throw new Error();
+        passkey = await startAuthentication({ optionsJSON: await o.json() });
+      } catch {
+        setBusy(false);
+        return setError("The passkey wasn't used, so nothing was approved. Try again.");
+      }
+    }
     const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ decision, ...(decision === "approve" && asksTwice ? { second: true } : {}) }),
+      body: JSON.stringify({ decision, ...(decision === "approve" && asksTwice ? { second: true } : {}), ...(passkey ? { passkey } : {}) }),
     });
     const j = await r.json();
     setBusy(false);
@@ -43,7 +56,7 @@ export function ApprovalButtons({ id, total, asksTwice, status: initial, assista
           Decline
         </button>
       </div>
-      {asksTwice && <p className="mt-2 text-xs font-semibold text-ink-2">Above ₹2,000 you approve twice.</p>}
+      {asksTwice && <p className="mt-2 text-xs font-semibold text-ink-2">Above ₹2,000 you approve twice{needsPasskey ? ", the second time with your passkey" : ""}.</p>}
       {error && <p className="mt-2 text-sm font-semibold text-chilli">{error}</p>}
     </div>
   );

@@ -9,6 +9,7 @@ import { CommerceError } from "@/lib/commerce/errors";
 import { placeOrder, previewOrder } from "@/lib/commerce/orders";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
+import { verifyApprovalPasskey } from "@/lib/passkeys";
 
 afterAll(async () => {
   await pool.end();
@@ -118,6 +119,28 @@ describe("approve each order on dabba", () => {
     const e = await fails(placeOrder(assistant, { confirmation_id: p.confirmation_id }));
     expect(e?.code).toBe("DELEGATION_LIMIT");
     expect(e?.message).toMatch(/10 minutes/);
+  });
+
+  it("with a passkey registered, a big order needs a verified passkey tap, not just two taps", async () => {
+    const { assistant, person } = await setup();
+    const p = await previewFor(assistant, 12); // above ₹2,000
+    expect(p.total).toBeGreaterThan(2000);
+    expect(await code(placeOrder(assistant, { confirmation_id: p.confirmation_id }))).toBe("NEEDS_APPROVAL");
+    await db.insert(schema.passkeys).values({ id: `pk_${crypto.randomUUID()}`, userId: person.id, publicKey: "AAAA", counter: 0 });
+    expect((await approvalView(person, p.confirmation_id)).needs_passkey).toBe(true);
+    expect(await code(decideApproval(person, p.confirmation_id, "approve", { second: true }))).toBe("PASSKEY_REQUIRED");
+    // A made-up passkey answer is refused (no challenge was issued, and it wouldn't verify anyway).
+    const fakeReq = new Request("http://localhost/api/approvals/x", { method: "POST" });
+    expect(await verifyApprovalPasskey(person, fakeReq, p.confirmation_id, { id: "nope", rawId: "nope", type: "public-key", response: { clientDataJSON: "", authenticatorData: "", signature: "" }, clientExtensionResults: {} })).toBe(false);
+    expect(await decideApproval(person, p.confirmation_id, "approve", { second: true, passkeyVerified: true })).toEqual({ status: "approved" });
+  });
+
+  it("without a passkey, a big order still takes the two taps it always did", async () => {
+    const { assistant, person } = await setup();
+    const p = await previewFor(assistant, 12);
+    await fails(placeOrder(assistant, { confirmation_id: p.confirmation_id }));
+    expect((await approvalView(person, p.confirmation_id)).needs_passkey).toBe(false);
+    expect(await decideApproval(person, p.confirmation_id, "approve", { second: true })).toEqual({ status: "approved" });
   });
 });
 

@@ -642,3 +642,30 @@ export const loginFailures = pgTable("login_failures", {
   firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
+
+/** A passkey the person registered, used to approve orders above ₹2,000 on dabba. */
+export const passkeys = pgTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(), // the credential id, base64url
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    publicKey: text("public_key").notNull(), // base64url
+    counter: integer("counter").notNull().default(0),
+    transports: text("transports").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("passkeys_user_idx").on(t.userId)],
+);
+
+/** A WebAuthn challenge, kept for a few minutes until its answer comes back. */
+export const webauthnChallenges = pgTable("webauthn_challenges", {
+  id: text("id").primaryKey(), // wac_…
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  purpose: text("purpose").notNull(), // "register" or "approve:<confirmation id>"
+  challenge: text("challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

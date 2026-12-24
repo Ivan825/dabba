@@ -8,10 +8,10 @@ describe("the model allergy reader only adds, and only recognised allergens", ()
     expect(await modelReadAllergens("my throat goes funny with groundnuts", [], fake('["groundnut"]'))).toEqual(["peanut"]);
     expect(await modelReadAllergens("doctor ne doodh band karwaya hai", [], fake('Sure: ["milk"]'))).toEqual(["dairy"]);
   });
-  it("does nothing when the rules already found an allergen, or the message isn't about health", async () => {
+  it("adds only what the rules missed, and nothing when the message isn't about health", async () => {
+    expect(await modelReadAllergens("allergic to soy and to eggs", ["soy"], fake('["soy","egg"]'))).toEqual(["egg"]);
     let called = false;
     const spy = async () => ((called = true), '["egg"]');
-    expect(await modelReadAllergens("allergic to soy", ["soy"], spy)).toEqual([]);
     expect(await modelReadAllergens("paneer tikka under 300", [], spy)).toEqual([]);
     expect(called).toBe(false);
   });

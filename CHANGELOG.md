@@ -5,6 +5,25 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **"I'm allergic to peanut butter" set dairy, not peanut.** "Butter" was read before "peanut butter". Allergens named inside a food are now read first, the longest phrase winning: peanut butter or oil → peanut, soy sauce or milk → soy, almond or cashew milk → tree nut, sesame oil → sesame. This applies in chat and in profile entries. "Lemon rice, I'm allergic to peanut butter" showed 10 peanut dishes as safe.
+- **The second allergen was dropped in many list shapes, and some plain sentences set nothing.** Now read:
+  - "allergic to peanuts and (also) to dairy", "as well as dairy", "a peanut and a dairy allergy", "any peanuts or any dairy", "peanut/dairy free", "Peanut and dairy free";
+  - "my son is allergic to eggs and my wife to dairy", "my allergies include…", "allergic to peanuts. Also dairy.";
+  - "it doesn't contain / must not contain peanuts", "no peanuts due to allergy", "no peanuts ever", "no traces of peanuts", "no peanut oil", "non-dairy";
+  - "severely allergic to even traces of peanuts". "Severely" was stored as an allergen; adverbs are never foods now.
+- **The model allergy reader** now runs on any health-sounding message, even when the rules found something, and adds only what they missed. It still never removes anything.
+- **Disliking spice was read as wanting it.** "I hate spicy food", "not a fan of spicy food", "don't like it hot", "I avoid spicy food" and "teekha pasand nahi" now mean mild. "Don't mind spicy" sets nothing.
+- **"No meat" variants:**
+  - "I don't eat meat or eggs" is vegetarian, not an egg allergy.
+  - "no meat, eggs are fine / but I eat eggs / get me egg fried rice" is eggetarian, so egg dishes aren't hidden.
+  - "no meat but I eat fish" sets no diet (Genie asks).
+  - "I'm not a meat eater", "without meat", "meat-free" and "shakahari" are vegetarian.
+- **Questions and negations added allergens.** "What is a peanut allergy?", "am I allergic to nuts?", "how do you handle nut allergies?", "allergic to neither peanuts nor dairy", "none of us is allergic to peanuts" and "I have no allergies, add peanuts" now add nothing. "No onions, add eggs" / "no chicken, only eggs" no longer block eggs, and "allergic to peanuts, not dairy" is peanut only.
+- **Smaller:**
+  - Ratings are read from text ("rating above 4.5", "4+ rated", "4 stars or more").
+  - So are times in words ("forty five minutes", "quarter hour", "half an hour") and "no higher than 300".
+  - "A couple of / a pair of masala dosa", "masala dosa x2" and "masala dosa, 2 plates" set the quantity.
+- A 63-case regression file holds every one of these both ways. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **"No dairy products", "zero dairy", "free of dairy", "without any dairy", "no eggs at all", "no nuts of any kind" and "don't add anything with dairy" set no allergy.** "Paneer, no dairy products" showed 40 dairy dishes, with a note calling them safe. They are now rewritten to "no X" before the readers run, with trailing nouns (products, items, at all, of any kind) dropped.
 - **Danger phrasing set nothing:** "peanuts are deadly for me", "prawns can kill me", "I'll die if I eat peanuts", "can't go near nuts", "peanuts make my throat close", "eggs trigger my asthma", "I swell up with prawns". These read as "no X", which counts only real allergens: "the wait is deadly" is never an allergy.
 - **The unnamed-allergy hold only fired when the message ended at "allergy".** "I'm allergic btw", "I have an allergy, get me a pav bhaji", "my wife is allergic, get biryani", "I've got allergies", "allergic hoon" and "beta allergic hai" now hold preview and place until the food is named. Words like get, from, suffer, beta and wife are never taken as foods ("I get allergies" stored "get"). A food the menu doesn't record counts only as a single word ("allergic to soy, get dosa" is soy, not dosa).

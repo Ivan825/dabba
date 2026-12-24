@@ -521,7 +521,12 @@ const plain = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/
 export function statedQuantity(message: string, dishName: string): number | undefined {
   const nameWords = dishName.replace(/\([^)]*\)/g, " ").split(/\s+/).map(plain).filter((w) => w.length >= 2);
   // "a dozen gulab jamun", "ek darjan", "half a dozen": counted in code, never left to the model.
-  const counted = readDozens(message);
+  // "A couple of / a pair of masala dosa" is 2; "masala dosa x2" and "masala dosa, 2 plates" put the number first.
+  const counted = readDozens(message)
+    .replace(/\ba\s+(?:couple|pair)\s+of\b/gi, " 2 ")
+    .replace(/\b(\d{1,2})\s*[x×]\b/gi, " $1 ")
+    .replace(/\b([a-z][a-z ]{2,40}?)\s*[x×]\s*(\d{1,2})\b/gi, " $2 $1 ")
+    .replace(/\b([a-z][a-z ]{2,40}?),\s*(\d{1,2})\s+(?:plates?|pieces?|servings?|portions?|nos?)\b/gi, " $2 $1 ");
   const fromDozen = counted !== message;
   const words = counted.split(/(?=[,.;!?])|\s+/).filter(Boolean);
   let best: { n: number; score: number } | undefined;

@@ -32,13 +32,16 @@ const defaultCompleter: Completer = async (system, text) => {
 
 /** Allergens a model reads in the message that the code missed. [] on any failure, or when the message isn't about health. */
 export async function modelReadAllergens(text: string, codeFound: readonly string[], complete: Completer = defaultCompleter): Promise<string[]> {
-  if (process.env.GENIE_MODEL_READER === "0" || codeFound.length || !sounds_like_health(text) || text.length > 600) return [];
+  // Runs on any health-sounding message, even when the rules found something: it adds what they
+  // missed (the second of two allergens, an allergen named inside a dish), never removes.
+  if (process.env.GENIE_MODEL_READER === "0" || !sounds_like_health(text) || text.length > 600) return [];
   try {
     const raw = await complete(SYSTEM, text);
     const list = JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1) || "[]");
     if (!Array.isArray(list)) return [];
     const words = list.filter((w): w is string => typeof w === "string" && w.length <= 30).slice(0, 8);
-    return normaliseAllergens(words).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+    const have = new Set(codeFound);
+    return normaliseAllergens(words).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a) && !have.has(a));
   } catch {
     return [];
   }

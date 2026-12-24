@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { usualOrders } from "@/agent/context";
+import { AddressBook } from "@/components/address-book";
 import { DeleteAccount } from "@/components/delete-account";
+import { listAddresses } from "@/lib/addresses";
+import { LOCALITIES } from "@/lib/geo";
 import { PasskeySetup } from "@/components/passkey-setup";
 import { OwnModelSetup } from "@/components/own-model";
 import { ownModelAvailable, ownModelSummary, PRESETS } from "@/lib/own-model";
@@ -34,6 +37,11 @@ export default async function Profile() {
               locality: actor.address.locality,
             }}
           />
+        </div>
+        <h2 className="display mt-10 text-3xl font-extrabold">Your addresses</h2>
+        <p className="mt-1 text-ink-2">Save more than one, in any city Twiggy delivers to, and switch where orders go. Ordering for family in another city works the same way.</p>
+        <div className="sticker mt-4 bg-white p-6">
+          <AddressBook {...(await listAddresses(actor.id))} cities={Object.fromEntries(Object.entries(LOCALITIES).map(([c, ls]) => [c, ls.map((l) => l.name)]))} />
         </div>
         <h2 className="display mt-10 text-3xl font-extrabold">People you order for</h2>
         <p className="mt-1 text-ink-2">Family or flatmates with their own diet and allergies. A dish you order for someone must fit their rules, checked by the server.</p>

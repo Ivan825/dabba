@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Food from two restaurants is two orders.** "Biryani from Dosa Darbar 58 and dosa from Masala Junction 18" is detected (every restaurant the message names, in order). Genie says in one line that this is two orders, each with its own delivery fee, preview and yes. It builds and previews the first and starts the second only after the first is placed; it never empties one restaurant's dabba to make room for another's. The add_to_cart error for a second restaurant gives outside assistants the same advice.
 - **A random-conversation eval** (`pnpm evals:conversations`, 150 in CI). Seeded multi-turn conversations are built from phrasings with known meaning, and after every message the rules must match exactly and every dish shown must be safe by the raw labels. 2,000 conversations (9,009 messages, 133,901 dishes): 0 mismatches, 0 unsafe.
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 

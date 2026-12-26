@@ -340,7 +340,7 @@ export async function addToCart(actor: Actor, input: AddToCartInput, tool = "add
         throw new CommerceError(
           "CART_OTHER_RESTAURANT",
           `The cart has dishes from ${current.name}; a cart holds one restaurant at a time.`,
-          "Ask the person whether to start a new cart, then call add_to_cart again with replace_cart: true.",
+          "If they want food from both restaurants, that is two orders: preview and place this one first (after their yes), then add the other restaurant's dishes. Otherwise ask whether to start a new cart, then call add_to_cart again with replace_cart: true.",
           { cart_restaurant_id: current.id },
         );
       }

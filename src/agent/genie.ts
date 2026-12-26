@@ -30,7 +30,7 @@ import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
 import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
-import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
+import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
 import { addUsage, costUsd, emptyUsage, type Usage } from "./pricing";
 import { GENIE_SYSTEM } from "./prompt";
@@ -202,6 +202,16 @@ async function spentTodayCents(userId: string) {
 }
 
 /** Genie's spend today across every account, so many throwaway guests can't drain the demo's budget. */
+/**
+ * "Biryani from Spice Route 12 and dosa from Dosa Point 32": a dabba holds one restaurant, so this
+ * is two orders. Genie says so, builds and previews the first, and starts the second only once the
+ * first is placed or set aside; it never empties the first cart to make room.
+ */
+export function twoKitchensLine(names: readonly string[]): string {
+  if (names.length < 2) return "";
+  return `\nThey asked for food from ${names.length} restaurants (${names.join(", ")}). A dabba holds one restaurant per order, so this is ${names.length} separate orders, each with its own delivery fee, preview and yes. Say that in one short line. Search each restaurant on its own, build and preview the first order; once it is placed (or they say to skip it), build and preview the next. Never empty one restaurant's dabba to make room for another's.`;
+}
+
 /**
  * "Two veg and two non veg", "my wife wants something veg", "she's vegan": a diet for one person's
  * plate. It doesn't hide the chicken biryani the person asked for, so Genie is told to include a dish
@@ -519,6 +529,7 @@ export async function runGenieTurn(opts: {
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
       (await priceQuestionLine(actor, userText)) +
       (groupDietLine(userText)) +
+      twoKitchensLine(namedRestaurants(userText, await loadCatalogue())) +
       (limits.maxTotal && interpretQuery(userText, {}).filters.price_corrected ? `\nThey corrected the amount in this message; the limit in force is ${inr(limits.maxTotal)}. Say so in one short clause.` : "") +
       (actor.preferences.dislikes?.length ? `\nThey'd rather not have: ${actor.preferences.dislikes.join(", ")}. Don't suggest those unless asked; it's a preference, not an allergy.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +

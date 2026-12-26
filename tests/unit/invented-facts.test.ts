@@ -27,3 +27,13 @@ describe("facts no tool result carries", () => {
     "That's spicy and hot, spice 4/5.",
   ])("%s adds nothing", (reply) => expect(inventedFacts(reply)).toEqual([]));
 });
+
+import { twoKitchensLine } from "@/agent/genie";
+describe("food from two restaurants", () => {
+  it("is two orders, each previewed and confirmed", () => {
+    const line = twoKitchensLine(["Dosa Darbar 58", "Masala Junction 18"]);
+    expect(line).toMatch(/2 separate orders/);
+    expect(line).toMatch(/Never empty one restaurant's dabba/);
+  });
+  it("says nothing for one restaurant", () => expect(twoKitchensLine(["Dosa Darbar 58"])).toBe(""));
+});

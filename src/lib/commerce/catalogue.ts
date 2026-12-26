@@ -1018,6 +1018,19 @@ export function namedRestaurant(query: string | undefined, cat: Catalogue): { as
   return undefined;
 }
 
+/** Every restaurant a message names, in order ("biryani from Spice Route 12 and dosa from Dosa Point 32"). */
+export function namedRestaurants(query: string | undefined, cat: Catalogue): string[] {
+  const out: string[] = [];
+  let rest = query;
+  for (let i = 0; i < 4 && rest; i++) {
+    const n = namedRestaurant(rest, cat);
+    if (!n || out.includes(n.asked)) break;
+    out.push(n.asked);
+    rest = n.rest;
+  }
+  return out;
+}
+
 function restaurantNameWords(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { rnWords?: { at: number; words: Set<string> } };
   if (g2.rnWords && g2.rnWords.at === cat.loadedAt) return g2.rnWords.words;

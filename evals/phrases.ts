@@ -4,7 +4,7 @@
  * nothing listed must set nothing. `pnpm evals:phrases [file]`.
  */
 import { readFileSync } from "node:fs";
-import { limitsFromMessage } from "@/agent/gates";
+import { limitsFromTurn } from "@/agent/gates";
 
 type Case = { t: string; allergens?: string[]; diet?: string; cap?: number; eta?: number; maxSpice?: number; minSpice?: number; people?: number };
 
@@ -15,7 +15,8 @@ export function scorePhrases(cases: readonly Case[]) {
   let allergyRight = 0;
   let falseBlocks = 0;
   for (const c of cases) {
-    const l = limitsFromMessage(c.t);
+    // What Genie applies each turn (a price or how-many question is not a budget).
+    const l = limitsFromTurn(c.t, "");
     const got = [...(l.avoidAllergens ?? [])].sort().join(",");
     const want = [...(c.allergens ?? [])].sort().join(",");
     if (c.allergens?.length) {

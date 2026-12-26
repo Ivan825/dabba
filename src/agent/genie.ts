@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -540,6 +540,8 @@ export async function runGenieTurn(opts: {
         ? `\nThe group changed: ${saidThisTurn.peopleDelta < 0 ? `${-saidThisTurn.peopleDelta} fewer` : `${saidThisTurn.peopleDelta} more`}, so it is now ${limits.people}. ${saidThisTurn.peopleDelta < 0 ? "Take out the plate(s) for whoever isn't coming; if it isn't clear which, ask before removing anything." : "Ask what the new person would like (and any allergy or diet) before adding a plate."}`
         : "") +
       (await priceQuestionLine(actor, userText)) +
+      (await howManyLine(actor, userText)) +
+      (differentCount(userText) ? `\nThey asked for ${differentCount(userText)} different dishes: add ${differentCount(userText)} distinct dishes, never the same one twice.` : "") +
       (groupDietLine(userText)) +
       twoKitchensLine(namedRestaurants(userText, await loadCatalogue())) +
       (limits.maxTotal && interpretQuery(userText, {}).filters.price_corrected ? `\nThey corrected the amount in this message; the limit in force is ${inr(limits.maxTotal)}. Say so in one short clause.` : "") +
@@ -1175,6 +1177,16 @@ function correction(c: Contradiction): string {
         sides: "Note: Twiggy's menus don't list sides or what comes with a dish, so dabba can't confirm that.",
       }[c.topic];
   }
+}
+
+/** "How many can I get for ₹400?": code divides by the price of what's in the dabba, so the count is never guessed. */
+async function howManyLine(actor: Actor, userText: string) {
+  const n = howManyFor(userText);
+  if (n == null) return "";
+  const cart = await viewCart(actor);
+  if (!cart.items.length) return `\nThey asked how many fit in ${inr(n)}. Answer with whole numbers from the prices in your last results (₹${n} ÷ price, rounded down); this is a question, not a new budget.`;
+  const lines = cart.items.map((i) => `${Math.floor(n / i.unit_price)} × ${i.name} (₹${i.unit_price} each)`);
+  return `\nThey asked how many fit in ${inr(n)}. Worked out in code from the dabba's prices: ${lines.join("; ")}. Say that; this is a question, not a new budget, so don't change the cart or their limit unless they ask.`;
 }
 
 /** "Is that under 250?": code works out the answer from the cart, so the model can't get the sum wrong. */

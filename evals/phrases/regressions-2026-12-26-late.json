@@ -1,0 +1,20 @@
+{
+  "note": "Phrasings from the ~22:25 IST scan, kept as regressions (not held out).",
+  "cases": [
+    { "t": "how spicy is the dal makhani?" },
+    { "t": "kya dal makhani teekha hai?" },
+    { "t": "not that spicy, right?" },
+    { "t": "moongphali khane se bimaar pad jata hoon", "allergens": ["peanut"] },
+    { "t": "dahi se pet kharab hota hai", "allergens": ["dairy"] },
+    { "t": "मुझे मूंगफली हज़म नहीं होती", "allergens": ["peanut"] },
+    { "t": "मूंगफली से मेरी तबीयत खराब होती है", "allergens": ["peanut"] },
+    { "t": "soy products trigger my allergy", "allergens": ["soy"] },
+    { "t": "my allergy is triggered by soy", "allergens": ["soy"] },
+    { "t": "me and my husband, he is vegetarian", "people": 2 },
+    { "t": "my husband is vegetarian, I'm not" },
+    { "t": "no paneer today" },
+    { "t": "no fish today" },
+    { "t": "no spice at all", "maxSpice": 1 },
+    { "t": "how many can I get for ₹400?" }
+  ]
+}

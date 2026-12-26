@@ -31,6 +31,22 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **A question about spice became a spice rule.**
+  - "How spicy is the dal makhani?" and "kya dal makhani teekha hai?" set "spicy", which hid the dal makhani asked about. "Is it mild?" and "not that spicy, right?" set "mild", and a later chicken biryani search showed nothing.
+  - A spice clause that is a question now sets nothing (`stripSpiceQuestions`). A request in it ("can I get it mild?") still counts.
+  - "No spice at all" and "zero spice" now mean at most 1.
+- **Hinglish and Hindi illness phrasing set nothing, and the model reader didn't run on it.**
+  - Now read in code, and the model reader runs on them too: "moongphali khane se bimaar pad jata hoon", "dahi se pet kharab hota hai", "मुझे मूंगफली हज़म नहीं होती", "मूंगफली से मेरी तबीयत खराब होती है".
+  - Also read: "soy products trigger my allergy" and "my allergy is triggered by soy".
+  - The health trigger normalises Indian scripts first.
+- **A partner's diet made the whole chat veg.** "Me and my husband, he is vegetarian", "my husband is vegetarian, I'm not" and "dinner for 2, he is veg, I eat everything" are now plate rules, checked at preview like every group plate. "My wife is vegetarian, order her a thali" is still the order's diet.
+- **"No paneer today" became a dairy allergy.** A dish skipped for today, tonight or "this time" is left out of results as a preference. "Allergic", and the true allergen words (peanuts, nuts, gluten, dairy…), still set an allergy.
+- **Smaller:**
+  - "How many can I get for ₹400?" and "400 mein kitne aayenge?" are answered from the dabba's prices, worked out in code, and aren't taken as a budget.
+  - "Three different snacks" tells Genie to add distinct dishes.
+  - "Cool, place it" is a yes.
+  - The phrase eval now reads each message as Genie does (`limitsFromTurn`).
+- 44 new tests, a third phrase set (regressions from this scan), and the conversation eval includes these phrasings. 4,056 tests pass; conversation eval 3,000 / 0; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **"Too spicy" was read as wanting spicy.**
   - "Too spicy", "that's too hot", "it was too spicy last time" and "zyada teekha hai" set a minimum of 4 or 5. A search after "chicken biryani, it was too spicy last time" showed only spice 4–5.
   - A complaint about heat now means at most medium (mild for "too hot for my kids") and clears an earlier "spicy".

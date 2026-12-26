@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION } from "@/lib/commerce/catalogue";
+import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 const YES = [
   "yes", "y", "yeah", "yep", "yup", "ya", "yah", "sure", "ok", "okay", "k", "confirm", "confirmed", "go ahead", "go for it",
-  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "done", "absolutely", "definitely", "correct", "right",
+  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "cool", "cool place it", "done", "absolutely", "definitely", "correct", "right",
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
@@ -142,7 +142,7 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
     if (answered.length) out.avoidAllergens = answered;
   }
   // "Is that under 250?" asks about the cart; the amount in it is not a new limit.
-  if (priceQuestion(text) != null) delete out.maxTotal;
+  if (priceQuestion(text) != null || howManyFor(text) != null) delete out.maxTotal;
   if (out.maxTotal == null && !out.liftTotal) {
     const n = budgetAnswer(text, lastReply);
     if (n) out.maxTotal = n;
@@ -190,9 +190,11 @@ export function limitsFromMessage(text: string): SessionLimits {
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
-  const t = norm(text).replace(/\b(?:a\s+)?mild(?:ly)?\s+(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
+  const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?mild(?:ly)?\s+(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
   if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
+  // "No spice at all", "zero spice", "bilkul teekha nahi": the mildest only.
+  else if (/\b(?:no\s+spice\s+at\s+all|zero\s+spice|not\s+(?:even\s+)?a\s+little\s+spicy|bilkul\s+(?:bhi\s+)?teekha\s+nahi|no\s+chilli\s+at\s+all)\b/.test(t)) out.maxSpice = 1;
   else if (SPICE_COMPLAINT.test(t)) out.maxSpice = /\b(?:kids?|children|child|baby|bachch?[oe]n?|toddler)\b/.test(t) ? 2 : 3;
   else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t) || SPICE_REDUCTION.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
@@ -1198,3 +1200,19 @@ export function uncoveredPlates(groupDiets: readonly string[], lines: readonly {
 
 /** "Everyone eats chicken now", "no need for the veg one", "she's not coming": the group's plate rules are dropped. */
 export const DROPS_GROUP_DIETS = /\b(?:everyone|everybody|all\s+of\s+us)\s+(?:eats?|is\s+fine\s+with|is\s+ok\s+with)\s+(?:non[- ]?veg|meat|chicken|anything)\b|\bno\s+need\s+for\s+(?:a|the)\s+(?:veg|vegan|jain)\s+(?:one|dish|plate)\b|\b(?:all|everything)\s+non[- ]?veg\s+(?:now|is\s+fine)\b/;
+
+/** "How many can I get for ₹400?", "400 mein kitne aayenge?": the amount, so code can do the division. */
+export function howManyFor(text: string): number | undefined {
+  const t = norm(normaliseAmounts(text));
+  const m =
+    t.match(/\bhow\s+many\b[^.!?]{0,40}?\b(?:for|with|in|under|within)\s+(?:rs\.?\s*|₹\s*|inr\s*)?(\d{2,5})\b/) ??
+    t.match(/\b(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:rs|rupees?|rupaye)?\s+(?:mein|me|main)\s+(?:kitne|kitni|kitna)\b/) ??
+    t.match(/\bkitne\b[^.!?]{0,30}?\b(\d{2,5})\s*(?:rs|rupees?)?\s+(?:mein|me|main)\b/);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** "Three different snacks", "2 different curries": that many distinct dishes, not one dish twice. */
+export function differentCount(text: string): number | undefined {
+  const m = norm(text).match(/\b(2|3|4|5|6|two|three|four|five|six|do|teen|char)\s+(?:different|alag(?:[- ]alag)?|separate|distinct)\b/);
+  return m ? (COUNT_WORDS[m[1]] ?? Number(m[1])) : undefined;
+}

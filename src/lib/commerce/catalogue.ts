@@ -267,6 +267,12 @@ export function allergySyntax(input: string): string {
     .replace(new RegExp(String.raw`\bi\s+(?:swell|puff)\s+up\s+(?:around|near|with|from|after)\s+(${A})\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s*(?:[—–-]\s*)?(?:all\s+of\s+(?:it|them|these)|they\s+all|these|both)\s+(?:makes?|make|gives?|give)\s+(?:me|him|her|us)\s+(?:sick|ill|itchy|bloated|throw\s+up|a\s+rash)\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:makes?|make)\s+(?:my|his|her)\s+(?:stomach|tummy|throat|skin)\s+(?:hurt|ache|itch|burn|swell|upset)\b`, "g"), " . no $1 . ")
+    // Hinglish and Hindi illness: "moongphali khane se bimaar pad jata hoon", "dahi se pet kharab hota
+    // hai", "moongphali se meri tabiyat kharab hoti hai", "mujhe moongphali hazam nahi hoti"; and
+    // "soy products trigger my allergy", "my allergy is triggered by soy".
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:khane|khaane|kha\s+ke|khake|peene|pine)?\s*(?:se|ke\s+baad|par)\s+(?:mujhe\s+|main\s+|mai\s+|meri\s+|mera\s+|uski\s+|uska\s+)?(?:bimaar|beemar|bimar|pet\s+kharab|pet\s+dard|tabiyat\s+(?:kharab|bigad)|ulti|khujli|daane|saans)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:hazam|digest|pachta|pachti)\s+(?:nahi|nahin)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})(?:\s+(?:products?|items?))?\s+(?:triggers?|sets?\s+off)\s+(?:my|his|her)\s+(?:allerg\w*|asthma|eczema)\b|\b(?:my|his|her)\s+allerg\w*\s+(?:is|gets|are)\s+(?:triggered|set\s+off|caused)\s+by\s+(${A})\b`, "g"), (_m, a?: string, b?: string) => ` . no ${a ?? b} . `)
     // A food dabba knows as an allergen, said to cause harm: "milk gives me an upset stomach", "wheat
     // makes me bloated", "cashews make me puffy", "peanuts and I don't get along".
     .replace(new RegExp(String.raw`\b(${A})\s+(?:gives?|gave|give)\s+(?:me|him|her|us)\s+(?:an?\s+)?(?:upset\s+stomach|stomach\s+(?:ache|pain|issues?|problems?)|bloating|gas|cramps|rash(?:es)?|hives|headaches?|migraines?|acidity|reflux|breakouts?)\b|\b(${A})\s+makes?\s+(?:me|him|her|us|my\s+[a-z]+)\s+(?:feel\s+)?(?:puffy|bloated|sick|ill|itchy|swell(?:\s+up)?|break\s+out|throw\s+up|vomit)\b|\b(${A})\s+and\s+(?:i|me|my\s+[a-z]+)\s+(?:don.?t|do\s+not|doesn.?t)\s+get\s+along\b`, "g"), (_m, a?: string, b?: string, c?: string) => ` . no ${a ?? b ?? c} . `)
@@ -506,6 +512,20 @@ export function normaliseAmounts(input: string): string {
 
 // "Too spicy" is always a complaint; "bahut / zyada teekha" only with "hai/tha", "for me", "last time"
 // or "it was" ("bahut teekha" alone asks for very spicy).
+/**
+ * A question about a dish's heat ("how spicy is the dal makhani?", "is it mild?", "not that spicy,
+ * right?", "kya ye teekha hai") asks; it sets no spice rule. A request in the same clause ("make it
+ * spicy?", "can I get it mild?") still counts.
+ */
+export function stripSpiceQuestions(text: string): string {
+  const SPICE = /\b(?:spicy|spice|hot|mild|teekha|tikha|teekhi|mirchi|bland)\b/i;
+  const ASK = /\b(?:make\s+it|can\s+(?:i|you|we)\s+(?:get|have|make)|could\s+you\s+make|i\s+want|i'?d\s+like|give\s+me|chahiye|kar\s+do|bana\s+do)\b/i;
+  return text
+    .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? " " : clause))
+    .replace(/\bhow\s+(?:spicy|hot|mild)\s+(?:is|are)\b[^.!?\n]*/gi, " ")
+    .replace(/\bkya\b[^.!?\n]{0,40}?\b(?:teekha|tikha|teekhi|spicy|mild)\s+(?:hai|h|he|hain)\b/gi, " ");
+}
+
 export const SPICE_COMPLAINT = /\b(?:(?:it|that|this|that'?s|it'?s|thats|its|was|is|were|are|way|much|bit|little)\s+)*too\s+(?:spicy|hot|teekha|tikha|teekhi|fiery|chilli|mirchi(?:\s+wala)?)\b(?:\s+(?:hai|tha|thi|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time))*|\b(?:zyada|jyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi|mirchi)\s+(?:hai|tha|thi|ho\s+gaya|lag(?:a|ta)|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time)\b|\b(?:it|that)\s+(?:was|is)\s+(?:zyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi)\b/;
 export const SPICE_REDUCTION = /\b(?:less|lower|reduce(?:\s+the)?|tone\s+down(?:\s+the)?|cut(?:\s+down)?(?:\s+on)?(?:\s+the)?|go\s+easy\s+on(?:\s+the)?|easy\s+on(?:\s+the)?)\s+(?:spice|spices|spiciness|heat|chilli|chili|mirchi)\b|\b(?:spice|teekha|mirchi|mirch)\s+(?:kam|thoda\s+kam)(?:\s+(?:karo|kar\s+do|kardo|rakhna|please))?\b|\b(?:kam|thoda\s+kam)\s+(?:teekha|mirchi|spice)\b/;
 export const NEGATED_SPICE = /\b(?:spicy|spice|hot|teekha)\s+(?:food\s+)?(?:doesn.?t|does\s+not|don.?t|do\s+not)\s+suit\b|\bnot\s+(?:really\s+)?into\s+(?:spicy|spice|hot|teekha)\b|\b(?:spicy|spice|hot\s+food|teekha)\s+(?:food\s+)?(?:is\s+not|isn.?t|is\s+never|s\s+not)\s+(?:really\s+)?(?:my\s+thing|for\s+me|my\s+cup\s+of\s+tea)\b|\bnot\s+(?:a|much\s+of\s+a)\s+(?:spicy|spice|chilli)\s+(?:food\s+)?(?:person|guy|girl|eater|fan|lover)\b|\b(?:no|easy\s+on\s+the|go\s+easy\s+on\s+the|without|bina)\s+(?:chilli|chili|chillies|chilies|mirchi|mirch)\b|\b(?:i\s+)?(?:hate|hates|dislike|dislikes|detest|avoid|avoids|don.?t\s+(?:like|enjoy|want|prefer|do|eat)|do\s+not\s+(?:like|enjoy|want|eat)|doesn.?t\s+(?:like|enjoy|want|eat|do|handle|take)|does\s+not\s+(?:like|enjoy|want|eat)|won.?t\s+eat|(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|likes?|wants?|can\s+handle)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
@@ -569,7 +589,14 @@ export function readPriceCap(input: string): { max: number; text: string; correc
 
 export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean; exclude: string[] } {
   const filters = { ...f };
-  let text = normaliseIndic(query ?? "");
+  let text = stripSpiceQuestions(normaliseIndic(query ?? ""));
+  // "No paneer today", "skip prawns tonight", "no egg this time": a preference for this meal, so the
+  // dish is left out of results without calling it an allergy. "Allergic", "can't have" still are.
+  const forNow: string[] = [];
+  text = text.replace(/\b(?:no|skip|without|not)\s+(?!(?:peanuts?|nuts?|gluten|wheat|dairy|milk|soy|soya|sesame|shellfish|groundnuts?|cashews?|almonds?)\b)([a-z]{3,15})\s+(?:for\s+(?:dinner|lunch|breakfast)\s+)?(?:today|tonight|this\s+time|for\s+now|aaj|abhi)\b(?![^.!?]{0,30}\ballerg)/g, (_m, w: string) => {
+    forNow.push(w);
+    return " ";
+  });
   let boostHealthy = false;
   const take = (re: RegExp, apply: (m: RegExpMatchArray) => void) => {
     const m = text.match(re);
@@ -746,7 +773,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     }
     const firstPersonVeg = /\b(?:i'?m|i\s+am|main|mai)\s+(?:a\s+|pure\s+)?(?:veg(?:etarian)?|vegan|jain)\b/;
     const otherWantsNonveg = new RegExp(String.raw`\b${SUBJ}\s+(?:wants?|will\s+have|is\s+having|likes|eats|needs)\b[^.!?]*?` + NONVEG_WORD.source);
-    const mixed = NONVEG_WORD.test(text) || additive.test(text) || otherWantsNonveg.test(text);
+    // "Me and my husband, he is vegetarian", "my wife is veg, I'm not", "dinner for 2, he is veg, I eat everything".
+    const pair = /\bme\s+and\s+my\s+[a-z]+\b|\bfor\s+(?:2|two|us\s+two|both\s+of\s+us|the\s+two\s+of\s+us)\b|\bwe\s+are\s+(?:2|two)\b/;
+    const speakerNot = /\b(?:i'?m|i\s+am)\s+not\b|\bi\s+(?:eat|have)\s+(?:everything|anything|meat|non[- ]?veg|chicken)\b|\bnot\s+me\b/;
+    const mixed = NONVEG_WORD.test(text) || additive.test(text) || otherWantsNonveg.test(text) || pair.test(text) || speakerNot.test(text);
     if (mixed) {
       text = text.replace(third, (_m, a?: string, b?: string) => {
         parts.push(dietOf(a ?? b ?? "veg"));
@@ -847,7 +877,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     exclude.push(phrase);
     return " ";
   });
-  exclude.push(...listed.exclude);
+  exclude.push(...listed.exclude, ...forNow);
   // "Bored of paneer", "tired of biryani", "sick of dal": something else this time; a preference, not an allergy.
   take(/\b(?:bored|tired|sick|fed\s+up)\s+(?:of|with)\s+(?:eating\s+|having\s+)?([a-z]{3,15})\b|\b(?:had|have\s+had)\s+(?:too\s+much|enough)\s+([a-z]{3,15})\b/, (m) => {
     exclude.push(m[1] ?? m[2]);

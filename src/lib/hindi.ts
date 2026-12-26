@@ -29,6 +29,7 @@ const WORDS: Record<string, string> = {
   "अंडा": "anda", "अंडे": "ande", "गेहूं": "gehun", "गेहूँ": "gehun", "मैदा": "maida", "सोया": "soya", "काजू": "kaju",
   "बादाम": "badam", "झींगा": "jhinga", "मछली": "machhli", "तिल": "til",
   // "दूध से परहेज़ / दिक्कत / तकलीफ़ है": an allergy said as a problem or an abstention
+  "हज़म": "hazam", "हजम": "hazam", "तबीयत": "tabiyat", "तबियत": "tabiyat", "खराब": "kharab", "ख़राब": "kharab", "मेरी": "meri", "मेरा": "mera", "बीमार": "bimaar", "पेट": "pet", "उल्टी": "ulti", "खुजली": "khujli",
   "परहेज़": "parhez", "परहेज": "parhez", "दिक्कत": "dikkat", "तकलीफ़": "takleef", "तकलीफ": "takleef", "होती": "hoti", "होता": "hota",
   // common dishes, so search finds them
   "समोसा": "samosa", "समोसे": "samosa", "डोसा": "dosa", "इडली": "idli", "बिरयानी": "biryani", "पनीर": "paneer", "दाल": "dal",

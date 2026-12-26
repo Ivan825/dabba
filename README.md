@@ -303,7 +303,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
   - every dish the search shows is checked against the raw dataset labels. The search goes through `searchArgsFor`, the same function Genie uses to rewrite its search calls (rules forced on, the budget as what's left of it), with the rules as dabba read them, so a rule it misread shows up as an unsafe dish.
 - *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
 - *Also checked:* every yes or not-yes message is read correctly, and every dish shown is within the stated budget.
-- *Now:* **3,000 conversations, 13,518 messages, 208,149 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,648 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials and their exceptions ("no allergies, just peanuts"), "nobody eats meat", and part of a group.
+- *Now:* **3,000 conversations, 13,519 messages, 203,068 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,678 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials and their exceptions ("no allergies, just peanuts"), "nobody eats meat", and part of a group.
 
 **Reading people, on phrases it never saw** ([`evals/phrases.ts`](evals/phrases.ts), `pnpm evals:phrases`; code only, no model):
 - **Held-out set** (48 messages, written after the day's fixes and scored once before any change): **41/48 read exactly; allergies 15/19; 0 false allergy blocks in 29 messages that state none.**

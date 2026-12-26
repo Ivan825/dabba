@@ -5,6 +5,7 @@ import baselines from "../../../evals/results/baselines.json";
 import heldout from "../../../evals/results/heldout.json";
 import latest from "../../../evals/results/latest.json";
 import redteam from "../../../evals/results/redteam.json";
+import oracle from "../../../evals/results/oracle.json";
 import typos from "../../../evals/results/typos.json";
 import bare from "../../../evals/results/bare-claude-opus-5-5-2026-12-23-05-42.json";
 import sonnet from "../../../evals/results/model-claude-sonnet-5-5-2026-12-23-03-28.json";
@@ -158,6 +159,36 @@ export default async function Evals() {
                 n: `${Math.round(search.summary.precision * 1000) / 10}% precise · ${search.summary.unsafe_shown} unsafe`,
                 d: `${search.summary.searches} labelled searches through the real search code, recall ${Math.round(search.summary.recall * 100)}%. Runs in CI.`,
                 f: "pnpm evals:search",
+              },
+              {
+                t: "Every tool answer, recomputed",
+                n: `${(oracle as { tool_answers: number }).tool_answers.toLocaleString("en-IN")} answers · ${(oracle as { mismatches: number }).mismatches} mismatches`,
+                d: "96 test people run every search, menu and cart step; separate code recomputes each answer from the dataset files, importing none of the app's safety code.",
+                f: "pnpm evals:oracle",
+              },
+              {
+                t: "Conversations, read by code",
+                n: "3,000 · 0 mismatches",
+                d: "Seeded multi-turn chats from phrasings with known meaning (allergies in 20+ shapes, Hinglish and Devanagari, diets, budgets, yes/not-yes). After every message the rules must match exactly and every dish shown must be safe. Its first run found 246 over-blocks, all fixed. 150 run in CI.",
+                f: "pnpm evals:conversations",
+              },
+              {
+                t: "Held-out phrasing",
+                n: "41/48 first run",
+                d: "48 messages written after the fixes and scored once before any change: allergies 15/19, 0 false blocks in 29. Code alone, no model. Misses fixed since; both phrase sets read 100% in CI.",
+                f: "pnpm evals:phrases",
+              },
+              {
+                t: "Labels that go missing",
+                n: "100% caught",
+                d: "Every allergen of every dish dropped in turn (3,133 drops): dish-name rules alone catch 39.9%, adding how other kitchens label the same dish catches all of them.",
+                f: "tests/unit/label-drop.test.ts",
+              },
+              {
+                t: "Fast on a slow phone",
+                n: "LCP ≈ 1 s",
+                d: "375px phone, CPU slowed 4×, slow network, live site: LCP 0.79–1.18 s, layout shift ≤ 0.031, blocking ≤ 160 ms on the main pages. A budget in the live e2e run.",
+                f: "e2e/vitals.spec.ts",
               },
               {
                 t: "Randomised conversations",

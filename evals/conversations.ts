@@ -90,6 +90,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
   "too spicy last time", "tone down the spice", "it comes with raita?",
+  "hot samosa", "fresh and hot biryani", "anda biryani", "gosht biryani", "kheer", "falooda",
   "not extra spicy", "piping hot idli", "hot gulab jamun", "served hot", "coffee", "butter naan",
   "what allergens are in it", "which allergens do you filter?", "allergic to spicy food", "spicy food upsets my stomach",
   "is it spicy", "no curd?", "paneer nahi hai kya?", "6 people, 2 are vegetarian", "one of the vegetarians dropped out",

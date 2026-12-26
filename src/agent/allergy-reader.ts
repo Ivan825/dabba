@@ -16,7 +16,7 @@ const HEALTH_CUE =
 
 /** Harm and caution words that, next to a food dabba knows as an allergen, can mean a health reason. */
 const HARM_CUE =
-  /\b(?:upset|bloat\w*|gas|gassy|cramp\w*|pain|ache|headache|migraine|puff\w*|break(?:s)?\s*out|breakout|burn\w*|hurt\w*|harm\w*|poison\w*|dangerous|danger|careful|unsafe|problem|issue|trouble|bad\s+for|disagree\w*|doesn.?t\s+agree|not\s+ok|isn.?t\s+ok|can.?t|cannot|never|no\s+way|keep|away|zero|strictly|absolutely|serious|severe|reaction|tolerate|digest|bimaar|beemar|bimar|pet\s+kharab|pet\s+dard|tabiyat|hazam|pachta|ulti|khujli|triggers?|triggered|बीमार|तबीयत|हज़म|हजम|उल्टी|खुजली)\b/i;
+  /\b(?:upset|bloat\w*|gas|gassy|cramp\w*|pain|ache|headache|migraine|puff\w*|break(?:s)?\s*out|breakout|burn\w*|hurt\w*|harm\w*|poison\w*|dangerous|danger|careful|unsafe|problem|issue|trouble|bad\s+for|disagree\w*|doesn.?t\s+agree|not\s+ok|isn.?t\s+ok|can.?t|cannot|never|no\s+way|keep|away|zero|strictly|absolutely|serious|severe|reaction|tolerate|digest|products|whites|anything\s+with|bimaar|beemar|bimar|pet\s+kharab|pet\s+dard|tabiyat|hazam|pachta|ulti|khujli|triggers?|triggered|बीमार|तबीयत|हज़म|हजम|उल्टी|खुजली)\b/i;
 let FOOD_RE: RegExp | null = null;
 const foodWord = (text: string) => {
   FOOD_RE ??= new RegExp(String.raw`\b(?:${Object.keys(ALLERGEN_ALIASES).filter((k) => /^[a-z ]{3,20}$/.test(k)).sort((a, b) => b.length - a.length).join("|")})\b`, "i");

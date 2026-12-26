@@ -264,6 +264,7 @@ export function allergySyntax(input: string): string {
     // "kaju badam dono band hai", "anything with milk is off the table", "I swell up around shellfish",
     // "paneer, curd, ghee — all of it makes me sick", "wheat and milk are both a problem".
     .replace(/\b(sesame|til|mustard|pumpkin|sunflower|flax)\s+seeds?\b/g, "$1")
+    .replace(/\bsea\s+food\b/g, "seafood")
     .replace(/\b(can.?t|cannot|can\s+not|don.?t|won.?t|shouldn.?t)\s+(have|eat|take)\s+anything\s+(?:with|containing|that\s+has)\s+/g, "$1 $2 ")
     .replace(new RegExp(String.raw`\bbreaks?\s+out\s+(?:if|when|whenever|after)\s+(?:i|he|she|we|they)\s+(?:eat|eats|have|has|touch|touches)\s+(?:any\s+)?(${A})\b`, "g"), " . no $1 . ")
     .replace(/\b(are|is)\s+both\b/g, "$1")
@@ -537,6 +538,10 @@ export function stripSpiceQuestions(text: string): string {
   return text
     // "Piping hot idli", "hot gulab jamun", "hot chocolate", "served hot", "something hot for the cold":
     // temperature, not chilli.
+    .replace(/\bhot\s+(?:and|&|n)\s+sour\b/gi, " sour ")
+    // "Hot samosa", "fresh and hot biryani", "2 hot coffees": hot before a food is its temperature.
+    .replace(/\b(?:fresh\s+(?:and\s+)?)?hot\s+(?!(?:and|n|&|spicy|spice|chilli|chili|teekha|food|stuff|dish|dishes|one|wala|please|pls|enough|for|to|in|on|with|at|as|the|that|this|my|me|him|her|us|them|so|but|or|is|was|be|it|today|tonight|now|last|than|then|anymore)\b)(?=[a-z]{3,})/gi, " ")
+    .replace(/\bsomething\s+hot\b(?=[^.!?]{0,40}\b(?:cold|freezing|chilly|winter|thand|raining|rain)\b)|\b(?:cold|freezing|chilly|winter|thand)\b[^.!?]{0,40}\bsomething\s+hot\b/gi, " ")
     .replace(/\b(?:piping|steaming|nice\s+and|still|freshly\s+made\s+and)\s+hot\b|\b(?:served|serve\s+it|keep\s+it|keep\s+them|arrives?|deliver(?:ed)?|comes?|be)\s+hot\b|\bhot\s+(?:chocolate|coffee|tea|chai|milk|gulab\s+jamuns?|jalebis?|halwa|kheer|dal|daal|sambar|soup|rasam|idlis?|dosas?|parathas?|rotis?|water|drinks?|beverages?|and\s+fresh)\b|\bsomething\s+(?:warm\s+(?:and|or)\s+)?hot\s+(?:for|in|because\s+of)\s+(?:the\s+)?(?:cold|winter|rain|weather)\b/gi, " ")
     .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? " " : clause))
     .replace(/\bhow\s+(?:spicy|hot|mild)\s+(?:is|are)\b[^.!?\n]*/gi, " ")
@@ -1048,6 +1053,13 @@ const NOT_ON_TWIGGY = new Set(
   "coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
 );
 
+const HINGLISH_DISH_MAP: Record<string, string> = {
+  "murgh makhani": "butter chicken", "murg makhani": "butter chicken", "ras malai": "rasmalai", "gulab jaman": "gulab jamun",
+  anda: "egg", ande: "egg", anday: "egg", murgh: "chicken", murg: "chicken", gosht: "mutton", ghosht: "mutton", machli: "fish", machhli: "fish", macchi: "fish", machchi: "fish",
+  jhinga: "prawn", jheenga: "prawn", chawal: "rice", chaawal: "rice", pulav: "pulao", pulaav: "pulao", subzi: "sabzi", sabji: "sabzi",
+};
+const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
+
 export function correctWord(token: string, vocab: Set<string>): string | null {
   const t = stem(token);
   if (vocab.has(t)) return t;
@@ -1063,7 +1075,20 @@ export function correctWord(token: string, vocab: Set<string>): string | null {
       bestD = d;
     }
   }
-  return bestD <= (t.length >= 7 ? 2.5 : 1.5) ? best : null;
+  if (bestD > (t.length >= 7 ? 2.5 : 1.5) || !best) return null;
+  // A guess must look like the word typed: the same consonant skeleton ("panner" → paneer), or the same
+  // first letter and at least 80% of the letters ("biriyani" → biryani). "kheer" is never jeera rice,
+  // "falooda" never quinoa, "dahi" never dal.
+  if (bestD === 0) return best;
+  const raw = editDistance(t, best, 3);
+  // Five letters or fewer: an exact skeleton, or a letter left out ("masla" → masala); never a letter
+  // swapped ("katli" is not kathi).
+  if (t.length <= 5) {
+    let i = 0;
+    for (const c of best) if (c === t[i]) i++;
+    return i === t.length && best.length - t.length === 1 ? best : null;
+  }
+  return t[0] === best[0] && 1 - raw / Math.max(t.length, best.length) >= 0.8 ? best : null;
 }
 
 /** Is the kitchen serving at this moment by its stated hours (IST)? Informational: only is_open gates orders. */
@@ -1247,7 +1272,17 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // happened to it, and mark everything else as a different restaurant.
   const named = namedRestaurant(input.query, cat);
   const query = named ? named.rest : input.query;
-  const described = query ? readDescriptions(query, foodWords(cat)) : { text: query, readAs: {} };
+  // Hindi food words the menus write in English ("anda biryani", "murgh makhani", "gosht", "machli",
+  // "chawal"), read before matching and reported in read_as.
+  const hinglishAs: Record<string, string> = {};
+  const queryEn = query?.replace(HINGLISH_DISH_WORDS, (w: string) => {
+    const to = HINGLISH_DISH_MAP[w.toLowerCase().replace(/\s+/g, " ")];
+    if (!to) return w;
+    hinglishAs[w.toLowerCase()] = to;
+    return to;
+  });
+  const described0 = queryEn ? readDescriptions(queryEn, foodWords(cat)) : { text: queryEn, readAs: {} };
+  const described = { ...described0, readAs: { ...hinglishAs, ...described0.readAs } };
   const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
   // What the person's diet or allergies hid, to find safe dishes of the same kind if nothing fits.
@@ -1283,7 +1318,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       corrections[t] = fixed;
       return [fixed];
     }
-    if (t.length >= 4 && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
+    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t)) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
     return [];
   });
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);

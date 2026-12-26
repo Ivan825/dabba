@@ -108,12 +108,15 @@ export function budgetAnswer(text: string, lastReply: string | undefined): numbe
  */
 export function budgetRaise(text: string, lastReply: string | undefined): number | undefined {
   const t = norm(normaliseAmounts(text)).trim();
-  const verb = t.match(/\b(?:increase|raise|bump|up|push|stretch|extend)\s+(?:it|that|this|my\s+limit|the\s+cap)\s+(?:up\s+)?to\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/);
+  const verb = t.match(/\b(?:increase|raise|bump|up|push|stretch|extend|badha|badhao|badha\s+ke|badhake)\s+(?:it|that|this|my\s+limit|the\s+cap|(?:the\s+|my\s+)?budget|(?:the\s+|my\s+)?limit)?\s*(?:up\s+)?(?:to|till|until|tak)?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/);
   if (verb && Number(verb[1]) >= 50) return Number(verb[1]);
   if (!lastReply || !/\b(?:budget|limit|cap|₹|rs\.?|under|over|price|costs?|total)\b/i.test(lastReply)) return undefined;
   const short =
     t.match(/^(?:ok(?:ay)?|fine|sure|theek\s+hai|chalo|alright|yes|haan)?\s*,?\s*(?:make\s+it|set\s+it\s+to|go\s+(?:up\s+)?to|let'?s\s+(?:do|say|go\s+with))?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:rs|rupees?)?\s*(?:is\s+(?:fine|ok|okay)|chalega|works|ok|okay|then|max|tak)?\s*[.!]*$/) ??
-    t.match(/^(?:make\s+it|let'?s\s+do)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/);
+    t.match(/^(?:make\s+it|let'?s\s+do)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/) ??
+    t.match(/\b(?:i\s+)?can\s+(?:go|do|stretch|spend|pay)\s+(?:up\s+)?(?:to|till|until|tak)?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/) ??
+    t.match(/^(?:rs\.?\s*|₹\s*)?(\d{2,5})\s+(?:works|is\s+ok|is\s+okay|chalega)(?:\s+for\s+me)?\b/) ??
+    t.match(/\b(?:rs\.?\s*|₹\s*)?(\d{2,5})\s+(?:tak|tak\s+chalega|kar\s+do|karo)\b/);
   return short && Number(short[1]) >= 50 ? Number(short[1]) : undefined;
 }
 
@@ -142,12 +145,12 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   const multi = Object.keys(ALLERGEN_ALIASES).filter((k) => k.includes(" ")).sort((a, b) => b.length - a.length);
   let residue = norm(cleaned).replace(/\b(sesame|mustard|til)\s+seeds?\b/g, "$1");
   for (const k of multi) residue = residue.replace(new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), "peanut");
-  residue = residue.replace(/\btree\s+nuts?\b/g, "peanut");
+  residue = residue.replace(/\btree\s+nuts?\b/g, "peanut").replace(/\bsea\s+food\b/g, "seafood");
   const words = residue.split(/[\s,]+/).filter(Boolean);
   const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
-  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well)$/.test(w) || isAllergenWord(w))) return [];
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff)$/.test(w) || isAllergenWord(w))) return [];
   // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
-  return (limitsFromMessage(`allergic to ${cleaned}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  return (limitsFromMessage(`allergic to ${cleaned.replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 }
 
 /** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */
@@ -169,6 +172,16 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   if (out.maxTotal == null && !out.liftTotal) {
     const n = budgetAnswer(text, lastReply) ?? budgetRaise(text, lastReply);
     if (n) out.maxTotal = n;
+  }
+  // "No limit", "any price is fine", "koi limit nahi" answering Genie's budget question: no cap.
+  if (out.maxTotal == null && lastReply && ASKED_BUDGET.test(lastReply) && /^\s*(?:no\s+(?:limit|budget|cap)|any\s+(?:price|budget|amount)(?:\s+is\s+(?:fine|ok|okay))?|(?:it\s+)?doesn.?t\s+matter|koi\s+(?:limit|budget)\s+nahi|price\s+(?:doesn.?t\s+matter|is\s+no\s+issue))\s*[.!]*\s*$/i.test(text)) out.liftTotal = true;
+  // "2" or "medium" answering Genie's "how spicy (1-5)?".
+  if (out.minSpice == null && out.maxSpice == null && lastReply && /\bhow\s+spicy|\bspice\s+level|\bkitna\s+teekha|\b1\s*[-–to]+\s*5\b/i.test(lastReply)) {
+    const s = norm(text).trim().match(/^(?:level\s+)?([1-5])(?:\s*\/\s*5)?\s*[.!]*$|^(mild|medium|hot|spicy|very\s+spicy|extra\s+spicy)\s*[.!]*$/);
+    if (s?.[1]) {
+      out.maxSpice = Number(s[1]);
+      if (Number(s[1]) > 1) out.minSpice = Number(s[1]);
+    } else if (s?.[2]) Object.assign(out, { mild: { maxSpice: 2 }, medium: { minSpice: 2, maxSpice: 3 }, hot: { minSpice: 4 }, spicy: { minSpice: 4 }, "very spicy": { minSpice: 5 }, "extra spicy": { minSpice: 5 } }[s[2].replace(/\s+/g, " ")]);
   }
   // "2", "for two", "we're 3", "do log" answering Genie's "how many people?".
   if (out.people == null && lastReply && /\bhow\s+many\s+(?:people|of\s+you|persons|guests|are\s+(?:you|eating))|\bkitne\s+(?:log|logon|jan)\b|\bfor\s+how\s+many\b/i.test(lastReply)) {
@@ -220,8 +233,19 @@ export function limitsFromMessage(text: string): SessionLimits {
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
   const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?(?:mild(?:ly)?|slight)\s+(?:[a-z]+\s+)?(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
-  if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|(?<!the\s)\bspicier\b(?!\s+the\s+better)/.test(t)) out.minSpice = 3;
+  // "Extra spicy please, not mild": an unnegated extra-spicy wish is the hottest, whatever else is said.
+  if (/\b(?:extra|very|super|really)\s+(?:spicy|hot|teekha|fiery)\b/.test(t) && !NOT_EXTRA_SPICY.test(t) && !NEGATED_SPICE.test(t)) out.minSpice = 5;
+  else if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|(?<!the\s)\bspicier\b(?!\s+the\s+better)/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
+  // "Extra spicy please, not mild": the extra-spicy wish wins over the "not mild" floor.
+  else if (filters.min_spice === 5) out.minSpice = 5;
+  // "Spicy level 2", "3/5 spicy", "spice 3": an exact level on the 1–5 scale.
+  else if (/\bspic(?:e|y)\s+level\s+([1-5])\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))/.test(t)) {
+    const m = t.match(/\bspic(?:e|y)\s+level\s+([1-5])\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspice\s+([1-5])\b/)!;
+    const n = Number(m[1] ?? m[2] ?? m[3]);
+    out.maxSpice = n;
+    if (n > 1) out.minSpice = n;
+  }
   // "Spice level max 2", "spice 3 or less", "at least 4 spice", "spice level 2": the 1–5 scale said as a number.
   else if (/\bspice(?:\s+level)?\s*(?:max(?:imum)?|up\s*to|at\s+most|<=?|under|below)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])\s*(?:or\s+(?:less|lower|below)|max|and\s+(?:below|under))\b/.test(t)) {
     const m = t.match(/\bspice(?:\s+level)?\s*(?:max(?:imum)?|up\s*to|at\s+most|<=?|under|below)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])/)!;
@@ -1048,6 +1072,12 @@ export function headcount(text: string): number | undefined {
     const n = COUNT_WORDS[ofUs[1]] ?? Number(ofUs[1]);
     if (n >= 2 && n <= 30) return n;
   }
+  // "Hum paanch hain", "me plus three".
+  const hum = t.match(/\bhum\s+(do|teen|char|chaar|paanch|panch|chhe|che|\d{1,2})\s+(?:hain|log|jan|hai)\b/);
+  if (hum) return COUNT_WORDS[hum[1]] ?? Number(hum[1]);
+  const plus = t.match(/\bme\s+plus\s+(\d{1,2}|one|two|three|four|five|six)\b/);
+  if (plus) return (COUNT_WORDS[plus[1]] ?? (plus[1] === "one" ? 1 : Number(plus[1]))) + 1;
+  if (/\bmy\s+(?:wife|husband|partner|girlfriend|boyfriend|friend|mom|dad|sister|brother)\s+and\s+(?:i|me|myself)\b/.test(t)) return 2;
   if (/\b(?:me\s+and\s+(?:my\s+)?(?:wife|husband|partner|friend|roommate|flatmate|mom|dad|brother|sister|girlfriend|boyfriend|colleague)|for\s+(?:us\s+)?both|for\s+the\s+two\s+of\s+us|hum\s+dono|dono\s+ke\s+liye)\b/.test(t)) return 2;
   const amountFor = t.match(/\b\d{3,5}\s*(?:rs|rupees?)?\s+(?:for|mein|me)\s+(?:the\s+)?(2|3|4|5|6|7|8|two|three|four|five|six|seven|eight|do|teen|char|chaar)\b/) ?? t.match(/\bfor\s+(2|3|4|5|6|two|three|four|five|six)\s+(?:people\s+)?(?:in|within|under)\s+\d{3,5}\b/);
   if (amountFor) {

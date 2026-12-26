@@ -37,6 +37,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Search still swapped some Indian foods for unrelated dishes.** "Kheer" became jeera rice, "falooda" quinoa salad, "ladoo" medu vada, "dahi" dal, "chana masala" chaat masala, "curd rice" curry rice and "kaju katli" kathi roll.
+  - Instead of a longer list, a guess must now look like the word typed: the same consonant skeleton, or the same first letter and at least 80% of the letters.
+  - A five-letter word is only corrected for a missing letter ("masla" → masala), never a swapped one.
+  - The typo eval is unchanged (97.8% top-1, 100% top-5). Foods no menu has are reported as such, with 0 exact matches.
+- **Hindi dish words found nothing.** Searches now read and report (`read_as`) "anda biryani" (egg), "gosht" (mutton), "machli" (fish), "jhinga" (prawn), "murgh makhani" (butter chicken), "chawal", "pulav" and "ras malai". "Anda biryani" finds the 20 egg biryanis.
+- **Bare allergy answers with filler were dropped.** "Dairy products", "milk products", "anything with milk", "egg whites", "sea food" and "crustaceans" now set the allergen. Seafood means fish and shellfish.
+- **Budget raises:** "raise budget to 400", "increase to 400", "stretch to 500", "can go till 400", "I can do 400", "400 works for me" and "badha ke 400 kar do" now count. "No limit" or "any price is fine", answering the budget question, lifts the cap.
+- **"Hot" before a food is its temperature** ("hot samosa", "fresh and hot biryani", "2 hot coffees", "something hot, I'm freezing", "hot and sour soup"). "Make it hot" and "too hot for my kids" still mean heat.
+- **Spice levels:**
+  - "Spicy level 2", "3/5 spicy" and "spice 3" set that level (they set "spicy" before).
+  - "2", "medium" or "mild" answering "how spicy (1-5)?" now count.
+  - "Extra spicy please, not mild" means 5.
+- **Headcount:** "hum paanch hain", "my wife and I" and "me plus three".
+- 64 new tests. Conversation eval 3,000 / 0; phrase sets 100%; 4,270 tests pass; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A second held-out phrase set** (48 messages, written on 27 Dec and scored once): first run 46/48, allergies 15/16, 0 false blocks in 32 (the first set was 41/48). Both misses are fixed: "peanuts are a big no for my daughter" now sets peanut, and "the spicier the better" means spicy (4+). All four phrase sets now run in CI.
 - **Search "corrected" foods Twiggy doesn't sell into unrelated dishes.**
   - "Coffee" became chole (Chole Bhature as an exact match), "naan" became Pani Puri, "roti" became Chicken Kathi Roll, "cake" became Peanut Chikki and "soup" became South Indian dishes.

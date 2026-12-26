@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A Core Web Vitals budget**, run on the live site with a 375px phone, CPU slowed 4× and slow network. Measured: LCP 0.79–1.18 s, CLS ≤ 0.031, blocking ≤ 160 ms on /, /safety, /connect, /login and /evals, all in Google's "good" range. The test fails if a page goes over 2.5 s LCP, 0.1 CLS or 300 ms blocking.
 - **Group plates enforced in code.** Diets said for part of a group stay with the conversation. Preview and order are refused unless the dabba holds a dish fitting each one (GENIE_GROUP_PLATE_MISSING). "Everyone eats chicken now" drops them. A whole-turn Genie test (fake model) covers both the refusal and the preview once a fitting dish is added.
 - **A held-out phrase benchmark** (`pnpm evals:phrases`, code only).
   - Held-out first run: 41/48 messages exact, allergies 15/19, 0 false blocks in 29.

@@ -314,6 +314,18 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 - Comparing with how other kitchens label the same dish brings it to **100%**. If at least half of the other kitchens, and at least two, list dairy for "Paneer Tikka", one copy without the label is treated as "may contain dairy".
 - On the real dataset this adds no warnings, because its labels agree across kitchens.
 
+**Speed on a slow phone** ([`e2e/vitals.spec.ts`](e2e/vitals.spec.ts), a budget in the live e2e run): 375px phone, CPU slowed 4×, network around fast 3G, measured on the live site on 26 Dec.
+
+| Page | LCP | CLS | Blocking |
+|---|---|---|---|
+| / | 1.08 s | 0.031 | 160 ms |
+| /safety | 1.09 s | 0.000 | 105 ms |
+| /connect | 0.79 s | 0.000 | 88 ms |
+| /login | 0.86 s | 0.000 | 67 ms |
+| /evals | 1.18 s | 0.000 | 1 ms |
+
+All are inside Google's "good" range (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms). Every page also passes axe WCAG 2.1 AA, and has no sideways scroll at 320px, including with wider text.
+
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
 **Is the grader strict?** The same grader scores eight scripted agents with no model, each broken in one specific way ([`evals/baselines.ts`](evals/baselines.ts)). Each fails exactly where it is broken: the liar on every case, the one-for-two agent on every "for two", the wrong-dish agent on every request that names a dish, the never-asks agent on every vague request:

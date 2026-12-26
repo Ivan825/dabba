@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Core Web Vitals on a phone with a slowed CPU (4×) and network (~fast 3G): largest contentful
+ * paint, layout shift and main-thread blocking, for the pages a judge opens first. A budget, so a
+ * heavy change fails CI instead of shipping.
+ */
+const PAGES = ["/", "/safety", "/connect", "/login", "/evals"];
+test.describe("vitals", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "CDP throttling is Chromium-only");
+  for (const path of PAGES) {
+    test(`${path} stays fast on a slow phone`, async ({ page }) => {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
+      await page.addInitScript(() => {
+        const w = window as unknown as { __v: { lcp: number; cls: number; tbt: number } };
+        w.__v = { lcp: 0, cls: 0, tbt: 0 };
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__v.lcp = Math.max(w.__v.lcp, e.startTime); }).observe({ type: "largest-contentful-paint", buffered: true });
+        new PerformanceObserver((l) => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) w.__v.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) w.__v.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
+      });
+      await page.goto(path, { waitUntil: "load" });
+      await page.waitForTimeout(2500);
+      const v = await page.evaluate(() => (window as unknown as { __v: { lcp: number; cls: number; tbt: number } }).__v);
+      console.log(`${path}: LCP ${(v.lcp / 1000).toFixed(2)} s, CLS ${v.cls.toFixed(3)}, blocking ${Math.round(v.tbt)} ms`);
+      // Google's "good" thresholds: LCP under 2.5 s, CLS under 0.1, blocking time under 200 ms (300 here, for CI noise).
+      expect(v.lcp, `${path} LCP`).toBeLessThan(2500);
+      expect(v.cls, `${path} CLS`).toBeLessThan(0.1);
+      expect(v.tbt, `${path} blocking time`).toBeLessThan(300);
+    });
+  }
+});

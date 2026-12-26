@@ -23,7 +23,18 @@ async function check(page: Page, path: string) {
   await page.evaluate(() => document.fonts.ready);
   // Nothing wider than the screen (no sideways scrolling on a phone).
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, `${path} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
+  // On failure, name the elements that stick out, so a font or layout difference on another machine is findable.
+  const culprits =
+    overflow > 1
+      ? await page.evaluate(() => {
+          const w = document.documentElement.clientWidth;
+          return [...document.querySelectorAll("body *")]
+            .filter((el) => el.getBoundingClientRect().right > w + 1 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
+            .slice(0, 6)
+            .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right - w)}px: "${(el.textContent ?? "").trim().slice(0, 50)}"`);
+        })
+      : [];
+  expect(overflow, `${path} scrolls sideways by ${overflow}px; sticking out: ${culprits.join(" | ")}`).toBeLessThanOrEqual(1);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`), `${path} accessibility`).toEqual([]);
   expect(errors, `${path} console errors`).toEqual([]);

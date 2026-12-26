@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A reply check for dishes that fit no version of the person's rules** (REPLY_UNFIT_OFFER). Code already refused to add such a dish, but the reply could still offer it ("would you like the Chicken Biryani?" to a vegetarian, "try the Peanut Chikki" to someone avoiding peanuts). A note now says it won't be added. Sentences explaining that a dish is ruled out are left alone.
 - **Whole-turn tests for "which dish?" and "the second one"** (`tests/integration/genie-which-dish.test.ts`). A fake model deliberately adds the wrong dish after two were offered. Code refuses a bare "yes" (asks which) and a mismatched "the second one" (names the right dish), and lets the right one through.
 - **/evals shows the code-only evidence** next to the model evals:
   - the oracle (read from its results file);

@@ -7,7 +7,7 @@ import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
-import { ALLERGEN_ALIASES, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
+import { ALLERGEN_ALIASES, dishViolations, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
   normaliseIndic(s)
@@ -1376,3 +1376,26 @@ export function bareYesTarget(message: string, lastReply: string, dishNames: rea
 
 /** A whole message that denies an allergy lifts the "I have an allergy" hold; "none of these look good" doesn't. */
 export const CLEARS_ALLERGY_HOLD = /^\s*(?:no(?:pe)?|none|nothing|nahi|nahin|sorry,?\s+no|no,?\s+(?:i'?m\s+not|not\s+really)|(?:i\s+have\s+)?no\s+(?:food\s+)?allerg(?:y|ies)(?:\s+(?:at\s+all|actually))?|i'?m\s+not\s+allergic(?:\s+to\s+anything)?|not\s+allergic(?:\s+to\s+anything)?|koi\s+(?:allergy\s+)?nahi(?:\s+hai)?|allergy\s+nahi(?:\s+hai)?|false\s+alarm)\s*[.!]*\s*$/i;
+
+/**
+ * Dishes a reply offers that no version on the menus fits this person ("would you like the chicken
+ * biryani?" to a vegetarian): code would refuse the add anyway, but the reply shouldn't suggest it.
+ * Sentences that explain a dish is ruled out ("I can't add…", "isn't vegetarian", "instead of…") are fine.
+ */
+export function unfitOffers(reply: string, dishes: readonly { name: string; vegType: "veg" | "egg" | "nonveg"; jainFriendly: boolean; allergens: string[]; id?: string }[], profile: { diet: string; allergens: readonly string[] }): string[] {
+  const byName = new Map<string, typeof dishes[number][]>();
+  for (const d of dishes) {
+    const base = d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+    byName.set(base, [...(byName.get(base) ?? []), d]);
+  }
+  const out = new Set<string>();
+  for (const sentence of reply.split(/(?<=[.!?।])\s+|\n+/)) {
+    const s = sentence.toLowerCase();
+    if (/\b(?:can.?t|cannot|won.?t|isn.?t|not|no|instead\s+of|contains?|has\s+(?:egg|meat|dairy|nuts?)|hidden|left\s+out|skip|avoid|unsafe|doesn.?t\s+fit|rules?\s+out|ruled\s+out|blocked)\b/.test(s)) continue;
+    for (const [base, variants] of byName) {
+      if (base.length < 5 || !new RegExp(`\\b${base.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(s)) continue;
+      if (variants.every((d) => dishViolations({ id: d.id ?? base, name: d.name, vegType: d.vegType, jainFriendly: d.jainFriendly, allergens: d.allergens }, { diet: profile.diet as Diet, allergens: [...profile.allergens] }).length > 0)) out.add(base);
+    }
+  }
+  return [...out];
+}

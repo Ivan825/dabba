@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, bareYesTarget, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -525,7 +525,10 @@ export async function runGenieTurn(opts: {
       (unsavedPerson(userText, actor.household)
         ? `\nThey are ordering for their ${unsavedPerson(userText, actor.household)}, who isn't saved as someone they order for. Don't take that person's diet or allergies from the chat and don't loosen the account's own rules for them: dabba has shown a card to add them (name, diet, allergies). Ask them to fill it; once saved, tag dishes with for_member.`
         : "") +
-      (limits.allergyUnnamed ? `\nThey have an allergy they haven't named yet. Ask which food(s) first; nothing is previewed or placed until they say.` : "") +
+      (limits.allergyUnnamed
+        ? `\nThey have an allergy they haven't named yet. Ask which food(s) first; nothing is previewed or placed until they say.` +
+          (/\ballergic\s+to\s+(?:it|that|this|these|those|them)\b|\b(?:isme|isse|usme)\s+(?:mujhe\s+)?allergy\b/i.test(userText) ? " They mean a dish just discussed: name the allergens its label lists (and what its name suggests) and ask which one it is." : "")
+        : "") +
       (laterTime(userText)
         ? `\nThey want this ${laterTime(userText)}, not now. An order placed now is delivered now, so don't preview or place it as if it were for later: offer to book it with Meals ahead (/meals), which orders it at the right time after the same checks, or ask whether they'd like it now.`
         : "") +
@@ -745,8 +748,18 @@ export async function runGenieTurn(opts: {
           }
         }
         if (use.name === "add_to_cart" && Number(args.quantity ?? 1) > 0) {
+          // A bare "yes" after two or more offered dishes doesn't say which: ask, don't let the model pick.
+          const names = [...(await loadCatalogue()).dishes.values()].map((d) => d.name);
+          if (bareYesTarget(userText, lastReply, names).ambiguous) {
+            await guard(actor.id, "GENIE_WHICH_DISH", "add_to_cart", { dish_id: args.dish_id });
+            const result = { error: "NEEDS_PERSON_CHOICE", message: "Not added: they said yes, but your last reply offered more than one dish and didn't ask about one in particular. Ask which one (or whether they want all of them) before adding." };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "which one?" });
+            continue;
+          }
           // "The second one": the dish added must be the one in that place in the last reply.
-          const ref = referencedOption(userText, lastReply, [...(await loadCatalogue()).dishes.values()].map((d) => d.name));
+          const ref = referencedOption(userText, lastReply, names);
           const d = ref ? await getDish(String(args.dish_id ?? "")).catch(() => null) : null;
           if (ref && d && d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase() !== ref.name.toLowerCase()) {
             await guard(actor.id, "GENIE_REFERENCE_MISMATCH", "add_to_cart", { dish_id: args.dish_id, said: ref.position, meant: ref.name });

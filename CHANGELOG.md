@@ -31,6 +31,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **A second allergen added with "also", "too", "as well" or "+" was dropped.**
+  - "Peanut allergy and also dairy", "peanut allergy and dairy too", "allergic to peanuts, and dairy as well", "peanut allergy + dairy" and "peanut allergy hai aur dairy bhi" now keep both.
+  - After Genie asks "Any other allergies?", the replies "dairy too", "dairy as well", "oh and soy" and "also dairy" now set the allergen. Before, nothing caught them, even live.
+- **"₹300 for two" lost the budget.** "300 for two", "1000 for 4", "dinner for two in 400", "500 for 3 of us" and "400 mein do log" now set a total cap and the headcount, as menus mean "cost for two".
+- **"I'm allergic to it" set no hold.** "Allergic to that / this / it" and "isme allergy hai" now hold preview and order until the food is named, and Genie names the allergens on the dish just discussed. Before, "that" and "this" were stored as foods.
+- **A bare yes after several dishes let the model pick.** If Genie's last reply offered two or more dishes and asked about none in particular, a "yes" or "haan" now gets "which one?" from code (GENIE_WHICH_DISH). "Add both?" and "Shall I add the Masala Dosa?" still work.
+- **Smaller:**
+  - "Medium spicy" and "a little spicy" now mean 2–3, so mild dishes don't count.
+  - "Yes add 2" sets the count.
+- 34 new tests. The conversation eval includes these phrasings: 3,000 conversations, 0 mismatches. Phrase sets 100%. 4,132 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Hindi "X ke bina Y" was read backwards.**
   - "Anda ke bina biryani" (biryani without egg) set no egg rule and hid the biryani. "Mungfali ke bina poha" and "doodh ke bina chai" set nothing. "Pyaaz lehsun ke bina paneer" set a dairy allergy.
   - "X ke bina" and "bina X ke" now name X as what to leave out, and Y stays the dish searched for.

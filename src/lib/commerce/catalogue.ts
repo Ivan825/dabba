@@ -225,6 +225,10 @@ const LABEL_QUESTION = new RegExp(
 export function allergySyntax(input: string): string {
   const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&|aur|ya|nor)\s*(?:${ALLERGEN_WORDS}))*`;
   return input
+    // A second allergen added on: "peanut allergy and also dairy", "peanut allergy and dairy too",
+    // "allergic to peanuts, and dairy as well", "peanut allergy + dairy", "peanut allergy hai aur dairy bhi".
+    .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)(?:\s+(?:hai|h|he))?\s*,?\s*(?:and|plus|\+|&|aur)\s+(?:also\s+|to\s+)?(${A})(?:\s+(?:too|as\s+well|also|bhi|allerg(?:y|ies)))?\b`, "g"), " allergic to $1 and $2 ")
+    .replace(new RegExp(String.raw`\b(allergic\s+to\s+(?:${A}))\s*,?\s*(?:and\s+|plus\s+|\+\s*)?(?:also\s+)?(${A})\s+(?:too|as\s+well|also|bhi)\b`, "g"), " $1 and $2 ")
     // A tag question ("I said no dairy earlier, remember?", "no peanuts, right?") restates; it doesn't ask.
     .replace(/,?\s*(?:remember|right|ok|okay|na|naa|yeah|correct|haina|hai\s+na)\s*\?+\s*$/, ".")
     .replace(/\s*\n+\s*/g, ". ")
@@ -357,7 +361,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:it|its|that|this|these|those|them|isme|ise|isse|yeh|ye|woh|wo|usme|one|thing|hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -697,6 +701,11 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // A two-word cuisine is one thing: "south indian" must not match North Indian on "indian".
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
+  });
+  // "300 for two", "₹1000 for 4", "dinner for two in 400", "500 for 3 of us", "400 mein do log": a total
+  // for that many people (as menus say "cost for two"), not a price per dish.
+  take(/\b(?:₹|rs\.?\s*|inr\s*)?(\d{3,5})\s*(?:rs|rupees?)?\s+(?:for|mein|me)\s+(?:the\s+)?(?:2|3|4|5|6|7|8|two|three|four|five|six|seven|eight|do|teen|char|chaar)\b(?=\s*(?:people|persons|ppl|of\s+us|log|logon|jan)?\b)|\bfor\s+(?:2|3|4|5|6|two|three|four|five|six)\s+(?:people\s+)?(?:in|within|under)\s+(?:₹|rs\.?\s*)?(\d{3,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1] ?? m[2]);
   });
   // "Under 300 per person", "250 each", "per head 400": a budget for each plate. The order's cap is
   // that times the headcount (worked out by the caller, who knows the count). "1200 total for 4": the cap.

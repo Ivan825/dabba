@@ -129,8 +129,9 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   const cleaned = normaliseIndic(text)
     .trim()
-    .replace(/^(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas|it'?s|it is|its|the allergy is|allergy is|my allergy is|maybe|i think|probably|mainly|mostly|mostly to)\b[\s,.:-]*/i, "")
-    .replace(/\s+(?:only|hai|h|bas|i think|mostly|mainly|se)\s*$/i, "")
+    .replace(/^(?:oh\s+)?(?:and\s+|also\s+|plus\s+)*(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas|it'?s|it is|its|the allergy is|allergy is|my allergy is|maybe|i think|probably|mainly|mostly|mostly to)?\b[\s,.:-]*/i, "")
+    .replace(/^(?:oh\s+)?(?:and|also|plus)\s+/i, "")
+    .replace(/\s+(?:only|hai|h|bas|i think|mostly|mainly|se|too|as well|also|bhi)\s*$/i, "")
     .replace(/^(?:only|just|sirf)\s+/i, "")
     .replace(/^to\s+/i, "")
     .replace(/[.!]+$/, "");
@@ -144,7 +145,7 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
 }
 
 /** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */
-const UNNAMED_ALLERGY = /\b(?:i'?ve|we'?ve|i|we|he|she|they|my\s+[a-z]+|mujhe|mere\s+[a-z]+\s+ko|unko|isko|beta|beti)\s+(?:'m\s+|am\s+|is\s+|are\s+|'ve\s+)?(?:have|has|got|get|gets|suffer\s+from|am|is|are|'m|'s|ko)?\s*(?:an?\s+|some\s+|food\s+|severe\s+|serious\s+|bad\s+|a\s+few\s+|multiple\s+)*(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))\b(?:\s+(?:hai|h|hain|hoon|hu|issue|problem|btw|by the way|though|you see))?(?=\s*(?:$|[,.;!?]|\s+(?:but|so|and|get|order|send|bhejo|please|btw)\b))|^\s*(?:i\s*'?m\s+|i\s+am\s+)?allergic\s*(?:hoon|hu|btw)?\s*[.!]*(?:$|,)|\bmujhe\s+allergy\s+hai\b|\ballergic\s+(?:hoon|hu|hai)\b/i;
+const UNNAMED_ALLERGY = /\b(?:i'?ve|we'?ve|i|we|he|she|they|my\s+[a-z]+|mujhe|mere\s+[a-z]+\s+ko|unko|isko|beta|beti)\s+(?:'m\s+|am\s+|is\s+|are\s+|'ve\s+)?(?:have|has|got|get|gets|suffer\s+from|am|is|are|'m|'s|ko)?\s*(?:an?\s+|some\s+|food\s+|severe\s+|serious\s+|bad\s+|a\s+few\s+|multiple\s+)*(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))\b(?:\s+(?:hai|h|hain|hoon|hu|issue|problem|btw|by the way|though|you see))?(?=\s*(?:$|[,.;!?]|\s+(?:but|so|and|get|order|send|bhejo|please|btw)\b))|^\s*(?:i\s*'?m\s+|i\s+am\s+)?allergic\s*(?:hoon|hu|btw)?\s*[.!]*(?:$|,)|\bmujhe\s+allergy\s+hai\b|\ballergic\s+(?:hoon|hu|hai)\b|\ballergic\s+to\s+(?:it|that|this|these|those|them|the\s+(?:last|first|second)\s+one)\b|\b(?:isme|isse|is\s+se|usme|us\s+se)\s+(?:mujhe\s+)?allergy\b/i;
 export function admitsUnnamedAllergy(text: string): boolean {
   const t = normaliseIndic(text).toLowerCase().trim();
   return UNNAMED_ALLERGY.test(t) && !(limitsFromMessage(text).avoidAllergens?.length);
@@ -227,7 +228,11 @@ export function limitsFromMessage(text: string): SessionLimits {
   else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t) || SPICE_REDUCTION.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
   // "I can't handle spicy food": a ceiling, never the "spicy" the words contain.
-  else if (filters.max_spice != null && filters.max_spice <= 3) out.maxSpice = filters.max_spice;
+  else if (filters.max_spice != null && filters.max_spice <= 3) {
+    out.maxSpice = filters.max_spice;
+    // "Medium spicy", "a little spicy": some heat, so not the mildest either.
+    if (filters.max_spice === 3 && /\b(?:medium|slightly|a\s+bit|a\s+little|thoda)\b/.test(t)) out.minSpice = 2;
+  }
   else if (filters.min_spice != null) out.minSpice = filters.min_spice;
   return out;
 }
@@ -654,6 +659,7 @@ export function pickedCount(message: string): number | undefined {
   const m =
     t.match(/\b(\d{1,2}|one|two|three|four|five|six)\s+(?:of\s+)?(?:those|these|them|that one|this one)\b/) ??
     t.match(/\b(\d{1,2}|one|two|three|four|five|six)\s+of\s+the\s+(?:first|second|third|last|top)\b/) ??
+    t.match(/^(?:yes|yeah|ok|okay|haan|sure)?\s*,?\s*add\s+(\d{1,2}|two|three|four|five|six)\s*(?:of\s+(?:it|them|those))?\s*[.!]*$/) ??
     t.match(/\b(?:first|second|third|last|top|pehla|pehli|doosra|doosri|dusra|teesra|that|this)\s+(?:one|wala|wali|dish)?\s*,?\s*(?:x\s*)?(\d{1,2}|two|three|four|five|six|do|teen|char|chaar|paanch)\b(?:\s+(?:of\s+them|plates?|pieces?))?$/) ??
     t.match(/\b(?:first|second|third|last|top|pehla|doosra|teesra)\s+(?:one|wala|wali)\s+(\d{1,2}|ek|do|teen|char)\s+(?:kar\s+do|de\s+do|bhejo|chahiye)\b/);
   const w = m?.[1];
@@ -1024,6 +1030,11 @@ export function headcount(text: string): number | undefined {
     if (n >= 2 && n <= 30) return n;
   }
   if (/\b(?:me\s+and\s+(?:my\s+)?(?:wife|husband|partner|friend|roommate|flatmate|mom|dad|brother|sister|girlfriend|boyfriend|colleague)|for\s+(?:us\s+)?both|for\s+the\s+two\s+of\s+us|hum\s+dono|dono\s+ke\s+liye)\b/.test(t)) return 2;
+  const amountFor = t.match(/\b\d{3,5}\s*(?:rs|rupees?)?\s+(?:for|mein|me)\s+(?:the\s+)?(2|3|4|5|6|7|8|two|three|four|five|six|seven|eight|do|teen|char|chaar)\b/) ?? t.match(/\bfor\s+(2|3|4|5|6|two|three|four|five|six)\s+(?:people\s+)?(?:in|within|under)\s+\d{3,5}\b/);
+  if (amountFor) {
+    const n = COUNT_WORDS[amountFor[1]] ?? Number(amountFor[1]);
+    if (n >= 2 && n <= 30) return n;
+  }
   const m =
     t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
     // A range ("for 2-3 people") is no count at all.
@@ -1243,4 +1254,29 @@ export function howManyFor(text: string): number | undefined {
 export function differentCount(text: string): number | undefined {
   const m = norm(text).match(/\b(2|3|4|5|6|two|three|four|five|six|do|teen|char)\s+(?:different|alag(?:[- ]alag)?|separate|distinct)\b/);
   return m ? (COUNT_WORDS[m[1]] ?? Number(m[1])) : undefined;
+}
+
+/**
+ * The dishes a reply offered, in order, and the ones its last question names ("Shall I add the
+ * Masala Dosa?"). A bare "yes" after two or more offered dishes, with none named in the question and
+ * no "both / all", doesn't say which; code asks instead of letting the model pick.
+ */
+export function bareYesTarget(message: string, lastReply: string, dishNames: readonly string[]): { ambiguous: boolean; named: string[] } {
+  if (!isAffirmative(message) || referencedOption(message, lastReply, dishNames)) return { ambiguous: false, named: [] };
+  const found = (text: string) => {
+    const lower = text.toLowerCase();
+    const hits: { at: number; end: number; name: string }[] = [];
+    for (const name of new Set(dishNames.map((n) => n.replace(/\s*\([^)]*\)\s*/g, " ").trim()))) {
+      const h = new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).exec(lower);
+      if (h) hits.push({ at: h.index, end: h.index + h[0].length, name });
+    }
+    return hits.filter((f) => !hits.some((o) => o !== f && o.at <= f.at && o.end >= f.end && o.end - o.at > f.end - f.at)).map((f) => f.name);
+  };
+  const offered = found(lastReply);
+  // Sentences end after a letter, so a numbered list ("1. Masala Dosa 2. …") stays one sentence.
+  const question = lastReply.split(/(?<=[a-z)\]*][.!])\s+|\n+/i).reverse().find((s) => /[?？]\s*$/.test(s)) ?? "";
+  const named = found(question);
+  if (/\b(?:both|all|dono|sab|each)\b/i.test(`${question} ${message}`)) return { ambiguous: false, named };
+  const asksAChoice = /\b(?:any|which|either|one\s+of\s+(?:these|them|those)|kaunsa|konsa)\b/i.test(question);
+  return { ambiguous: offered.length >= 2 && (named.length !== 1 || asksAChoice), named };
 }

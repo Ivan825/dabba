@@ -52,6 +52,8 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   ...([["moongphali", "peanut"], ["dahi", "dairy"], ["anda", "egg"]] as const).map(([w, code]) => fixed({ text: `${w} khane se bimaar ho jata hoon`, allergens: [code] })),
   fixed({ text: "मूंगफली से मेरी तबीयत खराब होती है", allergens: ["peanut"], alone: true }),
   ...([["anda", "egg"], ["mungfali", "peanut"], ["doodh", "dairy"], ["kaju", "tree_nut"]] as const).map(([w, code]) => fixed({ text: `${w} ke bina biryani`, allergens: [code], alone: true })),
+  // A second allergen added on.
+  two((a, b) => `${a} allergy and also ${b}`), two((a, b) => `allergic to ${a}, and ${b} as well`), two((a, b) => `${a} allergy + ${b}`),
   // An allergy beside a denial, or as an exception.
   one((a) => `no allergies, just ${a}`), one((a) => `nobody is allergic except my son, to ${a}`), one((a) => `no real allergy, only ${a}`),
   // An allergy and a diet in one breath.
@@ -68,6 +70,7 @@ const BUDGET: ((r: () => number) => Fragment)[] = [
   (r) => ((n) => ({ text: `₹${n} tak`, budget: n }))(250 + 50 * Math.floor(r() * 10)),
   (r) => ((n, k) => ({ text: `under ${n} per person, we are ${k}`, budget: n * k }))(200 + 50 * Math.floor(r() * 6), 2 + Math.floor(r() * 4)),
   (r) => ((n) => ({ text: `${n} total for all of us`, budget: n }))(600 + 100 * Math.floor(r() * 10)),
+  (r) => ((n) => ({ text: `${n} for two`, budget: n }))(300 + 100 * Math.floor(r() * 6)),
   fixed({ text: "no budget limit", budget: "lift" }),
   fixed({ text: "koi budget nahi", budget: "lift" }),
 ];

@@ -21,7 +21,7 @@ describe("every dish is findable by its own name", () => {
       const r = cat.restaurants.get(d.restaurantId)!;
       if (r.isOpen && !byName.has(base)) byName.set(base, r.city as City);
     }
-    const shapes = (n: string) => [n, `${n} under 500`, `${n} for 2`, `2 ${n} please`, `${n}, half plate`];
+    const shapes = (n: string) => [n, `${n} under 500`, `${n} for 2`, `2 ${n} please`, `${n}, half plate`, `${n} chahiye`, `one ${n}`, `please send ${n}`, `${n} for 2 under 1200`, `${n} asap`, `I want ${n}`];
     const misses: string[] = [];
     for (const [name, city] of byName)
       for (const q of shapes(name.toLowerCase())) {

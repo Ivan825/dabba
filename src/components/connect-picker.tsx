@@ -36,10 +36,10 @@ export function ConnectPicker({ url, signedIn }: { url: string; signedIn: boolea
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="How your assistant signs in">
-        <button role="radio" aria-checked={mode === "signin"} onClick={() => setMode("signin")} className={`chip px-3 py-1.5 text-sm ${mode === "signin" ? "bg-ink text-paper" : "bg-white"}`}>
+        <button role="radio" aria-checked={mode === "signin"} onClick={() => setMode("signin")} className={`chip max-w-full whitespace-normal px-3 py-1.5 text-left text-sm ${mode === "signin" ? "bg-ink text-paper" : "bg-white"}`}>
           Sign in with dabba (recommended)
         </button>
-        <button role="radio" aria-checked={mode === "token"} onClick={() => setMode("token")} className={`chip px-3 py-1.5 text-sm ${mode === "token" ? "bg-ink text-paper" : "bg-white"}`}>
+        <button role="radio" aria-checked={mode === "token"} onClick={() => setMode("token")} className={`chip max-w-full whitespace-normal px-3 py-1.5 text-left text-sm ${mode === "token" ? "bg-ink text-paper" : "bg-white"}`}>
           Use a token
         </button>
         {mode === "token" && (

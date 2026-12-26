@@ -65,7 +65,8 @@ export async function SiteNav({ active }: { active?: string }) {
               className="chip animate-pulse whitespace-nowrap bg-chilli text-paper"
               title={`Waiting for you to approve: ${waiting.map((w) => `${w.assistant}, ₹${w.total}`).join("; ")}`}
             >
-              🔔 {waiting.length} to approve
+              🔔 {waiting.length}
+              <span className="sr-only sm:not-sr-only">to approve</span>
             </Link>
           )}
           <DisplaySettings className="hidden sm:block" />

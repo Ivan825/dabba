@@ -10,6 +10,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **The live end-to-end check still failed at 320px on GitHub's Linux runner** (/connect by 6px, /profile by 15px), while passing on a Mac.
+  - *Diagnosis:* the check now names what sticks out. It was "Sign in with dabba (recommended)" and "Save household" in rows that couldn't wrap: Linux fonts run wider.
+  - *Fix:* both rows wrap. On the narrowest phones the header's "Sign out" and "N to approve" become an icon and a count, with the words kept for screen readers.
+  - *New guard:* every page is now measured a second time with text about 6% wider, so this class of bug fails on any machine, not only on Linux.
 - **Invented facts passed the reply checks.** Genie replies that state things no tool result carries now get a note under the reply:
   - "freshly prepared", "made to order", "arrives piping hot";
   - "FSSAI certified", "strict hygiene standards";

@@ -41,7 +41,7 @@ export function HouseholdEditor({ initial }: { initial: Member[] }) {
           </div>
         </div>
       ))}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {members.length < 8 && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMembers([...members, { name: "", diet: "veg", allergens: [] }])}>
             + Add someone

@@ -35,6 +35,21 @@ async function check(page: Page, path: string) {
         })
       : [];
   expect(overflow, `${path} scrolls sideways by ${overflow}px; sticking out: ${culprits.join(" | ")}`).toBeLessThanOrEqual(1);
+  // The same with text about 6% wider, as on machines whose fonts run wider (Linux CI did, by 6–15px).
+  await page.addStyleTag({ content: "body * { letter-spacing: 0.05em !important; }" });
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const wideCulprits =
+    wide > 1
+      ? await page.evaluate(() => {
+          const w = document.documentElement.clientWidth;
+          return [...document.querySelectorAll("body *")]
+            .filter((el) => el.getBoundingClientRect().right > w + 1 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
+            .slice(0, 6)
+            .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right - w)}px: "${(el.textContent ?? "").trim().slice(0, 50)}"`);
+        })
+      : [];
+  await page.addStyleTag({ content: "body * { letter-spacing: normal !important; }" });
+  expect(wide, `${path} with wider text scrolls sideways by ${wide}px; sticking out: ${wideCulprits.join(" | ")}`).toBeLessThanOrEqual(1);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`), `${path} accessibility`).toEqual([]);
   expect(errors, `${path} console errors`).toEqual([]);

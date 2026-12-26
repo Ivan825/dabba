@@ -185,6 +185,29 @@
     overflow-x: auto;
     white-space: pre;
   }
+  /* On a phone, a button or chip longer than the screen wraps onto two lines instead of pushing
+     the page sideways (fonts on some machines run wider). Scroll strips keep theirs on one line. */
+  .btn,
+  .chip {
+    max-width: 100%;
+  }
+  @media (max-width: 420px) {
+    .btn {
+      white-space: normal;
+      text-align: center;
+    }
+    .chip {
+      white-space: normal;
+    }
+  }
+}
+
+/* A grid or flex child is as wide as its longest unbreakable word by default; on a phone, let long
+   tokens ("add_to_cart", an email) break instead of widening the column past the screen. */
+@media (max-width: 420px) {
+  main {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Inline code (URLs, tokens, tool names) may break anywhere, so a long one never pushes a phone

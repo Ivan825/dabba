@@ -15,7 +15,7 @@ export function AuthShell({ title, subtitle, mood = "happy", children }: { title
             Your diet and allergies are enforced by the server, not just remembered by a chatbot.
           </p>
         </div>
-        <div className="sticker bg-white p-6 sm:p-8">
+        <div className="sticker min-w-0 bg-white p-6 sm:p-8">
           <h1 className="display text-4xl font-extrabold">{title}</h1>
           <p className="mt-1 mb-6 text-ink-2">{subtitle}</p>
           {children}

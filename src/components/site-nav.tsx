@@ -58,7 +58,7 @@ export async function SiteNav({ active }: { active?: string }) {
           ))}
         </div>
         {/* The controls keep a clear gap from the links, however many links there are. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5 lg:border-l-2 lg:border-ink/10 lg:pl-4 xl:gap-3 xl:pl-6">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:shrink-0 sm:gap-2.5 lg:border-l-2 lg:border-ink/10 lg:pl-4 xl:gap-3 xl:pl-6">
           {waiting.length > 0 && (
             <Link
               href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}
@@ -95,7 +95,7 @@ export async function SiteNav({ active }: { active?: string }) {
       <div className="lg:hidden flex gap-1 overflow-x-auto px-3 pb-2">
         <DisplaySettings className="shrink-0 sm:hidden" />
         {links.map((l) => (
-          <Link key={l.href} href={l.href} className={`chip ${active === l.href ? "bg-ink text-paper" : ""}`}>
+          <Link key={l.href} href={l.href} className={`chip shrink-0 whitespace-nowrap ${active === l.href ? "bg-ink text-paper" : ""}`}>
             {l.label}
           </Link>
         ))}

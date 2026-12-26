@@ -14,6 +14,37 @@ function watchConsole(page: Page) {
   return errors;
 }
 
+/** Leaf elements that stick out past the screen and aren't inside a box that clips or scrolls them. */
+async function expectNoSidewaysScroll(page: Page, path: string, letterSpacing: string) {
+  const r = await page.evaluate((spacing) => {
+    // A constructed stylesheet adds no DOM node, so React hydration still sees the HTML it rendered.
+    const sheet = new CSSStyleSheet();
+    if (spacing) {
+      sheet.replaceSync(`body * { letter-spacing: ${spacing} !important; }`);
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    }
+    const w = document.documentElement.clientWidth;
+    const overflow = document.documentElement.scrollWidth - w;
+    const clipped = (el: Element) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const o = getComputedStyle(p).overflowX;
+        if (o !== "visible" && p.getBoundingClientRect().right <= w + 1) return true;
+      }
+      return false;
+    };
+    const culprits =
+      overflow > 1
+        ? [...document.querySelectorAll("body *")]
+            .filter((el) => el.getBoundingClientRect().right > w + 1 && !clipped(el) && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
+            .slice(0, 6)
+            .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right - w)}px: "${(el.textContent ?? "").trim().slice(0, 50)}"`)
+        : [];
+    if (spacing) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    return { overflow, culprits };
+  }, letterSpacing);
+  expect(r.overflow, `${path}${letterSpacing ? " with wider text" : ""} scrolls sideways by ${r.overflow}px; sticking out: ${r.culprits.join(" | ")}`).toBeLessThanOrEqual(1);
+}
+
 async function check(page: Page, path: string) {
   const errors = watchConsole(page);
   const res = await page.goto(path, { waitUntil: "networkidle" });
@@ -21,35 +52,10 @@ async function check(page: Page, path: string) {
   await expect(page.locator("main").first()).toBeVisible();
   // Measure what people see: after the web fonts have loaded (a fallback font is wider).
   await page.evaluate(() => document.fonts.ready);
-  // Nothing wider than the screen (no sideways scrolling on a phone).
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  // On failure, name the elements that stick out, so a font or layout difference on another machine is findable.
-  const culprits =
-    overflow > 1
-      ? await page.evaluate(() => {
-          const w = document.documentElement.clientWidth;
-          return [...document.querySelectorAll("body *")]
-            .filter((el) => el.getBoundingClientRect().right > w + 1 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
-            .slice(0, 6)
-            .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right - w)}px: "${(el.textContent ?? "").trim().slice(0, 50)}"`);
-        })
-      : [];
-  expect(overflow, `${path} scrolls sideways by ${overflow}px; sticking out: ${culprits.join(" | ")}`).toBeLessThanOrEqual(1);
-  // The same with text about 6% wider, as on machines whose fonts run wider (Linux CI did, by 6–15px).
-  await page.addStyleTag({ content: "body * { letter-spacing: 0.05em !important; }" });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  const wideCulprits =
-    wide > 1
-      ? await page.evaluate(() => {
-          const w = document.documentElement.clientWidth;
-          return [...document.querySelectorAll("body *")]
-            .filter((el) => el.getBoundingClientRect().right > w + 1 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 1))
-            .slice(0, 6)
-            .map((el) => `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right - w)}px: "${(el.textContent ?? "").trim().slice(0, 50)}"`);
-        })
-      : [];
-  await page.addStyleTag({ content: "body * { letter-spacing: normal !important; }" });
-  expect(wide, `${path} with wider text scrolls sideways by ${wide}px; sticking out: ${wideCulprits.join(" | ")}`).toBeLessThanOrEqual(1);
+  // Nothing wider than the screen (no sideways scrolling on a phone), measured as rendered and again
+  // with text about 6% wider, as on machines whose fonts run wider (Linux CI did, by 6–15px).
+  await expectNoSidewaysScroll(page, path, "");
+  await expectNoSidewaysScroll(page, path, process.env.WIDE_TEXT ?? "0.05em");
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`), `${path} accessibility`).toEqual([]);
   expect(errors, `${path} console errors`).toEqual([]);

@@ -14,6 +14,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
   - *Diagnosis:* the check now names what sticks out. It was "Sign in with dabba (recommended)" and "Save household" in rows that couldn't wrap: Linux fonts run wider.
   - *Fix:* both rows wrap. On the narrowest phones the header's "Sign out" and "N to approve" become an icon and a count, with the words kept for screen readers.
   - *New guard:* every page is now measured a second time with text about 6% wider, so this class of bug fails on any machine, not only on Linux.
+  - *First stress run:* it found more tight spots: the signed-out header's "Sign in", the home page's safety block (unbreakable `add_to_cart`), the login card, "Order again" and "Download my orders (CSV)". Fixed as one rule instead of one patch each: under 420px, buttons and chips wrap rather than widen the page, text in `main` may break long tokens, grid children take `min-w-0`, and the header controls can shrink. The mobile nav strip keeps one line and scrolls. It now passes even at double the stress (text ~12% wider).
+  - *Stress pass without side effects:* it uses a constructed stylesheet (no DOM node). Inserting a `<style>` tag while a page was still hydrating had caused React error #418 on /orders and /privacy in the live run.
 - **Invented facts passed the reply checks.** Genie replies that state things no tool result carries now get a note under the reply:
   - "freshly prepared", "made to order", "arrives piping hot";
   - "FSSAI certified", "strict hygiene standards";

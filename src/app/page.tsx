@@ -195,7 +195,7 @@ export default async function Home() {
         <section className="mx-auto max-w-7xl px-5 py-14">
           <div className="sticker grid items-center gap-8 bg-paper-2 p-6 md:grid-cols-[auto_1fr] md:p-10">
             <GenieMascot mood="stop" size={210} />
-            <div>
+            <div className="min-w-0">
               <h2 className="display text-4xl font-extrabold">Rules live in code, not in the prompt.</h2>
               <p className="mt-2 text-ink-2">A model can be talked into anything. A server check can&apos;t. These hold even for an assistant that ignores every instruction:</p>
               <ul className="mt-5 grid gap-3 sm:grid-cols-2">

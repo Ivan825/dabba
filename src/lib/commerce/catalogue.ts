@@ -535,6 +535,9 @@ export function stripSpiceQuestions(text: string): string {
   const SPICE = /\b(?:spicy|spice|hot|mild|teekha|tikha|teekhi|mirchi|bland)\b/i;
   const ASK = /\b(?:make\s+it|can\s+(?:i|you|we)\s+(?:get|have|make)|could\s+you\s+make|i\s+want|i'?d\s+like|give\s+me|chahiye|kar\s+do|bana\s+do)\b/i;
   return text
+    // "Piping hot idli", "hot gulab jamun", "hot chocolate", "served hot", "something hot for the cold":
+    // temperature, not chilli.
+    .replace(/\b(?:piping|steaming|nice\s+and|still|freshly\s+made\s+and)\s+hot\b|\b(?:served|serve\s+it|keep\s+it|keep\s+them|arrives?|deliver(?:ed)?|comes?|be)\s+hot\b|\bhot\s+(?:chocolate|coffee|tea|chai|milk|gulab\s+jamuns?|jalebis?|halwa|kheer|dal|daal|sambar|soup|rasam|idlis?|dosas?|parathas?|rotis?|water|drinks?|beverages?|and\s+fresh)\b|\bsomething\s+(?:warm\s+(?:and|or)\s+)?hot\s+(?:for|in|because\s+of)\s+(?:the\s+)?(?:cold|winter|rain|weather)\b/gi, " ")
     .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? " " : clause))
     .replace(/\bhow\s+(?:spicy|hot|mild)\s+(?:is|are)\b[^.!?\n]*/gi, " ")
     .replace(/\bhow\s+(?:spicy|hot|mild)\s*$/gi, " ")
@@ -544,9 +547,10 @@ export function stripSpiceQuestions(text: string): string {
     .replace(/\bkya\b[^.!?\n]{0,40}?\b(?:teekha|tikha|teekhi|spicy|mild)\s+(?:hai|h|he|hain)\b/gi, " ");
 }
 
+export const NOT_EXTRA_SPICY = /\b(?:not|no|nothing|never|don.?t\s+(?:want|need)|do\s+not\s+want|without)\s+(?:too\s+)?(?:extra|very|super|crazy|insanely|over(?:ly)?|that|so)\s*[- ]?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:extra|bahut|zyada)\s+(?:teekha|spicy)\s+(?:nahi|nahin|mat)\b/;
 export const SPICE_COMPLAINT = /\b(?:(?:it|that|this|that'?s|it'?s|thats|its|was|is|were|are|way|much|bit|little)\s+)*too\s+(?:spicy|hot|teekha|tikha|teekhi|fiery|chilli|mirchi(?:\s+wala)?)\b(?:\s+(?:hai|tha|thi|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time))*|\b(?:zyada|jyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi|mirchi)\s+(?:hai|tha|thi|ho\s+gaya|lag(?:a|ta)|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time)\b|\b(?:it|that)\s+(?:was|is)\s+(?:zyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi)\b/;
 export const SPICE_REDUCTION = /\b(?:less|lower|reduce(?:\s+the)?|tone\s+down(?:\s+the)?|cut(?:\s+down)?(?:\s+on)?(?:\s+the)?|go\s+easy\s+on(?:\s+the)?|easy\s+on(?:\s+the)?)\s+(?:spice|spices|spiciness|heat|chilli|chili|mirchi)\b|\b(?:spice|teekha|mirchi|mirch)\s+(?:kam|thoda\s+kam)(?:\s+(?:karo|kar\s+do|kardo|rakhna|please))?\b|\b(?:kam|thoda\s+kam)\s+(?:teekha|mirchi|spice)\b/;
-export const NEGATED_SPICE = /\ballerg\w*\s+to\s+(?:spicy|spice|spices|chilli|chili|chillies|mirchi)\b|\b(?:spicy|spice|chilli|chili|mirchi|teekha)\s+(?:food\s+|khana\s+|cheez(?:ein)?\s+)?(?:upsets?|hurts?|burns?|irritates?|is\s+bad\s+for|isn.?t\s+good\s+for|gives?\s+me\s+(?:acidity|heartburn|ulcers?|reflux|stomach)|(?:is\s+)?mana\s+hai|nahi\s+chalega|doesn.?t\s+agree)\b|\b(?:doctor|dr\.?)\b[^.!?]{0,30}\b(?:no|not|avoid|mana)\s+(?:spicy|spice|chilli|mirchi|teekha)\b|\b(?:spicy|spice|hot|teekha)\s+(?:food\s+)?(?:doesn.?t|does\s+not|don.?t|do\s+not)\s+suit\b|\bnot\s+(?:really\s+)?into\s+(?:spicy|spice|hot|teekha)\b|\b(?:spicy|spice|hot\s+food|teekha)\s+(?:food\s+)?(?:is\s+not|isn.?t|is\s+never|s\s+not)\s+(?:really\s+)?(?:my\s+thing|for\s+me|my\s+cup\s+of\s+tea)\b|\bnot\s+(?:a|much\s+of\s+a)\s+(?:spicy|spice|chilli)\s+(?:food\s+)?(?:person|guy|girl|eater|fan|lover)\b|\b(?:no|easy\s+on\s+the|go\s+easy\s+on\s+the|without|bina)\s+(?:chilli|chili|chillies|chilies|mirchi|mirch)\b|\b(?:i\s+)?(?:hate|hates|dislike|dislikes|detest|avoid|avoids|don.?t\s+(?:like|enjoy|want|prefer|do|eat)|do\s+not\s+(?:like|enjoy|want|eat)|doesn.?t\s+(?:like|enjoy|want|eat|do|handle|take)|does\s+not\s+(?:like|enjoy|want|eat)|won.?t\s+eat|(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|likes?|wants?|can\s+handle)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
+export const NEGATED_SPICE = /\bnot\s+really\s+(?:spicy|hot|teekha)\b|\ballerg\w*\s+to\s+(?:spicy|spice|spices|chilli|chili|chillies|mirchi)\b|\b(?:spicy|spice|chilli|chili|mirchi|teekha)\s+(?:food\s+|khana\s+|cheez(?:ein)?\s+)?(?:upsets?|hurts?|burns?|irritates?|is\s+bad\s+for|isn.?t\s+good\s+for|gives?\s+me\s+(?:acidity|heartburn|ulcers?|reflux|stomach)|(?:is\s+)?mana\s+hai|nahi\s+chalega|doesn.?t\s+agree)\b|\b(?:doctor|dr\.?)\b[^.!?]{0,30}\b(?:no|not|avoid|mana)\s+(?:spicy|spice|chilli|mirchi|teekha)\b|\b(?:spicy|spice|hot|teekha)\s+(?:food\s+)?(?:doesn.?t|does\s+not|don.?t|do\s+not)\s+suit\b|\bnot\s+(?:really\s+)?into\s+(?:spicy|spice|hot|teekha)\b|\b(?:spicy|spice|hot\s+food|teekha)\s+(?:food\s+)?(?:is\s+not|isn.?t|is\s+never|s\s+not)\s+(?:really\s+)?(?:my\s+thing|for\s+me|my\s+cup\s+of\s+tea)\b|\bnot\s+(?:a|much\s+of\s+a)\s+(?:spicy|spice|chilli)\s+(?:food\s+)?(?:person|guy|girl|eater|fan|lover)\b|\b(?:no|easy\s+on\s+the|go\s+easy\s+on\s+the|without|bina)\s+(?:chilli|chili|chillies|chilies|mirchi|mirch)\b|\b(?:i\s+)?(?:hate|hates|dislike|dislikes|detest|avoid|avoids|don.?t\s+(?:like|enjoy|want|prefer|do|eat)|do\s+not\s+(?:like|enjoy|want|eat)|doesn.?t\s+(?:like|enjoy|want|eat|do|handle|take)|does\s+not\s+(?:like|enjoy|want|eat)|won.?t\s+eat|(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|likes?|wants?|can\s+handle)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
 
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
@@ -766,6 +770,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   });
   take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b|\b(?:can.?t|cannot|can not|don.?t|do not|never|won.?t|unable to)\s+(?:eat|handle|take|have|do|tolerate|stand|want|like|need|prefer|enjoy)\s+(?:any(?:thing)?\s+|very\s+|too\s+|much\s+)?(?:spicy|spice|teekha|tikha|hot|chilli|chili)(?:\s+(?:food|stuff|things))?\b/, () => {
     filters.max_spice ??= 2;
+  });
+  // "Not extra spicy", "nothing extra spicy", "not crazy spicy": anything but the hottest, so at most medium.
+  take(NOT_EXTRA_SPICY, () => {
+    filters.max_spice ??= 3;
   });
   take(/\b(?:extra|very|super|really) (?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\bbahut (?:teekha|tikha|teekhi)\b/, () => {
     filters.min_spice ??= 5;
@@ -1028,10 +1036,18 @@ export function editDistance(a: string, b: string, cap = 2): number {
 }
 
 /** The catalogue word a mistyped or variant-spelled query word most likely means, or null. */
+/**
+ * Common foods no Twiggy menu has. They are never "corrected" into a menu word ("coffee" is not chole,
+ * "naan" is not pani puri, "roti" is not kathi roll): the search says plainly that nothing is called that.
+ */
+const NOT_ON_TWIGGY = new Set(
+  "coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
+);
+
 export function correctWord(token: string, vocab: Set<string>): string | null {
   const t = stem(token);
   if (vocab.has(t)) return t;
-  if (t.length < 4) return null;
+  if (t.length < 4 || NOT_ON_TWIGGY.has(token.toLowerCase()) || NOT_ON_TWIGGY.has(t)) return null;
   const sk = skeleton(t);
   let best: string | null = null;
   let bestD = 99;
@@ -1513,6 +1529,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       diet,
       avoid_allergens: avoid,
       ...(Object.keys(corrections).length ? { read_as: corrections } : {}),
+      // A spelling correction is a guess: say it, so "Chole Bhature" is never passed off as what was asked for.
+      ...(Object.entries(corrections).some(([k, v]) => !(k in described.readAs) && stem(k) !== v)
+        ? { read_as_note: `Read ${Object.entries(corrections).filter(([k, v]) => !(k in described.readAs) && stem(k) !== v).map(([k, v]) => `"${k}" as "${v}"`).join(", ")} (closest spelling on Twiggy's menus). If that isn't what they meant, say no dish by their word is on Twiggy.` }
+        : {}),
       ...(f.query ? { query: f.query } : {}),
       ...(f.cuisine ? { cuisine: f.cuisine } : {}),
       ...(excluding.length ? { excluding } : {}),

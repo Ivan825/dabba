@@ -401,7 +401,7 @@ export type SessionLimits = {
   dietLoosen?: "eggetarian";
   /** "One of them isn't coming", "2 more friends are joining": change to the headcount already set. Said in a message, never stored. */
   peopleDelta?: number;
-  /** "300 per person": the per-plate amount the cap was worked out from. Said in a message, never stored. */
+  /** "300 per person": the per-plate amount; kept, so the cap follows the headcount when it arrives or changes. */
   perPerson?: number;
   /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
   people?: number;

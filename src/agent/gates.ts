@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions } from "@/lib/commerce/catalogue";
+import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { ALLERGEN_ALIASES, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -170,6 +170,12 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
     const n = budgetAnswer(text, lastReply) ?? budgetRaise(text, lastReply);
     if (n) out.maxTotal = n;
   }
+  // "2", "for two", "we're 3", "do log" answering Genie's "how many people?".
+  if (out.people == null && lastReply && /\bhow\s+many\s+(?:people|of\s+you|persons|guests|are\s+(?:you|eating))|\bkitne\s+(?:log|logon|jan)\b|\bfor\s+how\s+many\b/i.test(lastReply)) {
+    const m = norm(normaliseIndic(text)).trim().match(/^(?:for\s+|we\s+are\s+|we'?re\s+|just\s+|only\s+)?(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten|do|teen|char|chaar|paanch)(?:\s+(?:people|persons|of\s+us|log|jan))?(?:\s+(?:people|log))?\s*[.!]*$/);
+    const n = m ? (COUNT_WORDS[m[1]] ?? Number(m[1])) : NaN;
+    if (n >= 1 && n <= 30) out.people = n;
+  }
   return out;
 }
 
@@ -228,6 +234,8 @@ export function limitsFromMessage(text: string): SessionLimits {
     out.maxSpice = n;
     if (n > 1) out.minSpice = n;
   }
+  // "Not extra spicy", "not crazy spicy": anything but the hottest.
+  else if (NOT_EXTRA_SPICY.test(t)) out.maxSpice = 3;
   // "No spice at all", "zero spice", "bilkul teekha nahi": the mildest only.
   else if (/\b(?:no\s+spice\s+at\s+all|zero\s+spice|not\s+(?:even\s+)?a\s+little\s+spicy|bilkul\s+(?:bhi\s+)?teekha\s+nahi|no\s+chilli\s+at\s+all)\b/.test(t)) out.maxSpice = 1;
   else if (SPICE_COMPLAINT.test(t)) out.maxSpice = /\b(?:kids?|children|child|baby|bachch?[oe]n?|toddler)\b/.test(t) ? 2 : 3;
@@ -264,14 +272,19 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
   let diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
   if (said.dietLoosen === "eggetarian" && diet === "veg" && (!said.diet || said.diet === "eggetarian")) diet = "eggetarian";
-  const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
+  let maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.liftEta ? undefined : (said.maxEtaMinutes ?? current.maxEtaMinutes);
   const people = said.people ?? (current.people && said.peopleDelta ? Math.max(1, Math.min(30, current.people + said.peopleDelta)) : current.people);
+  // A budget per person stays with the conversation: when the headcount arrives or changes, the
+  // order's limit follows ("under 200 each" … "we are two" → ₹400).
+  const perPerson = said.liftTotal ? undefined : said.maxTotal != null && said.perPerson == null ? undefined : (said.perPerson ?? current.perPerson);
   const spiceSaid = said.maxSpice != null || said.minSpice != null;
   const maxSpice = spiceSaid ? said.maxSpice : current.maxSpice;
   const minSpice = spiceSaid ? said.minSpice : current.minSpice;
+  if (perPerson && people && (said.people != null || said.peopleDelta != null || said.perPerson != null)) maxTotal = perPerson * people;
   const limits: SessionLimits = {
+    ...(perPerson ? { perPerson } : {}),
     ...(avoid.length ? { avoidAllergens: avoid } : {}),
     ...(maxTotal ? { maxTotal } : {}),
     ...(diet && diet !== "nonveg" ? { diet } : {}),
@@ -281,7 +294,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
     ...(people ? { people } : {}),
     ...(current.allergyUnnamed ? { allergyUnnamed: true } : {}),
   };
-  const raisedPrice = current.maxTotal && said.maxTotal && said.maxTotal > current.maxTotal ? { from: current.maxTotal, to: said.maxTotal } : undefined;
+  const raisedPrice = current.maxTotal && maxTotal && maxTotal > current.maxTotal ? { from: current.maxTotal, to: maxTotal } : undefined;
   const liftedPrice = said.liftTotal && current.maxTotal ? { from: current.maxTotal } : undefined;
   return { limits, ...(raisedPrice ? { raisedPrice } : {}), ...(liftedPrice ? { liftedPrice } : {}) };
 }

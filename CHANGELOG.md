@@ -31,6 +31,17 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Search "corrected" foods Twiggy doesn't sell into unrelated dishes.**
+  - "Coffee" became chole (Chole Bhature as an exact match), "naan" became Pani Puri, "roti" became Chicken Kathi Roll, "cake" became Peanut Chikki and "soup" became South Indian dishes.
+  - Common foods no menu has are now never corrected. The search says plainly that no dish is called that ("'coffee' is on no menu in Bengaluru"), with 0 exact matches.
+  - Any real spelling correction is now stated (`read_as_note`: "Read 'panner' as 'paneer'"), so a guess is never passed off as what was asked for.
+- **"Not extra spicy" meant the hottest.** "Not extra spicy", "nothing extra spicy", "don't want extra spicy" and "not crazy spicy" set a minimum of 5; they now mean at most medium. "Not really spicy" means mild.
+- **"Hot" meaning temperature hid the dish asked for.** "Piping hot idli" (every idli hidden), "hot gulab jamun", "hot chocolate", "hot dal", "served hot" and "something hot for the cold weather" now set no spice rule. "Hot and spicy" and "very hot" are still heat.
+- **A per-person budget was never multiplied once the headcount arrived.** The per-person amount now stays with the conversation:
+  - "Under 200 each" then "we are two" makes the limit ₹400, and a friend joining makes it ₹600.
+  - The dabba's price cap rises with it.
+  - "2", "for 2" and "do log" in answer to "how many people?" set the headcount.
+- 32 new tests. The conversation eval now follows per-person budgets through headcount changes: 3,000 conversations, 0 mismatches. Phrase sets 100%. 4,205 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **"Tree nuts" as an answer to an allergy question set nothing.**
   - After "Any other allergies?" or "Which food are you allergic to?", these replies were dropped: "tree nuts", "tree nuts too", "peanuts and tree nuts", "sesame seeds", "only dairy, nothing else", "dairy, that's it".
   - Bare answers now read multi-word allergen names as one allergen, and allow the filler around a list.

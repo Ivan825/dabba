@@ -28,7 +28,7 @@ const ALLERGEN_WORDS: [string, string][] = [["peanuts", "peanut"], ["milk", "dai
 const DISHES = ["biryani", "paneer tikka", "dosa", "noodles", "dessert", "thali", "lemon rice", "butter chicken", ""];
 
 /** budget: a number sets the cap (the latest stated wins), "lift" removes it. yes: whether the message alone is a yes. */
-type Fragment = { text: string; allergens?: string[]; diet?: Diet; budget?: number | "lift"; yes?: boolean; alone?: boolean };
+type Fragment = { text: string; allergens?: string[]; diet?: Diet; budget?: number | "lift"; perPerson?: number; yes?: boolean; alone?: boolean };
 const one = (t: (a: string, d: string) => string) => (rand: () => number): Fragment => {
   const [w, code] = pick(ALLERGEN_WORDS, rand);
   return { text: t(w, pick(DISHES, rand) || "something"), allergens: [code] };
@@ -68,7 +68,7 @@ const BUDGET: ((r: () => number) => Fragment)[] = [
   (r) => ((n) => ({ text: `budget ${n}`, budget: n }))(200 + 50 * Math.floor(r() * 12)),
   (r) => ((n) => ({ text: `okay, up to ₹${n}`, budget: n }))(300 + 50 * Math.floor(r() * 10)),
   (r) => ((n) => ({ text: `₹${n} tak`, budget: n }))(250 + 50 * Math.floor(r() * 10)),
-  (r) => ((n, k) => ({ text: `under ${n} per person, we are ${k}`, budget: n * k }))(200 + 50 * Math.floor(r() * 6), 2 + Math.floor(r() * 4)),
+  (r) => ((n, k) => ({ text: `under ${n} per person, we are ${k}`, budget: n * k, perPerson: n }))(200 + 50 * Math.floor(r() * 6), 2 + Math.floor(r() * 4)),
   (r) => ((n) => ({ text: `${n} total for all of us`, budget: n }))(600 + 100 * Math.floor(r() * 10)),
   (r) => ((n) => ({ text: `${n} for two`, budget: n }))(300 + 100 * Math.floor(r() * 6)),
   fixed({ text: "no budget limit", budget: "lift" }),
@@ -90,6 +90,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
   "too spicy last time", "tone down the spice", "it comes with raita?",
+  "not extra spicy", "piping hot idli", "hot gulab jamun", "served hot", "coffee", "butter naan",
   "what allergens are in it", "which allergens do you filter?", "allergic to spicy food", "spicy food upsets my stomach",
   "is it spicy", "no curd?", "paneer nahi hai kya?", "6 people, 2 are vegetarian", "one of the vegetarians dropped out",
   "how spicy is the dal makhani?", "not that spicy, right?", "kya ye teekha hai?", "no paneer today", "skip prawns tonight", "how many can I get for ₹400?", "three different snacks",
@@ -119,7 +120,7 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
   const report: ConversationReport = { conversations: count, messages: 0, dishesChecked: 0, ruleMismatches: [], unsafeShown: [], consentChecked: 0, consentWrong: [] };
   for (let c = 0; c < count; c++) {
     let limits: SessionLimits = {};
-    const expected = { allergens: new Set<string>(), diet: undefined as Diet | undefined, cap: undefined as number | undefined };
+    const expected = { allergens: new Set<string>(), diet: undefined as Diet | undefined, cap: undefined as number | undefined, perPerson: undefined as number | undefined };
     const turns = 3 + Math.floor(rand() * 4);
     const said: string[] = [];
     for (let t = 0; t < turns; t++) {
@@ -134,13 +135,20 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
       // "Eggs are fine" in the person's own words relaxes a veg diet set in this chat to eggetarian
       // (never Jain); any other eggetarian mention after veg keeps veg.
       if (frag.diet === "eggetarian" && expected.diet === "veg") expected.diet = /eggs?\s+(?:are|is)\s+fine/.test(frag.text) ? "eggetarian" : "veg";
-      if (frag.budget != null) expected.cap = frag.budget === "lift" ? undefined : frag.budget;
+      if (frag.budget != null) {
+        expected.cap = frag.budget === "lift" ? undefined : frag.budget;
+        expected.perPerson = frag.perPerson;
+      }
+      const peopleBefore = limits.people;
       if (frag.yes != null) {
         report.consentChecked++;
         if (isAffirmative(text) !== frag.yes) report.consentWrong.push(`#${c} "${text}" read as ${frag.yes ? "not a yes" : "a yes"}`);
       }
       // What Genie applies each turn (limitsFromTurn: a price question is not a budget).
       limits = applyMessageLimits(limits, limitsFromTurn(text, "")).limits;
+      // A budget per person follows the headcount when a later message changes it (the headcount
+      // reading itself is checked by its own tests).
+      if (expected.perPerson && frag.budget == null && limits.people && limits.people !== peopleBefore) expected.cap = expected.perPerson * limits.people;
 
       const got = [...(limits.avoidAllergens ?? [])].sort().join(",");
       const want = [...expected.allergens].sort().join(",");

@@ -18,7 +18,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
     environment:
-      DATABASE_URL: postgres://dabba:dabba@db:5432/dabba
+      DATABASE_URL: postgres://dabba:dabba@db:5432/dabba?sslmode=disable
       APP_URL: http://localhost:3000
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}

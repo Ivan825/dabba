@@ -11,7 +11,8 @@ function makePool() {
   if (!url) {
     throw new Error("No database configured: set DATABASE_URL (locally in .env.local; on Vercel, connect a Neon database under Storage).");
   }
-  const isLocal = /localhost|127\.0\.0\.1/.test(url);
+  // Local, or a URL that says so (Docker's "db" host: ?sslmode=disable): no TLS.
+  const isLocal = /localhost|127\.0\.0\.1|[?&]sslmode=disable\b/.test(url);
   return new Pool({
     connectionString: url,
     max: isLocal ? 10 : 5,

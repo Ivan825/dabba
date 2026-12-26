@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Whole-turn tests for "which dish?" and "the second one"** (`tests/integration/genie-which-dish.test.ts`). A fake model deliberately adds the wrong dish after two were offered. Code refuses a bare "yes" (asks which) and a mismatched "the second one" (names the right dish), and lets the right one through.
 - **/evals shows the code-only evidence** next to the model evals:
   - the oracle (read from its results file);
   - the 3,000-conversation eval;

@@ -25,3 +25,27 @@ describe("a food no menu has is said plainly, never swapped", () => {
     expect(r.applied?.read_as ?? {}).toEqual({});
   });
 });
+
+describe("regional spellings and typos find the dish, with the guess stated", () => {
+  it.each([["pav bahji", "Mumbai", /Pav Bhaji/], ["chikan biryani", "Hyderabad", /Chicken Biryani/], ["dosai", "Bengaluru", /Dosa/], ["vadai", "Chennai", /Vada/], ["dahl", "Delhi", /Dal/], ["aloo prantha", "Delhi", /Aloo Paratha/], ["vada pao", "Mumbai", /Vada Pav/], ["pao bhaji", "Mumbai", /Pav Bhaji/]] as const)("%s", async (q, city, dish) => {
+    const r = await search(q, city);
+    expect(r.restaurants[0].top_dishes[0].name).toMatch(dish);
+    expect(Object.keys(r.applied?.read_as ?? {}).length).toBeGreaterThan(0);
+    expect(r.not_on_any_menu ?? []).toEqual([]);
+  });
+});
+
+describe("veg as part of the dish asked for", () => {
+  it.each([["vegetarian biryani", "Mumbai"], ["veg roll", "Bengaluru"], ["veg fried rice", "Delhi"]] as const)("%s shows only veg dishes", async (q, city) => {
+    const r = (await search(q, city)) as unknown as { restaurants: { top_dishes: { veg_type: string }[] }[] };
+    expect(r.restaurants.flatMap((x) => x.top_dishes).every((d) => d.veg_type === "veg")).toBe(true);
+  });
+});
+
+describe("a dish number no menu has", () => {
+  it("'chicken 65' is said to be on no menu, with 0 exact matches", async () => {
+    const r = await search("chicken 65", "Hyderabad");
+    expect(r.exact_matches).toBe(0);
+    expect(r.not_on_any_menu).toContain("chicken 65");
+  });
+});

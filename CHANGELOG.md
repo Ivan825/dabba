@@ -38,6 +38,15 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Regression fixed: search told Genie that dishes on the menu weren't available.** The stricter short-word rule (01:00) stopped "pav bahji", "dsoa", "dosha" and "dahl" from being corrected, and "chikan biryani", "dosai", "vadai" and "aloo prantha" were never read.
+  - A short word is again corrected for one swapped pair, one extra or missing letter, or a wrong last letter, but still never for a letter changed mid-word ("katli" stays uncorrected).
+  - Regional spellings are now aliases, reported in `read_as`: dosai/thosai, vadai, chikan/chikn, prantha/parantha, "vada pao", "pao bhaji".
+  - The typo eval is unchanged (97.8% top-1).
+- **"Veg" in a dish request now filters that search.** "Vegetarian biryani" (was "on no menu"), "veg roll" (listed Chicken Kathi Roll first) and "veg fried rice" (listed Egg Fried Rice) show only veg dishes. The profile and the chat's rules are untouched.
+- **"Chicken 65" counted every chicken dish as an exact match.** A number after a dish word is part of the name. If no menu has that name, the search says so, with 0 exact matches.
+- **Spice levels in any word order:** "level 2 spicy", "2 level spicy", "spicy (2/5)", "halka teekha" (2–3) and "not too spicy, around 3" (at most 3). Answers to "how spicy (1-5)?" may carry filler ("3 please", "around 3", "maybe 2", "2 or 3", "medium please").
+- **Whole-turn tests** for the unnamed-allergy hold ("none of these look good" keeps preview refused; naming the food lifts it) and for a per-person budget raising the dabba's cap when the headcount arrives.
+- 44 new tests; 4,309 tests pass. Conversation eval 3,000 / 0; phrase sets 100%; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A third held-out phrase set** (40 mixed requests): first run 37/40, allergies 7/7, 3 false blocks in 33.
   - Fixed: a question with "without" ("butter chicken without butter?") or "do you have / is there" sets nothing unless it names a core allergen. "My friend is allergic to peanuts but I'm not, ordering only for me" sets nothing.
   - Kept strict on purpose: "do you have egg-free cakes?" still sets egg, and the set records why.

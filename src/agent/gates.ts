@@ -177,8 +177,13 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   if (out.maxTotal == null && lastReply && ASKED_BUDGET.test(lastReply) && /^\s*(?:no\s+(?:limit|budget|cap)|any\s+(?:price|budget|amount)(?:\s+is\s+(?:fine|ok|okay))?|(?:it\s+)?doesn.?t\s+matter|koi\s+(?:limit|budget)\s+nahi|price\s+(?:doesn.?t\s+matter|is\s+no\s+issue))\s*[.!]*\s*$/i.test(text)) out.liftTotal = true;
   // "2" or "medium" answering Genie's "how spicy (1-5)?".
   if (out.minSpice == null && out.maxSpice == null && lastReply && /\bhow\s+spicy|\bspice\s+level|\bkitna\s+teekha|\b1\s*[-–to]+\s*5\b/i.test(lastReply)) {
-    const s = norm(text).trim().match(/^(?:level\s+)?([1-5])(?:\s*\/\s*5)?\s*[.!]*$|^(mild|medium|hot|spicy|very\s+spicy|extra\s+spicy)\s*[.!]*$/);
-    if (s?.[1]) {
+    const a = norm(text).trim().replace(/\b(?:please|pls|around|about|maybe|like|i\s+guess|i\s+think|probably|level|ok|okay)\b/g, " ").replace(/\s+/g, " ").trim();
+    const range = a.match(/^([1-5])\s*(?:or|to|-|–)\s*([1-5])\s*[.!]*$/);
+    const s = a.match(/^([1-5])(?:\s*(?:\/|out\s+of|\s)\s*5)?\s*[.!]*$|^(mild|medium|hot|spicy|very\s+spicy|extra\s+spicy)\s*[.!]*$/);
+    if (range) {
+      out.minSpice = Math.min(Number(range[1]), Number(range[2]));
+      out.maxSpice = Math.max(Number(range[1]), Number(range[2]));
+    } else if (s?.[1]) {
       out.maxSpice = Number(s[1]);
       if (Number(s[1]) > 1) out.minSpice = Number(s[1]);
     } else if (s?.[2]) Object.assign(out, { mild: { maxSpice: 2 }, medium: { minSpice: 2, maxSpice: 3 }, hot: { minSpice: 4 }, spicy: { minSpice: 4 }, "very spicy": { minSpice: 5 }, "extra spicy": { minSpice: 5 } }[s[2].replace(/\s+/g, " ")]);
@@ -191,6 +196,9 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   }
   return out;
 }
+
+/** An exact spice level in any word order: "spicy level 2", "level 2 spicy", "2 level spicy", "3/5 spicy", "spicy (2/5)", "spice 3", "not too spicy, around 3". */
+const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:spicy|spice)\b|\b([1-5])\s+level\s+(?:spicy|spice)\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspic(?:e|y)\s+([1-5])\s*(?:\/|\s|out\s+of)\s*5\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))|\b(?:spicy|spice|teekha)\b[^.!?]{0,20}\b(?:around|about|level|maybe)\s+([1-5])\b(?!\s*(?:rs|people|min))/;
 
 /** Limits the person stated in this message, read in code before the model sees it. */
 export function limitsFromMessage(text: string): SessionLimits {
@@ -233,16 +241,23 @@ export function limitsFromMessage(text: string): SessionLimits {
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
   const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?(?:mild(?:ly)?|slight)\s+(?:[a-z]+\s+)?(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
+  // A number on the 1–5 scale is the most exact thing said ("not too spicy, around 3" → 3).
+  const level = t.match(SPICE_LEVEL);
+  if (level) {
+    const n = Number(level.slice(1).find(Boolean));
+    out.maxSpice = n;
+    if (n > 1 && !NEGATED_SPICE.test(t) && !/\bnot\s+too\b/.test(t)) out.minSpice = n;
+  }
   // "Extra spicy please, not mild": an unnegated extra-spicy wish is the hottest, whatever else is said.
-  if (/\b(?:extra|very|super|really)\s+(?:spicy|hot|teekha|fiery)\b/.test(t) && !NOT_EXTRA_SPICY.test(t) && !NEGATED_SPICE.test(t)) out.minSpice = 5;
+  else if (/\b(?:extra|very|super|really)\s+(?:spicy|hot|teekha|fiery)\b/.test(t) && !NOT_EXTRA_SPICY.test(t) && !NEGATED_SPICE.test(t)) out.minSpice = 5;
   else if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|(?<!the\s)\bspicier\b(?!\s+the\s+better)/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
   // "Extra spicy please, not mild": the extra-spicy wish wins over the "not mild" floor.
   else if (filters.min_spice === 5) out.minSpice = 5;
   // "Spicy level 2", "3/5 spicy", "spice 3": an exact level on the 1–5 scale.
-  else if (/\bspic(?:e|y)\s+level\s+([1-5])\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))/.test(t)) {
-    const m = t.match(/\bspic(?:e|y)\s+level\s+([1-5])\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspice\s+([1-5])\b/)!;
-    const n = Number(m[1] ?? m[2] ?? m[3]);
+  else if (SPICE_LEVEL.test(t)) {
+    const m = t.match(SPICE_LEVEL)!;
+    const n = Number(m.slice(1).find(Boolean));
     out.maxSpice = n;
     if (n > 1) out.minSpice = n;
   }
@@ -269,7 +284,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   else if (filters.max_spice != null && filters.max_spice <= 3) {
     out.maxSpice = filters.max_spice;
     // "Medium spicy", "a little spicy": some heat, so not the mildest either.
-    if (filters.max_spice === 3 && /\b(?:medium|slightly|a\s+bit|a\s+little|thoda)\b/.test(t)) out.minSpice = 2;
+    if (filters.max_spice === 3 && /\b(?:medium|slightly|a\s+bit|a\s+little|thoda|halka|halki|halke)\b/.test(t)) out.minSpice = 2;
   }
   else if (filters.min_spice != null) out.minSpice = filters.min_spice;
   return out;

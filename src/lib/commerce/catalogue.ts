@@ -777,7 +777,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\bmildly\s+(?:spicy|hot)\b/, () => {
     filters.max_spice ??= 2;
   });
-  take(/\bmedium(?:[- ](?:spicy|spice|hot|heat)|\s+spice\s+level)\b|\b(?:slightly|a\s+bit|a\s+little|little|thoda)\s+(?:spicy|hot|teekha)\b/, () => {
+  take(/\bmedium(?:[- ](?:spicy|spice|hot|heat)|\s+spice\s+level)\b|\b(?:slightly|a\s+bit|a\s+little|little|thoda|halka|halki|halke)\s+(?:spicy|hot|teekha|teekhi|tikha)\b/, () => {
     filters.max_spice ??= 3;
   });
   take(/\b(?:less|not too|not very|not|non)[ -]spicy\b|\bmild\b|\bbland\b|\bkam teekha\b|\b(?:can.?t|cannot|can not|don.?t|do not|never|won.?t|unable to)\s+(?:eat|handle|take|have|do|tolerate|stand|want|like|need|prefer|enjoy)\s+(?:any(?:thing)?\s+|very\s+|too\s+|much\s+)?(?:spicy|spice|teekha|tikha|hot|chilli|chili)(?:\s+(?:food|stuff|things))?\b/, () => {
@@ -1060,6 +1060,9 @@ const HINGLISH_DISH_MAP: Record<string, string> = {
   "murgh makhani": "butter chicken", "murg makhani": "butter chicken", "ras malai": "rasmalai", "gulab jaman": "gulab jamun",
   anda: "egg", ande: "egg", anday: "egg", murgh: "chicken", murg: "chicken", gosht: "mutton", ghosht: "mutton", machli: "fish", machhli: "fish", macchi: "fish", machchi: "fish",
   jhinga: "prawn", jheenga: "prawn", chawal: "rice", chaawal: "rice", pulav: "pulao", pulaav: "pulao", subzi: "sabzi", sabji: "sabzi",
+  // Regional and common spellings of dishes on the menus.
+  chikan: "chicken", chikn: "chicken", chiken: "chicken", dosai: "dosa", dosha: "dosa", thosai: "dosa", vadai: "vada", wada: "vada",
+  prantha: "paratha", parantha: "paratha", paranta: "paratha", "vada pao": "vada pav", "pao bhaji": "pav bhaji", vegetarian: "veg", veggie: "veg",
 };
 const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
 
@@ -1087,9 +1090,12 @@ export function correctWord(token: string, vocab: Set<string>): string | null {
   // Five letters or fewer: an exact skeleton, or a letter left out ("masla" → masala); never a letter
   // swapped ("katli" is not kathi).
   if (t.length <= 5) {
-    let i = 0;
-    for (const c of best) if (c === t[i]) i++;
-    return i === t.length && best.length - t.length === 1 ? best : null;
+    if (raw !== 1) return null;
+    const sorted = (x: string) => [...x].sort().join("");
+    const lengthOff = Math.abs(best.length - t.length) === 1;
+    const swapped = best.length === t.length && sorted(best) === sorted(t);
+    const lastLetter = best.length === t.length && best.slice(0, -1) === t.slice(0, -1);
+    return lengthOff || swapped || lastLetter ? best : null;
   }
   return t[0] === best[0] && 1 - raw / Math.max(t.length, best.length) >= 0.8 ? best : null;
 }
@@ -1324,11 +1330,20 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     if ((t.length >= 4 || NOT_ON_TWIGGY.has(t)) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
     return [];
   });
+  // "Chicken 65": a number after a dish word is part of a dish's name. If no menu has that name, say so,
+  // instead of counting every chicken dish as what was asked for.
+  for (const m of (query ?? "").toLowerCase().matchAll(/\b([a-z]{3,})\s+(\d{2,3})\b(?!\s*(?:rs|rupees?|₹|min|mins|minutes|km|people|log|plates?|pieces?))/g)) {
+    const named = `${m[1]} ${m[2]}`;
+    if (![...cat.dishes.values()].some((d) => d.name.toLowerCase().includes(named))) notOnAnyMenu.push(named);
+  }
   const city = normaliseCity(f.city) ?? normaliseCity(user.address.city);
   if (f.city && !normaliseCity(f.city)) {
     throw new CommerceError("INVALID_INPUT", `Twiggy does not deliver in ${f.city}.`, "Twiggy delivers in Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune.");
   }
-  const diet = effectiveDiet(user.diet, f.diet, f.veg_only);
+  // "Veg roll", "vegetarian biryani", "pure veg thali": the dish asked for is veg, so this search shows veg only
+  // (the person's profile and the chat's rules are untouched).
+  const vegDish = /\b(?:pure\s+)?(?:veg|vegetarian|veggie)\b(?!\s*(?:\/|or|and|ya)\s*non)/i.test(query ?? "") && !/\bnon[- ]?veg/i.test(query ?? "");
+  const diet = effectiveDiet(user.diet, f.diet, f.veg_only || vegDish);
   const avoid = normaliseAllergens([...user.allergens, ...(f.avoid_allergens ?? [])]);
   const profile: Profile = { diet, allergens: avoid };
   const cuisine = f.cuisine?.trim().toLowerCase();
@@ -1547,9 +1562,11 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const dishWords = dishNameWords(cat);
   const askedDishWords = qTokens.filter((q) => dishWords.has(stem(q)));
   const askedFor = [...askedDishWords, ...notOnAnyMenu];
+  // "Veg" is applied as a filter ("veg fried rice" shows only veg dishes), so it isn't a word the dish name must have.
+  const mustHave = askedDishWords.filter((q) => !(vegDish && /^veg/.test(q)));
   const exactMatches = notOnAnyMenu.length
     ? 0
-    : results.reduce((n, res) => n + res.dishes.filter((d) => askedDishWords.every((q) => hits([q], tokens(d.name).map(stem)))).length, 0);
+    : results.reduce((n, res) => n + res.dishes.filter((d) => mustHave.every((q) => hits([q], tokens(d.name).map(stem)))).length, 0);
   const substituteNote =
     askedFor.length && exactMatches === 0 && results.length > 0
       ? ` No dish here is "${askedFor.join(" ")}"${notOnAnyMenu.length ? ` (${notOnAnyMenu.map((w) => `"${w}"`).join(", ")} is on no menu in ${city})` : ""}; these only share some words with it. If the person named a dish, say plainly that it isn't available before offering one of these, and never add one as if it were what they asked for.`

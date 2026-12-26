@@ -29,6 +29,9 @@ const VARIANTS: [string, string][] = [
   ["panner tikka", "Paneer Tikka"], ["biriyani", "Biryani"], ["chiken biryani", "Chicken Biryani"], ["masla dosa", "Masala Dosa"],
   ["gulab jamoon", "Gulab Jamun"], ["idly sambar", "Idli Sambar"], ["daal makhni", "Dal Makhani"], ["chole bature", "Chole Bhature"],
   ["pav bhaaji", "Pav Bhaji"], ["vada paav", "Vada Pav"], ["rasmalayi", "Rasmalai"], ["schezwan noodels", "Schezwan"],
+  // Regional spellings, short-word typos and Hindi names (27 Dec).
+  ["pav bahji", "Pav Bhaji"], ["dosai", "Dosa"], ["masala dosai", "Masala Dosa"], ["vadai", "Vada"], ["chikan biryani", "Chicken Biryani"], ["dahl makhani", "Dal Makhani"],
+  ["aloo prantha", "Aloo Paratha"], ["vada pao", "Vada Pav"], ["pao bhaji", "Pav Bhaji"], ["anda biryani", "Egg Biryani"], ["gosht biryani", "Mutton Biryani"], ["ras malai", "Rasmalai"],
 ];
 
 async function main() {

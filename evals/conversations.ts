@@ -81,6 +81,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "dinner for two", "is that under 300?",
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
+  "one of the chicken guys isn't coming", "2 more friends are joining", "same for me", "the restaurant isn't coming up",
   "without egg is ok, thanks", "we are 4, 2 don't eat meat", "two are veg, two non-veg", "mild is boring", "the second one", "one more", "paneer but not butter masala",
 ].map((text) => fixed({ text }));
 

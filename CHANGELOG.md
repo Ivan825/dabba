@@ -15,6 +15,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **People joining or leaving a group order changed nothing.**
+  - "One of the chicken guys isn't coming", "Rahul can't make it", "two of them aren't coming" and "one less person" now lower the headcount already set. "2 more friends are joining", "add one more person" and "my sister is joining too" raise it.
+  - Genie is told the new count. When someone leaves, it takes out their plate (asking first if it isn't clear which). When someone joins, it asks what they'd like and about allergies before adding.
+  - Someone leaving now counts as a reason to remove a plate.
+  - "I'm not coming", "the restaurant isn't coming up" and "the otp isn't coming" change nothing.
+- **"Same for me", "same as him", "I'll have that too", "me too" and "mere liye bhi"** add exactly one more of the dish just picked.
+- 23 new tests. Conversation eval 3,000 / 0, 3,945 tests pass, red team 60/60 with 3/3 legitimate flows.
 - **Regression fixed: "without egg is ok" relaxed a veg chat to eggetarian.** This came in with the 26 Dec "I eat eggs" change. A negated or asked egg ("without egg", "no egg", "egg-free", "I eat eggs? no") never relaxes now; only a plain "I eat eggs" or "eggs are fine" does.
 - **An allergy said beside a denial or as an exception was dropped.** These now set peanut and nothing else:
   - "nobody is allergic except my son, to peanuts", "no allergy to dairy, but peanuts yes", "I'm not allergic to dairy but I am to peanuts";

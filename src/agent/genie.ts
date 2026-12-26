@@ -527,6 +527,9 @@ export async function runGenieTurn(opts: {
         : "") +
       (writesHinglish(userText) ? `\nThe person wrote Hinglish in Latin letters. Reply the same way (Hinglish, Latin script, short), keeping dish names as on the menu and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
+      (saidThisTurn.peopleDelta && limits.people
+        ? `\nThe group changed: ${saidThisTurn.peopleDelta < 0 ? `${-saidThisTurn.peopleDelta} fewer` : `${saidThisTurn.peopleDelta} more`}, so it is now ${limits.people}. ${saidThisTurn.peopleDelta < 0 ? "Take out the plate(s) for whoever isn't coming; if it isn't clear which, ask before removing anything." : "Ask what the new person would like (and any allergy or diet) before adding a plate."}`
+        : "") +
       (await priceQuestionLine(actor, userText)) +
       (groupDietLine(userText)) +
       twoKitchensLine(namedRestaurants(userText, await loadCatalogue())) +

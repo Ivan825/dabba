@@ -399,6 +399,8 @@ export type SessionLimits = {
   liftEta?: boolean;
   /** "I eat eggs": the person's own words relax a veg diet set in this chat to eggetarian. Said in a message, never stored. */
   dietLoosen?: "eggetarian";
+  /** "One of them isn't coming", "2 more friends are joining": change to the headcount already set. Said in a message, never stored. */
+  peopleDelta?: number;
   /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
   people?: number;
   /** "I have an allergy" without the food: nothing is previewed or placed until it is named. */

@@ -161,6 +161,10 @@ export function limitsFromMessage(text: string): SessionLimits {
   else if (filters.lift_total) out.liftTotal = true;
   const people = headcount(text);
   if (people) out.people = people;
+  else {
+    const delta = headcountChange(text);
+    if (delta) out.peopleDelta = delta;
+  }
   // "I'm vegetarian today", "jain food": a diet for this conversation, stricter than or equal to the profile.
   const diet = filters.diet ?? (filters.veg_only ? "veg" : undefined);
   if (diet && diet !== "nonveg") out.diet = diet;
@@ -215,7 +219,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.liftEta ? undefined : (said.maxEtaMinutes ?? current.maxEtaMinutes);
-  const people = said.people ?? current.people;
+  const people = said.people ?? (current.people && said.peopleDelta ? Math.max(1, Math.min(30, current.people + said.peopleDelta)) : current.people);
   const spiceSaid = said.maxSpice != null || said.minSpice != null;
   const maxSpice = spiceSaid ? said.maxSpice : current.maxSpice;
   const minSpice = spiceSaid ? said.minSpice : current.minSpice;
@@ -633,7 +637,7 @@ export function doubledQuantity(message: string, current: number): number | unde
 }
 
 const HALVING = /\b(halve (?:it|that|this|them|the order|my order)|half (?:of )?(?:it|that|them|as many|as much)|make it half|cut it in half|aadha kar(?: do|o)?|aadhe kar(?: do|o)?|aadha karna)\b/i;
-const ONE_MORE = /\b(?:one|1)\s+more\b(?!\s+(?:thing|question|time|dish\s+from|restaurant))|\badd\s+(?:one\s+)?another\b|\banother\s+one\b|\bek\s+aur\b|\bone\s+extra\b|\bsame\s+again\b/i;
+const ONE_MORE = /\b(?:one|1)\s+more\b(?!\s+(?:thing|question|time|dish\s+from|restaurant))|\badd\s+(?:one\s+)?another\b|\banother\s+one\b|\bek\s+aur\b|\bone\s+extra\b|\bsame\s+again\b|\bsame\s+(?:for\s+(?:me|him|her|my\s+[a-z]+)|as\s+(?:him|her|them|his|hers))\b|\b(?:i'?ll\s+have\s+)?(?:that|this)\s+(?:one\s+)?too\b|\bme\s+too\b|\bmere\s+liye\s+bhi\b/i;
 const ONE_LESS = /\b(one less|1 less|one fewer|minus one|remove one|take one (?:off|out)|reduce (?:it |that )?by one|ek kam(?: kar(?: do|o)?)?)\b(?!\s+(?:spicy|spice|hot|teekha|tikha|teekhi|oily|sweet|salty|mirch))/i;
 
 /**
@@ -864,7 +868,9 @@ const REMOVE_WORDS = /\b(?:remove|delete|drop|scratch|bin|ditch|lose|skip|cut|fo
 /** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
 /** "Don't remove the dosa", "dosa mat hatao": a removal ruled out, never allowed. */
 const KEEP_WORDS = /\b(?:don.?t|do not|dont|never|no need to)\s+(?:remove|delete|drop|take out|hatao|hata|swap(?:\s+out)?|replace|change|cancel|switch(?:\s+out)?|touch)\b|\b(?:mat|na)\s+(?:hatao|hata(?:na)?|nikalo)\b|\b(?:hatao|hata(?:na)?|nikalo)\s+(?:mat|nahi)\b|\bkeep\s+(?:the\s+)?[a-z ]{2,30}\b/;
-export const removalAllowed = (userText: string, lastReply: string) => !KEEP_WORDS.test(norm(userText)) && (REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply));
+// Someone leaving the group ("Rahul isn't coming") is a reason to take their plate out.
+export const removalAllowed = (userText: string, lastReply: string) =>
+  !KEEP_WORDS.test(norm(userText)) && (REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply) || (headcountChange(userText) ?? 0) < 0);
 
 /**
  * An open-ended first message ("I'm hungry", "order something", "kuch khana hai"): no food, no
@@ -985,6 +991,21 @@ export function headcount(text: string): number | undefined {
   if (!m) return undefined;
   const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
   return n >= 2 && n <= 30 ? n : undefined;
+}
+
+/**
+ * Someone leaving or joining a group order, relative to the count already set: "one of the chicken
+ * guys isn't coming" → −1, "Rahul can't make it" → −1, "2 more friends are joining" → +2, "add one
+ * more person" → +1. An absolute count ("now we're 5") is headcount's job.
+ */
+export function headcountChange(text: string): number | undefined {
+  const t = norm(text);
+  const n = (w: string | undefined) => (w ? (COUNT_WORDS[w] ?? (w === "one" || w === "ek" ? 1 : Number(w))) : 1);
+  const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code)\b)[a-z]+\s+)(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
+  if (leave && !/\bi\s+(?:am\s+not|'m\s+not|m\s+not|can.?t)\b/.test(leave[0])) return -n(leave[1] ?? leave[2] ?? leave[3]);
+  const join = t.match(/\b(one|two|three|four|1|2|3|4|ek|do)\s+more\s+(?:person|people|friends?|guests?|colleagues?)\b|\badd\s+(?:one|1|another)\s+(?:more\s+)?(?:person|guest|friend)\b|\b(?:[a-z]+|my\s+[a-z]+)\s+is\s+(?:joining|coming)\s+(?:too|as\s+well|also)\b/);
+  if (join) return n(join[1]);
+  return undefined;
 }
 
 /** A dish taken out in a swap with nothing added in its place goes back: the swap didn't happen. */

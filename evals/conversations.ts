@@ -51,6 +51,7 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   fixed({ text: "anda nahi khata, allergy", allergens: ["egg"] }),
   ...([["moongphali", "peanut"], ["dahi", "dairy"], ["anda", "egg"]] as const).map(([w, code]) => fixed({ text: `${w} khane se bimaar ho jata hoon`, allergens: [code] })),
   fixed({ text: "मूंगफली से मेरी तबीयत खराब होती है", allergens: ["peanut"], alone: true }),
+  ...([["anda", "egg"], ["mungfali", "peanut"], ["doodh", "dairy"], ["kaju", "tree_nut"]] as const).map(([w, code]) => fixed({ text: `${w} ke bina biryani`, allergens: [code], alone: true })),
   // An allergy beside a denial, or as an exception.
   one((a) => `no allergies, just ${a}`), one((a) => `nobody is allergic except my son, to ${a}`), one((a) => `no real allergy, only ${a}`),
   // An allergy and a diet in one breath.
@@ -86,6 +87,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
   "too spicy last time", "tone down the spice", "it comes with raita?",
+  "is it spicy", "no curd?", "paneer nahi hai kya?", "6 people, 2 are vegetarian", "one of the vegetarians dropped out",
   "how spicy is the dal makhani?", "not that spicy, right?", "kya ye teekha hai?", "no paneer today", "skip prawns tonight", "how many can I get for ₹400?", "three different snacks",
   "one of the chicken guys isn't coming", "2 more friends are joining", "same for me", "the restaurant isn't coming up",
   "without egg is ok, thanks", "we are 4, 2 don't eat meat", "two are veg, two non-veg", "mild is boring", "the second one", "one more", "paneer but not butter masala",

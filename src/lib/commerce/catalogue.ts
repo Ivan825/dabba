@@ -460,8 +460,12 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     }
     return any;
   });
-  take(new RegExp(String.raw`\b(${ITEM}(?:\s+(?:and|or|aur|ya|&)\s+${ITEM})+)\s+(?:nahi|nahin|mat)\b`, "g"), (m) => {
-    const got = splitList(m[1]).flatMap((w) => asAllergens(w, false));
+  take(new RegExp(String.raw`\b(${ITEM}(?:(?:\s*,\s*(?:(?:and|or|aur|ya)\s+)?|\s+(?:and|or|aur|ya|&)\s+)${ITEM})+)\s+(?:nahi|nahin|mat)\b`, "g"), (m) => {
+    const items = splitList(m[1]);
+    // The word just before "nahi" must itself be a food to avoid: "paneer, zyada teekha nahi" is a
+    // dish and a spice wish, not a paneer allergy.
+    if (!asAllergens(items[items.length - 1], false).length) return false;
+    const got = items.flatMap((w) => asAllergens(w, false));
     allergens.push(...got);
     return got.length > 0;
   });
@@ -523,6 +527,10 @@ export function stripSpiceQuestions(text: string): string {
   return text
     .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? " " : clause))
     .replace(/\bhow\s+(?:spicy|hot|mild)\s+(?:is|are)\b[^.!?\n]*/gi, " ")
+    .replace(/\bhow\s+(?:spicy|hot|mild)\s*$/gi, " ")
+    // A clause that opens like a question ("is it spicy", "is the biryani hot", "does it have chilli")
+    // asks, even without a question mark, unless it also makes a request.
+    .replace(/(?:^|[.,;!]\s*)(?:is|isn.?t|are|aren.?t|does|doesn.?t|do|will|would)\s+(?:it|this|that|these|those|they|the\s+[a-z]+(?:\s+[a-z]+){0,2})\b[^.!?,;\n]{0,30}?\b(?:spicy|hot|mild|teekha|bland|chilli|chili)\b[^.!?,;\n]*/gi, (clause) => (ASK.test(clause) ? clause : " "))
     .replace(/\bkya\b[^.!?\n]{0,40}?\b(?:teekha|tikha|teekhi|spicy|mild)\s+(?:hai|h|he|hain)\b/gi, " ");
 }
 
@@ -589,7 +597,14 @@ export function readPriceCap(input: string): { max: number; text: string; correc
 
 export function interpretQuery(query: string | undefined, f: SearchFilters): { tokens: string[]; filters: SearchFilters; boostHealthy: boolean; exclude: string[] } {
   const filters = { ...f };
-  let text = stripSpiceQuestions(normaliseIndic(query ?? ""));
+  let text = stripSpiceQuestions(normaliseIndic(query ?? ""))
+    // "No curd?", "is there no paneer?", "paneer nahi hai kya?": asking whether something is there, not an allergy.
+    // The core allergen words stay strict even as a question ("no peanuts?"): a missed allergy costs more than a hidden dish.
+    .replace(/[^.!?\n]*\?/g, (clause) => (/\b(?:no|nahi|nahin|not)\b/.test(clause) && !/\b(?:allerg\w*|intoleran\w*|can.?t\s+(?:have|eat)|avoid|react\w*|peanuts?|nuts?|groundnuts?|moong\s?ph?al[ia]|gluten|wheat|dairy|milk|doodh|soy|soya|sesame|til|shellfish|prawns?|shrimp|eggs?|anda|fish|cashews?|kaju|almonds?|badam)\b/.test(clause) && clause.trim().split(/\s+/).length <= 7 ? " " : clause))
+    .replace(/\b[a-z]+\s+(?:nahi|nahin)\s+(?:hai|h|he)\s+kya\b/g, " ")
+    // Hindi "X ke bina Y" ("anda ke bina biryani": biryani without egg) and "bina X ke": X is what to leave out.
+    .replace(/\b((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\s+bina\b/g, " . without $1 . ")
+    .replace(/\bbina\s+((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\b/g, " . without $1 . ");
   // "No paneer today", "skip prawns tonight", "no egg this time": a preference for this meal, so the
   // dish is left out of results without calling it an allergy. "Allergic", "can't have" still are.
   const forNow: string[] = [];
@@ -763,10 +778,11 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     const additive = /\b(?:and|also|plus|aur|bhi)\s+(?:something|anything|kuch)\b|\bsomething\s+for\b/;
     // "We are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is
     // jain": one member of a group, so their plate's rule.
-    const member = new RegExp(String.raw`\b(?:one|two|ek|1|2)\s+(?:of\s+(?:us|them|the\s+\w+)\s+)?(?:is\s+|are\s+|being\s+)?(?:a\s+|pure\s+|strict\s+)?(veg(?:etarian)?|vegan|jain)\b(?!\s+(?:and|aur|,)?\s*${COUNT}\s+non)(?!\s+(?:biryani|thali|pulao|roll|burger|momos?|noodles|fried\s+rice|manchurian|sandwich|meal|combo))`, "g");
-    const groupTalk = /\b(?:we\s+are|we'?re|table\s+for|party\s+of|team\s+of|group\s+of|family\s+of|colleagues|friends|guests|for\s+me\s+and|of\s+(?:us|them)|for\s+\d+|for\s+(?:two|three|four|five|six))\b/;
+    const member = new RegExp(String.raw`\b(?:${COUNT}|five|six|seven|\d)\s+(?:of\s+(?:us|them|the\s+\w+)\s+)?(?:is\s+|are\s+|being\s+)?(?:a\s+|pure\s+|strict\s+)?(veg(?:etarian)?s?|vegans?|jains?)\b(?!\s+(?:and|aur|,)?\s*${COUNT}\s+non)(?!\s+(?:biryani|thali|pulao|roll|burger|momos?|noodles|fried\s+rice|manchurian|sandwich|meal|combo))`, "g");
+    const groupTalk = /\b(?:we\s+are|we'?re|table\s+for|party\s+of|team\s+of|group\s+of|family\s+of|colleagues|friends|guests|for\s+me\s+and|of\s+(?:us|them)|for\s+\d+|for\s+(?:two|three|four|five|six|seven|eight|nine|ten)|\d+\s+(?:people|persons|ppl|of\s+us)|vegetarians|vegans)\b/;
     if (groupTalk.test(text)) {
-      text = text.replace(member, (_m, d: string) => {
+      text = text.replace(member, (_m, d0: string) => {
+        const d = d0.replace(/s$/, "");
         parts.push(dietOf(d));
         return " ";
       });

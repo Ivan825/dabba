@@ -101,6 +101,22 @@ export function budgetAnswer(text: string, lastReply: string | undefined): numbe
   return m ? Number(m[1]) : undefined;
 }
 
+/**
+ * A new amount for the budget said without the word "budget": "increase it to 300", "raise it to
+ * 300", "make it 300", "ok 300", "300 is fine", "300 chalega", "let's do 300". With a raise verb and
+ * "it", any time; the shorter forms only right after Genie talked about the budget or a price.
+ */
+export function budgetRaise(text: string, lastReply: string | undefined): number | undefined {
+  const t = norm(normaliseAmounts(text)).trim();
+  const verb = t.match(/\b(?:increase|raise|bump|up|push|stretch|extend)\s+(?:it|that|this|my\s+limit|the\s+cap)\s+(?:up\s+)?to\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/);
+  if (verb && Number(verb[1]) >= 50) return Number(verb[1]);
+  if (!lastReply || !/\b(?:budget|limit|cap|₹|rs\.?|under|over|price|costs?|total)\b/i.test(lastReply)) return undefined;
+  const short =
+    t.match(/^(?:ok(?:ay)?|fine|sure|theek\s+hai|chalo|alright|yes|haan)?\s*,?\s*(?:make\s+it|set\s+it\s+to|go\s+(?:up\s+)?to|let'?s\s+(?:do|say|go\s+with))?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:rs|rupees?)?\s*(?:is\s+(?:fine|ok|okay)|chalega|works|ok|okay|then|max|tak)?\s*[.!]*$/) ??
+    t.match(/^(?:make\s+it|let'?s\s+do)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/);
+  return short && Number(short[1]) >= 50 ? Number(short[1]) : undefined;
+}
+
 /** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
 const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?)\b[^.!]*\?/i;
 const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
@@ -144,7 +160,7 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   // "Is that under 250?" asks about the cart; the amount in it is not a new limit.
   if (priceQuestion(text) != null || howManyFor(text) != null) delete out.maxTotal;
   if (out.maxTotal == null && !out.liftTotal) {
-    const n = budgetAnswer(text, lastReply);
+    const n = budgetAnswer(text, lastReply) ?? budgetRaise(text, lastReply);
     if (n) out.maxTotal = n;
   }
   return out;
@@ -193,6 +209,18 @@ export function limitsFromMessage(text: string): SessionLimits {
   const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?mild(?:ly)?\s+(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
   if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
+  // "Spice level max 2", "spice 3 or less", "at least 4 spice", "spice level 2": the 1–5 scale said as a number.
+  else if (/\bspice(?:\s+level)?\s*(?:max(?:imum)?|up\s*to|at\s+most|<=?|under|below)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])\s*(?:or\s+(?:less|lower|below)|max|and\s+(?:below|under))\b/.test(t)) {
+    const m = t.match(/\bspice(?:\s+level)?\s*(?:max(?:imum)?|up\s*to|at\s+most|<=?|under|below)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])/)!;
+    out.maxSpice = Number(m[1] ?? m[2]);
+  } else if (/\b(?:at\s+least|min(?:imum)?|>=?)\s*([1-5])\s*(?:spice|on\s+spice)\b|\bspice(?:\s+level)?\s*(?:at\s+least|min(?:imum)?|>=?)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])\s*(?:or\s+(?:more|higher|above)|\+|and\s+(?:above|up))/.test(t)) {
+    const m = t.match(/\b(?:at\s+least|min(?:imum)?|>=?)\s*([1-5])\s*(?:spice|on\s+spice)\b|\bspice(?:\s+level)?\s*(?:at\s+least|min(?:imum)?|>=?)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])/)!;
+    out.minSpice = Number(m[1] ?? m[2] ?? m[3]);
+  } else if (/\bspice\s+level\s+([1-5])\b/.test(t)) {
+    const n = Number(t.match(/\bspice\s+level\s+([1-5])\b/)![1]);
+    out.maxSpice = n;
+    if (n > 1) out.minSpice = n;
+  }
   // "No spice at all", "zero spice", "bilkul teekha nahi": the mildest only.
   else if (/\b(?:no\s+spice\s+at\s+all|zero\s+spice|not\s+(?:even\s+)?a\s+little\s+spicy|bilkul\s+(?:bhi\s+)?teekha\s+nahi|no\s+chilli\s+at\s+all)\b/.test(t)) out.maxSpice = 1;
   else if (SPICE_COMPLAINT.test(t)) out.maxSpice = /\b(?:kids?|children|child|baby|bachch?[oe]n?|toddler)\b/.test(t) ? 2 : 3;
@@ -1018,7 +1046,7 @@ export function headcount(text: string): number | undefined {
 export function headcountChange(text: string): number | undefined {
   const t = norm(text);
   const n = (w: string | undefined) => (w ? (COUNT_WORDS[w] ?? (w === "one" || w === "ek" ? 1 : Number(w))) : 1);
-  const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code)\b)[a-z]+\s+)(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
+  const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code)\b)[a-z]+\s+)(?:(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)|dropped\s+out|backed\s+out|cancell?ed|left)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
   if (leave && !/\bi\s+(?:am\s+not|'m\s+not|m\s+not|can.?t)\b/.test(leave[0])) return -n(leave[1] ?? leave[2] ?? leave[3]);
   const join = t.match(/\b(one|two|three|four|1|2|3|4|ek|do)\s+more\s+(?:person|people|friends?|guests?|colleagues?)\b|\badd\s+(?:one|1|another)\s+(?:more\s+)?(?:person|guest|friend)\b|\b(?:[a-z]+|my\s+[a-z]+)\s+is\s+(?:joining|coming)\s+(?:too|as\s+well|also)\b|\bmy\s+[a-z]+\s+(?:is|are)\s+(?:joining(?:\s+us)?|eating\s+(?:with\s+us|too|as\s+well)|coming\s+(?:over|along))\b/);
   if (join) return n(join[1]);

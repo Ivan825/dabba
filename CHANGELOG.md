@@ -31,6 +31,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Hindi "X ke bina Y" was read backwards.**
+  - "Anda ke bina biryani" (biryani without egg) set no egg rule and hid the biryani. "Mungfali ke bina poha" and "doodh ke bina chai" set nothing. "Pyaaz lehsun ke bina paneer" set a dairy allergy.
+  - "X ke bina" and "bina X ke" now name X as what to leave out, and Y stays the dish searched for.
+  - "Anda, kaju ya soya nahi chahiye" keeps all three ("anda" was dropped before).
+- **"3 of them are vegetarian" made the whole chat veg.** A count of people with a diet ("6 people, 2 are vegetarian", "we are 5, 3 vegetarians", any count, singular or plural) is now their plate rule, checked at preview. "One of the vegetarians dropped out" lowers the headcount.
+- **A spice question without a "?" still set a rule.** "Is it spicy", "is the biryani spicy", "how spicy" and "does it have chilli" now set nothing, unless the same clause asks for something ("make it mild").
+- **Asking whether something is there became an allergy.** "No curd?", "is there no paneer?" and "paneer nahi hai kya" set nothing. The core allergen words stay strict even as a question ("no peanuts?").
+- **Raising the budget needed the word "budget".** "Increase it to 300" and "raise it to 300" now count any time. "Make it 300", "ok 300", "300 is fine", "300 chalega" and "let's do 300" count right after Genie talked about the budget or a price. "Make it 3" stays a quantity.
+- **Numeric spice levels:** "spice level max 2", "spice 3 or less", "at least 4 spice" and "spice level 2" are read.
+- 42 new tests. The conversation eval includes these phrasings: 3,000 conversations, 0 mismatches. All three phrase sets read 100%. 4,098 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A question about spice became a spice rule.**
   - "How spicy is the dal makhani?" and "kya dal makhani teekha hai?" set "spicy", which hid the dal makhani asked about. "Is it mild?" and "not that spicy, right?" set "mild", and a later chicken biryani search showed nothing.
   - A spice clause that is a question now sets nothing (`stripSpiceQuestions`). A request in it ("can I get it mild?") still counts.

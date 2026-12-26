@@ -37,6 +37,10 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **A third held-out phrase set** (40 mixed requests): first run 37/40, allergies 7/7, 3 false blocks in 33.
+  - Fixed: a question with "without" ("butter chicken without butter?") or "do you have / is there" sets nothing unless it names a core allergen. "My friend is allergic to peanuts but I'm not, ordering only for me" sets nothing.
+  - Kept strict on purpose: "do you have egg-free cakes?" still sets egg, and the set records why.
+  - All five phrase sets run in CI.
 - **Search still swapped some Indian foods for unrelated dishes.** "Kheer" became jeera rice, "falooda" quinoa salad, "ladoo" medu vada, "dahi" dal, "chana masala" chaat masala, "curd rice" curry rice and "kaju katli" kathi roll.
   - Instead of a longer list, a guess must now look like the word typed: the same consonant skeleton, or the same first letter and at least 80% of the letters.
   - A five-letter word is only corrected for a missing letter ("masla" → masala), never a swapped one.

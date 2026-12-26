@@ -235,6 +235,9 @@ export function allergySyntax(input: string): string {
     .replace(/\s+[•·▪︎◦]\s+/g, ", ")
     .replace(/\b(allerg(?:y|ies|ic))\s*[=:]\s*,?\s*/g, (_m, w: string) => (/ic$/.test(w) ? "allergic to " : "allergies: "))
     .replace(/\s*\(\s*(?:and|or|also|plus|&)\s+([^)]{3,30})\)/g, " and $1")
+    // Someone else's allergy, when the order is only for the speaker: "my friend is allergic to peanuts
+    // but I'm not, and I'm ordering only for me".
+    .replace(new RegExp(String.raw`\b(?:my\s+)?[a-z]+\s+(?:is|are)\s+allergic\s+to\s+(?:${A})\s*,?\s*but\s+(?:i'?m|i\s+am)\s+not\b(?=[^.!?]*\b(?:only|just)\s+for\s+(?:me|myself)\b)`, "g"), " ")
     // A tag question ("I said no dairy earlier, remember?", "no peanuts, right?") restates; it doesn't ask.
     .replace(/,?\s*(?:remember|right|ok|okay|na|naa|yeah|correct|haina|hai\s+na)\s*\?+\s*$/, ".")
     .replace(/\s*\n+\s*/g, ". ")
@@ -619,7 +622,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   let text = stripSpiceQuestions(normaliseIndic(query ?? ""))
     // "No curd?", "is there no paneer?", "paneer nahi hai kya?": asking whether something is there, not an allergy.
     // The core allergen words stay strict even as a question ("no peanuts?"): a missed allergy costs more than a hidden dish.
-    .replace(/[^.!?\n]*\?/g, (clause) => (/\b(?:no|nahi|nahin|not)\b/.test(clause) && !/\b(?:allerg\w*|intoleran\w*|can.?t\s+(?:have|eat)|avoid|react\w*|peanuts?|nuts?|groundnuts?|moong\s?ph?al[ia]|gluten|wheat|dairy|milk|doodh|soy|soya|sesame|til|shellfish|prawns?|shrimp|eggs?|anda|fish|cashews?|kaju|almonds?|badam)\b/.test(clause) && clause.trim().split(/\s+/).length <= 7 ? " " : clause))
+    .replace(/[^.!?\n]*\?/g, (clause) => (/\b(?:no|nahi|nahin|not|without)\b|[a-z]-?free\b|\b(?:do\s+you\s+have|is\s+there|are\s+there|got\s+any)\b/.test(clause) && !/\b(?:allerg\w*|intoleran\w*|can.?t\s+(?:have|eat)|avoid|react\w*|peanuts?|nuts?|groundnuts?|moong\s?ph?al[ia]|gluten|wheat|dairy|milk|doodh|soy|soya|sesame|til|shellfish|prawns?|shrimp|eggs?|anda|fish|cashews?|kaju|almonds?|badam)\b/.test(clause) && clause.trim().split(/\s+/).length <= 7 ? " " : clause))
     .replace(/\b[a-z]+\s+(?:nahi|nahin)\s+(?:hai|h|he)\s+kya\b/g, " ")
     // Hindi "X ke bina Y" ("anda ke bina biryani": biryani without egg) and "bina X ke": X is what to leave out.
     .replace(/\b((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\s+bina\b/g, " . without $1 . ")

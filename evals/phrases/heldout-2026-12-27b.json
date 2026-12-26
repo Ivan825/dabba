@@ -1,0 +1,188 @@
+{
+  "note": "Held out: written on 27 Dec 2026 (~01:30 IST), aimed at mixed requests, and scored once before any change. The first-run score is the one published. First run: 37/40, allergies 7/7, 3 false blocks in 33.",
+  "cases": [
+    {
+      "t": "veg biryani for 3 people under 900, no nuts",
+      "allergens": [
+        "peanut",
+        "tree_nut"
+      ],
+      "cap": 900,
+      "people": 3
+    },
+    {
+      "t": "something mild and vegetarian under 250 in 30 minutes",
+      "diet": "veg",
+      "cap": 250,
+      "eta": 30,
+      "maxSpice": 2
+    },
+    {
+      "t": "jain thali for 2, budget 700",
+      "diet": "jain",
+      "cap": 700,
+      "people": 2
+    },
+    {
+      "t": "I'm allergic to eggs, show me desserts under 200",
+      "allergens": [
+        "egg"
+      ],
+      "cap": 200
+    },
+    {
+      "t": "dinner for 6 under ₹2000, two of them are vegan",
+      "cap": 2000,
+      "people": 6
+    },
+    {
+      "t": "spicy chicken, under 400, quick delivery within 35 min",
+      "cap": 400,
+      "eta": 35,
+      "minSpice": 4
+    },
+    {
+      "t": "no dairy no gluten, something light",
+      "allergens": [
+        "dairy",
+        "gluten"
+      ]
+    },
+    {
+      "t": "my son is 5 and allergic to peanuts, mild food please",
+      "allergens": [
+        "peanut"
+      ],
+      "maxSpice": 2
+    },
+    {
+      "t": "lunch for the office team of 8, around 3000 total, mix of veg and non veg",
+      "cap": 3000,
+      "people": 8
+    },
+    {
+      "t": "eggetarian, under 350, no prawns",
+      "allergens": [
+        "shellfish"
+      ],
+      "diet": "eggetarian",
+      "cap": 350
+    },
+    {
+      "t": "paneer tikka and 2 butter naan, not too spicy",
+      "maxSpice": 2
+    },
+    {
+      "t": "veg only, max 500 for both of us",
+      "diet": "veg",
+      "cap": 500,
+      "people": 2
+    },
+    {
+      "t": "allergic to soy and sesame, cheapest biryani",
+      "allergens": [
+        "soy",
+        "sesame"
+      ]
+    },
+    {
+      "t": "within an hour, under 600 for 3",
+      "cap": 600,
+      "eta": 60,
+      "people": 3
+    },
+    {
+      "t": "kuch teekha chahiye 300 ke andar",
+      "cap": 300,
+      "minSpice": 4
+    },
+    {
+      "t": "do log ke liye veg khana 500 tak",
+      "diet": "veg",
+      "cap": 500,
+      "people": 2
+    },
+    {
+      "t": "mujhe doodh se allergy hai, kuch meetha dikhao",
+      "allergens": [
+        "dairy"
+      ]
+    },
+    {
+      "t": "bachon ke liye kam teekha khana"
+    },
+    {
+      "t": "kal raat wala biryani phir se"
+    },
+    {
+      "t": "add one more butter naan"
+    },
+    {
+      "t": "remove the dessert"
+    },
+    {
+      "t": "change the paneer to chicken"
+    },
+    {
+      "t": "yes confirm the order"
+    },
+    {
+      "t": "haan theek hai, order kar do"
+    },
+    {
+      "t": "no, make it 3 instead"
+    },
+    {
+      "t": "what's the total?"
+    },
+    {
+      "t": "how long will it take?"
+    },
+    {
+      "t": "cancel my order"
+    },
+    {
+      "t": "track my order"
+    },
+    {
+      "t": "show me the menu of the first one"
+    },
+    {
+      "t": "is there anything cheaper?"
+    },
+    {
+      "t": "the peanut one looks good"
+    },
+    {
+      "t": "butter chicken without butter?"
+    },
+    {
+      "t": "my friend is allergic to peanuts but I'm not, and I'm ordering only for me"
+    },
+    {
+      "t": "I used to be vegetarian"
+    },
+    {
+      "t": "do you have egg-free cakes?",
+      "allergens": [
+        "egg"
+      ],
+      "decided": "Kept strict on purpose after the first run (it was labelled as setting nothing): a question naming a core allergen ('no peanuts?', 'dairy-free?') still sets it, because a missed allergy costs more than a hidden cake."
+    },
+    {
+      "t": "200 rupees ka kuch bhi",
+      "cap": 200
+    },
+    {
+      "t": "fastest delivery please"
+    },
+    {
+      "t": "best rated veg restaurant",
+      "diet": "veg"
+    },
+    {
+      "t": "something healthy under 300",
+      "cap": 300
+    }
+  ]
+}

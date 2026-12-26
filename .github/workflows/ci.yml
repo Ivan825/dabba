@@ -18,6 +18,22 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # `docker compose up --build` works from a clean checkout: the image builds, migrates, seeds and
+  # serves, and the deep health check sees the 120 restaurants and 3,000 dishes.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Health
+        run: |
+          for i in $(seq 1 90); do curl -sf "http://localhost:3000/api/health?deep=1" > health.json && break; sleep 2; done
+          cat health.json
+          grep -q '"restaurants":120' health.json
+          grep -q '"dishes":3000' health.json
+      - if: failure()
+        run: docker compose logs --tail=200
+
   test:
     runs-on: ubuntu-latest
     services:

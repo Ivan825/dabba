@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **One-command setup with Docker:** `docker compose up --build` runs Postgres, migrations, seed and the app. A CI job builds it from a clean checkout and checks the deep health (120 restaurants, 3,000 dishes).
 - **Race tests on one cart** (`tests/integration/cart-races.test.ts`). These join the existing "20 parallel place_order on one confirmation → exactly one order" test. Each passed 6 runs in a row:
   - 10 simultaneous adds with no idempotency key lose no update;
   - adds from two restaurants at once leave the cart holding one restaurant;

@@ -179,6 +179,10 @@ Plus two read-only resources (`twiggy://profile`, `twiggy://orders/recent`) and 
 
 ## Run it locally
 
+**One command, with Docker:** `docker compose up --build`, then open http://localhost:3000. Postgres, migrations and the seed are handled for you; CI builds and health-checks this on every push. Genie's chat needs a model key (`ANTHROPIC_API_KEY`, or any OpenAI-compatible `LLM_API_KEY` + `LLM_BASE_URL` + `LLM_MODEL`); everything else works without one.
+
+**Without Docker:**
+
 Needs Node 22+, pnpm and Postgres.
 
 ```bash

@@ -1,0 +1,29 @@
+# `docker compose up --build`, then open http://localhost:3000. Genie's chat needs a model key
+# (ANTHROPIC_API_KEY, or LLM_API_KEY + LLM_BASE_URL + LLM_MODEL for any OpenAI-compatible API);
+# everything else (search, cart, orders, MCP, OAuth, evals' oracle) works without one.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dabba
+      POSTGRES_PASSWORD: dabba
+      POSTGRES_DB: dabba
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dabba"]
+      interval: 3s
+      retries: 20
+    volumes: [dabba-db:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://dabba:dabba@db:5432/dabba
+      APP_URL: http://localhost:3000
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    ports: ["3000:3000"]
+volumes:
+  dabba-db:

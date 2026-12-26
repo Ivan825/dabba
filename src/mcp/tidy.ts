@@ -4,8 +4,14 @@
  * strict argument check, null values are dropped (an optional field is then simply absent; a
  * required one is still missing and still refused) and a text limit becomes a number, capped at 20.
  * Nothing is invented: no field gains a value it didn't have.
+ *
+ * Control characters (a NUL byte in an order id, say) are removed from text arguments: Postgres
+ * refuses NUL in text, which would surface as an internal error instead of "no such order".
  */
 type Msg = { method?: unknown; params?: { name?: unknown; arguments?: unknown } };
+
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+const clean = (v: unknown): unknown => (typeof v === "string" ? v.replace(CONTROL, "") : Array.isArray(v) ? v.map(clean) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v);
 
 function tidyArgs(args: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
@@ -16,7 +22,7 @@ function tidyArgs(args: Record<string, unknown>) {
       out[k] = typeof n === "number" && Number.isFinite(n) ? Math.min(20, Math.max(1, Math.round(n))) : n;
       continue;
     }
-    out[k] = v;
+    out[k] = clean(v);
   }
   return out;
 }

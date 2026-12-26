@@ -34,7 +34,7 @@ const DIET_LABEL: Record<Diet, string> = {
 };
 
 /** Words people use for each allergen, mapped to the dataset's codes. */
-const ALLERGEN_ALIASES: Record<string, string[]> = {
+export const ALLERGEN_ALIASES: Record<string, string[]> = {
   dairy: ["dairy"],
   milk: ["dairy"],
   lactose: ["dairy"],

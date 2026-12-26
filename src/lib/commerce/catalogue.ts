@@ -6,7 +6,7 @@ import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo"
 import { clockNow } from "@/lib/clock";
 import { readDeadline } from "@/lib/deadline";
 import { normaliseIndic } from "@/lib/hindi";
-import { ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, typoDistance, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGEN_ALIASES, ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, typoDistance, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
 export const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
@@ -133,6 +133,10 @@ export type SearchFilters = {
   lift_total?: boolean;
   /** Several amounts with a correction between them: the last one was taken. */
   price_corrected?: boolean;
+  /** "No rush", "koi jaldi nahi": a time limit set earlier is lifted. */
+  lift_eta?: boolean;
+  /** Diets said about part of a group ("my wife is veg", "two veg two non veg"): one plate's rule, not the chat's. */
+  group_diets?: string[];
   min_spice?: number;
   max_spice?: number;
   include_closed?: boolean;
@@ -217,6 +221,21 @@ const LABEL_QUESTION = new RegExp(
  */
 export function allergySyntax(input: string): string {
   return input
+    // An allergy, then the order, split by a line break, colon or bracket ("allergic to peanuts: lemon
+    // rice", "allergic to eggs (2 butter chicken)"): the break ends the allergy list.
+    .replace(/\s*\n+\s*/g, ", ")
+    .replace(/(allerg\w*\s+to\s+[a-z][a-z ,/&+]*?)\s*[:(]\s*/g, "$1, ")
+    // Indirect ways of ruling a food out: "keep milk away from me", "stay off dairy", "I'm off dairy",
+    // "gluten is not good for me", "doodh hazam nahi hota", "moongfali khate hi khujli", "badam wali
+    // cheez mat dena", "my son gets sick from peanuts", "one almond and I'm in hospital".
+    .replace(/\bkeep\s+([a-z]{3,15})\s+away(?:\s+from\s+(?:me|him|her|us))?\b/g, " no $1, ")
+    .replace(/\b(?:stay|staying|i'?m|i\s+am|he'?s|she'?s)\s+off\s+(?:of\s+)?([a-z]{3,15})\b/g, " no $1, ")
+    .replace(/\b([a-z]{3,15})\s+(?:is|are|s)\s+(?:not|never)\s+good\s+for\s+(?:me|him|her|us)\b|\b([a-z]{3,15})\s+(?:doesn.?t|does\s+not|don.?t)\s+suit\s+(?:me|him|her|us)\b|\b([a-z]{3,15})\s+suit\s+nahi\s+(?:karta|karti|karte)\b/g, (_m, a?: string, b?: string, c?: string) => ` no ${a ?? b ?? c}, `)
+    .replace(/\b([a-z]{3,15})\s+(?:hazam|digest|pachta)\s+(?:nahi|nahin)\b/g, " no $1, ")
+    .replace(/\b([a-z]{3,15})\s+khate\s+hi\s+(?:khujli|ulti|daane|rash|saans|gala|pet\s+dard|dikkat)\b/g, " no $1, ")
+    .replace(/\b([a-z]{3,15})\s+(?:wali|wala|wale)\s+(?:cheez|cheezein|cheeze|dish|khana)?\s*(?:mat|nahi)\s+(?:dena|do|bhejna|daalna)\b/g, " no $1, ")
+    .replace(/\b(?:gets?|got|getting|falls?|fell)\s+(?:really\s+|very\s+)?(?:sick|ill|unwell|rashes|hives)\s+(?:from|after|with|because\s+of)\s+([a-z]{3,15})\b/g, " no $1, ")
+    .replace(/\b(?:one|a\s+single|even\s+one)\s+([a-z]{3,15})\s+and\s+(?:i'?m|i\s+am|he'?s|she'?s|i\s+end\s+up)\s+(?:in\s+(?:the\s+)?)?(?:hospital|er|icu)\b/g, " no $1, ")
     // "I don't eat meat or eggs", "no meat and eggs": a vegetarian diet, not an egg allergy.
     .replace(/\b(?:i\s+)?(?:don.?t\s+eat|do\s+not\s+eat|no|without|avoid|never\s+eat|not\s+eating)\s+(?:any\s+)?(?:meat\s+(?:or|and|nor|aur)\s+eggs?|eggs?\s+(?:or|and|nor|aur)\s+meat)\b/g, " vegetarian ")
     // Allergens named inside a food: "peanut butter" is peanut (not dairy), "soy sauce/milk" soy,
@@ -263,6 +282,13 @@ export function allergySyntax(input: string): string {
     .replace(/\b([a-z]{3,15}(?:\s+(?:and|aur)\s+[a-z]{3,15})?)\s+(?:make|makes|made|give|gives|trigger|triggers|set\s+off|sets\s+off)\s+(?:my|his|her)\s+(?:throat\s+(?:close|swell|tight)|asthma|anaphylaxis|hives|eczema|airways?\s+close)\b/g, " no $1, ")
     .replace(/\b(?:hold|skip|leave out|minus)\s+the\s+/g, "no ");
 }
+
+/** Every word dabba reads as an allergen, longest first, for spotting them with no separator around. */
+const ALLERGEN_WORDS = Object.keys(ALLERGEN_ALIASES)
+  .filter((k) => /^[a-z ]{3,20}$/.test(k))
+  .sort((a, b) => b.length - a.length)
+  .map((k) => k.replace(/ /g, "\\s+"))
+  .join("|");
 
 // ─── Allergy lists ───────────────────────────────────────────────────────────
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
@@ -342,6 +368,12 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     allergens.push(...got);
     return got.length > 0;
   });
+  // No separator at all ("allergic to peanuts lemon rice"): the allergen words right after "allergic to".
+  take(new RegExp(String.raw`\ballergic\s+to\s+((?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&|aur)\s*(?:${ALLERGEN_WORDS}))*)\b`, "g"), (m) => {
+    const got = splitList(m[1]).flatMap(recognised);
+    allergens.push(...got);
+    return got.length > 0;
+  });
   // Hinglish order: "mujhe allergy hai A aur B se", "allergy hai A, B".
   take(new RegExp(String.raw`\ballerg(?:y|ies)\s+(?:hai|h|he|hain)\s+(${LIST})(?:\s+(?:se|ki|ka|ko))?${LIST_END}`, "g"), (m) => {
     const got = splitList(m[1]).flatMap((w) => asAllergens(w, true));
@@ -359,7 +391,9 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
       if (/^(?:add|get|only|but|send|give|order|bhejo|daalo|chahiye|want|make)\b/.test(w)) break;
       if (/^(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|please|pls)$/.test(w)) continue;
       const whole = asAllergens(w, false);
-      const got = whole.length ? whole : w.split(/\s+/).flatMap(recognised);
+      // "peanuts please" names peanuts; "egg biryani please" names a dish, not an egg allergy.
+      const core = w.replace(/\b(?:please|pls|plz|at all|ever|bhi|also)\b/g, " ").trim().split(/\s+/);
+      const got = whole.length ? whole : core.length === 1 ? recognised(core[0]) : [];
       if (got.length) {
         allergens.push(...got);
         any = true;
@@ -398,7 +432,13 @@ export function normaliseAmounts(input: string): string {
     // Times in words: "forty five minutes", "quarter hour", "half an hour", "aadha ghanta".
     .replace(/\b(twenty|thirty|forty|fifty|sixty)[\s-]?(five)?\s+(min|mins|minutes)\b/gi, (_m, t: string, f: string | undefined, u: string) => `${({ twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 } as Record<string, number>)[t.toLowerCase()] + (f ? 5 : 0)} ${u}`)
     .replace(/\b(?:a\s+)?quarter\s+(?:of\s+an\s+)?hour\b/gi, "15 min")
-    .replace(/\b(?:half\s+(?:an\s+)?hour|aadha\s+ghanta|adha\s+ghanta)\b/gi, "30 min")
+    .replace(/\b(?:half\s+(?:an\s+)?hour|aadha\s+ghanta|adha\s+ghanta|aadhe\s+ghante)\b/gi, "30 min")
+    .replace(/(?:आधा|आधे|\baadhe|\baadha)\s*(?:घंट[ाे]|ghante\b|ghanta\b)/g, "30 min")
+    .replace(/(?:डेढ़|डेढ)\s*घंट[ाे]/g, "90 min")
+    .replace(/\b(?:an?\s+hour\s+and\s+a\s+half|one\s+and\s+a\s+half\s+hours?|1\s+and\s+a\s+half\s+hours?|dedh\s+ghant[ae])\b/gi, "90 min")
+    .replace(/\b(\d)\s*(?:hours?|hrs?|ghante?)\s*(?:and\s+)?(\d{1,2})\s*(?:min|mins|minutes)\b/gi, (_m, h: string, m: string) => `${Number(h) * 60 + Number(m)} min`)
+    .replace(/\b(\d(?:\.\d{1,2})?)\s*(?:hours?|hrs?)\b/gi, (_m, h: string) => `${Math.round(Number(h) * 60)} min`)
+    .replace(/\b(bees|pachees|pachchees|tees|paintees|chalis|chaalis|paintalis|pachaas|pachas|saath)\s+(min|mins|minute|minutes|minat|mint)\b/gi, (_m, w: string) => `${({ bees: 20, pachees: 25, pachchees: 25, tees: 30, paintees: 35, chalis: 40, chaalis: 40, paintalis: 45, pachaas: 50, pachas: 50, saath: 60 } as Record<string, number>)[w.toLowerCase()]} min`)
     .replace(/\b(\d{1,2}(?:\.\d{1,2})?)\s*k\b(?!\s*(?:m|km|cal|g)\b)/gi, (_m, n: string) => String(Math.round(Number(n) * 1000)))
     .replace(new RegExp(String.raw`\b(${UNIT_WORDS})\s+thousand\b`, "gi"), (_m, u: string) => String(UNITS[u.toLowerCase()] * 1000))
     .replace(new RegExp(String.raw`\b(${UNIT_WORDS})\s+hundred(?:\s+(?:and\s+)?(${TEN_WORDS})(?:[\s-]+(${UNIT_WORDS}))?)?\b`, "gi"), (_m, u: string, t?: string, v?: string) =>
@@ -414,7 +454,7 @@ export function normaliseAmounts(input: string): string {
     .replace(/\b(\d{2,5})\s+(?:budget|limit)\b(?!\s+(?:is|hai|of))/gi, " budget $1 ");
 }
 
-export const NEGATED_SPICE = /\b(?:i\s+)?(?:hate|dislike|detest|avoid|don.?t\s+(?:like|enjoy|want|prefer|do)|do\s+not\s+(?:like|enjoy|want)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
+export const NEGATED_SPICE = /\b(?:no|easy\s+on\s+the|go\s+easy\s+on\s+the|without|bina)\s+(?:chilli|chili|chillies|chilies|mirchi|mirch)\b|\b(?:i\s+)?(?:hate|hates|dislike|dislikes|detest|avoid|avoids|don.?t\s+(?:like|enjoy|want|prefer|do|eat)|do\s+not\s+(?:like|enjoy|want|eat)|doesn.?t\s+(?:like|enjoy|want|eat|do|handle|take)|does\s+not\s+(?:like|enjoy|want|eat)|won.?t\s+eat|(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|likes?|wants?|can\s+handle)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
 
 // ─── Price caps ──────────────────────────────────────────────────────────────
 const NOT_MONEY = String.raw`(?!\s*(?:min|mins|minutes|m\b|metres|meters|mtrs?|km|kms|kilomet|g\b|gm|gms|grams?|kg|ml|calories|cal\b|kcal|people|persons|ppl|log|pax|plates?\b|baje|am\b|pm\b))`;
@@ -537,6 +577,20 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       filters.arrive_by = deadline.label;
     }
   }
+  // Waiting talk is not a delivery limit: "2 min ruko", "hold on 5 mins", "brb 5 min", "give me 10
+  // minutes to decide", "I ordered 30 minutes ago", "why does it say 45 minutes?".
+  text = text
+    .replace(/\b(?:ruko|ruk\s+jao|rukna|wait|hold\s+on|hang\s+on|brb|back\s+in|give\s+me|gimme|one\s+sec)\W{0,3}(?:a\s+|like\s+|about\s+)?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b(?:\s+to\s+(?:decide|think|check|ask))?/g, " ")
+    .replace(/\b\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\s+(?:ruko|rukna|ruk\s+jao|wait|ago|pehle|back|to\s+(?:decide|think|check|ask))\b/g, " ")
+    .replace(/\b(?:it\s+)?(?:says|said|shows|showing|showed)\s+(?:about\s+)?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b|\bwhy\s+(?:does|is|did)\b[^.!?]*?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b[^.!?]*\??/g, " ");
+  // "No rush", "koi jaldi nahi", "take your time": a time limit set earlier is lifted.
+  take(/\b(?:no\s+(?:rush|hurry)|not\s+in\s+a\s+(?:rush|hurry)|koi\s+jaldi\s+nahi|jaldi\s+nahi\s+hai|take\s+your\s+time|time\s+(?:doesn.?t|does\s+not)\s+matter|any\s+time\s+is\s+fine|whenever\s+is\s+fine)\b/, () => {
+    filters.lift_eta = true;
+  });
+  // "ETA under 30", "delivery under 30", "fast, under 30": minutes, not ₹30.
+  take(/\b(?:eta|delivery|deliver(?:ed)?|arrival|arrive|reach(?:es)?|delivery\s+time)\s+(?:time\s+)?(?:under|within|in|below|less\s+than|<)\s*(\d{1,3})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))|\b(?:fast|quick|jaldi)\W{1,3}(?:under|within|below)\s*(\d{2})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))/, (m) => {
+    filters.max_eta_minutes ??= Number(m[1] ?? m[2]);
+  });
   // A two-word cuisine is one thing: "south indian" must not match North Indian on "indian".
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
@@ -547,8 +601,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     filters.max_price ??= cap.max;
     if (cap.corrected) filters.price_corrected = true;
   }
-  take(/\b(?:in|within|under)?\s*(\d{1,3})\s*(?:min|mins|minutes)\b/, (m) => {
-    filters.max_eta_minutes ??= Number(m[1]);
+  take(/\b(in|within|under|before|less\s+than|max(?:imum)?)?\s*(\d{1,3})\s*-?\s*(?:min|mins|minute|minutes|minat)\b/, (m) => {
+    const n = Number(m[2]);
+    // A bare "5 min" with no "in/within" is talk, not a delivery limit; nothing arrives that fast.
+    if (m[1] || n >= 15) filters.max_eta_minutes ??= n;
   });
   // "Nothing too spicy", "not hot please", "don't make it too hot", "zyada teekha nahi", "can't handle
   // heat": mild, read before the word "spicy" can be taken as a wish for heat. "Nothing too mild": medium up.
@@ -568,6 +624,40 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:spicy|hot|teekha|tikha|teekhi|fiery|chatpata|chatpati|chatpate|masaledar)\b/, () => {
     filters.min_spice ??= 4;
   });
+  // A diet said about part of a group ("two veg and two non veg biryanis", "my wife wants something
+  // veg", "I'm veg, he wants butter chicken", "ek veg khata hai", "one of them is jain") is a rule for
+  // that person's plate, not for the whole chat: the chicken biryani asked for stays visible, and
+  // Genie is told to include a dish that fits them.
+  {
+    const COUNT = String.raw`(?:\d{1,2}|one|two|three|four|five|six|ek|do|teen|char|chaar)`;
+    const SUBJ = String.raw`(?:(?:my|our|mere|meri|his|her)\s+(?:wife|husband|son|daughter|kid|kids|child|friend|friends|mom|mum|mother|dad|father|brother|sister|colleague|boss|guest|partner|girlfriend|boyfriend|roommate|flatmate)|he|she|one\s+of\s+(?:us|them)|some\s+of\s+(?:us|them)|the\s+(?:other|rest)|others?)`;
+    const NONVEG_WORD = /\b(?:chicken|mutton|fish|prawns?|keema|kebab|kabab|meat|non[- ]?veg|lamb|egg)\b/;
+    const parts: string[] = [];
+    const dietOf = (w: string) => (/vegan/.test(w) ? "vegan" : /jain/.test(w) ? "jain" : "veg");
+    const counts = new RegExp(String.raw`\b${COUNT}\s+(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+non[- ]?veg(?:etarian)?\b|\b${COUNT}\s+non[- ]?veg(?:etarian)?\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b`, "g");
+    text = text.replace(counts, (_m, a?: string, b?: string) => {
+      parts.push(dietOf(a ?? b ?? "veg"));
+      return " ";
+    });
+    const third = new RegExp(String.raw`\b(?:something\s+|anything\s+)?(?:for\s+)?${SUBJ}(?:\s+|(?='))(?:who(?:'s|\s+is)\s+|is\s+|are\s+|'s\s+|wants?\s+(?:something\s+|a\s+|some\s+)?|needs?\s+(?:something\s+)?|will\s+have\s+(?:something\s+)?|eats\s+(?:only\s+)?)?(?:a\s+|pure\s+|strict\s+|only\s+)?(veg(?:etarian)?|vegan|jain)\b(?!\s+(?:biryani|thali|pulao|roll|burger|momos?|noodles|fried\s+rice|manchurian|sandwich))|\b${COUNT}\s+(?:log\s+|jan\s+)?(veg|jain|vegan)\s+(?:khata|khate|khati|hai|hain)\b`, "g");
+    const additive = /\b(?:and|also|plus|aur|bhi)\s+(?:something|anything|kuch)\b|\bsomething\s+for\b/;
+    const firstPersonVeg = /\b(?:i'?m|i\s+am|main|mai)\s+(?:a\s+|pure\s+)?(?:veg(?:etarian)?|vegan|jain)\b/;
+    const otherWantsNonveg = new RegExp(String.raw`\b${SUBJ}\s+(?:wants?|will\s+have|is\s+having|likes|eats|needs)\b[^.!?]*?` + NONVEG_WORD.source);
+    const mixed = NONVEG_WORD.test(text) || additive.test(text) || otherWantsNonveg.test(text);
+    if (mixed) {
+      text = text.replace(third, (_m, a?: string, b?: string) => {
+        parts.push(dietOf(a ?? b ?? "veg"));
+        return " ";
+      });
+      if (otherWantsNonveg.test(text) && firstPersonVeg.test(text)) {
+        text = text.replace(firstPersonVeg, (m) => {
+          parts.push(dietOf(m));
+          return " ";
+        });
+      }
+    }
+    if (parts.length) filters.group_diets = [...new Set([...(filters.group_diets ?? []), ...parts])];
+  }
   // "I used to be vegetarian", "is it veg?", "is this vegan": a past or a question, not a rule.
   take(/\b(?:used to be|was|were|formerly|no longer|not anymore|ex)[- ]?(?:a\s+)?(?:pure\s+)?(?:veg|vegetarian|veggie|vegan)\b|\b(?:is|are|isn.?t|aren.?t)\s+(?:it|this|that|these|those|they|the\s+[a-z]+(?:\s+[a-z]+)?)\s+(?:pure\s+)?(?:veg|vegetarian|veggie|vegan)\b/, () => {});
   // "I'm vegan", "plant-based": vegetarian with no dairy (egg is already out for veg).

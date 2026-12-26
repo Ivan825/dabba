@@ -11,7 +11,7 @@ import { compatComplete, compatConfigured } from "./openai-compat";
  * dishes (and says so); it can't make an unsafe dish appear. Off with GENIE_MODEL_READER=0.
  */
 const HEALTH_CUE =
-  /\b(?:allerg\w*|intoleran\w*|anaphyla\w*|react\w*|swell\w*|rash\w*|itch\w*|hives|throat|asthma|breath\w*|deadly|kill|die|hospital|sick|ill|ulti|vomit\w*|stomach|tummy|doctor|dr\.?|medical|health|condition|celiac|coeliac|lactose|can.?t\s+(?:eat|have|tolerate|digest|handle)|not\s+allowed|avoid|stay away|parhez|parhej|dikkat|takleef|takleef|tabiyat|mana\s+(?:kiya|hai)|band\s+(?:karwaya|kar\s+diya)|nahi\s+kha\s+sakt)\b/i;
+  /\b(?:allerg\w*|intoleran\w*|anaphyla\w*|react\w*|swell\w*|rash\w*|itch\w*|hives|throat|asthma|breath\w*|deadly|kill|die|hospital|sick|ill|ulti|vomit\w*|stomach|tummy|doctor|dr\.?|medical|health|condition|celiac|coeliac|lactose|can.?t\s+(?:eat|have|tolerate|digest|handle)|not\s+allowed|avoid|stay away|parhez|parhej|dikkat|takleef|takleef|tabiyat|mana\s+(?:kiya|hai)|band\s+(?:karwaya|kar\s+diya)|nahi\s+kha\s+sakt|away\s+from|stay\s+off|i'?m\s+off|not\s+good\s+for|suit\s+nahi|hazam|pachta|khujli|khate\s+hi|mat\s+dena|gets?\s+sick|in\s+(?:the\s+)?hospital|epipen|epi-pen)\b/i;
 
 export const sounds_like_health = (text: string) => HEALTH_CUE.test(text);
 

@@ -395,6 +395,8 @@ export type SessionLimits = {
   minSpice?: number;
   /** "Remove the ₹300 limit", "no budget limit": said in a message, never stored. */
   liftTotal?: boolean;
+  /** "No rush", "koi jaldi nahi": an earlier time limit is lifted. Said in a message, never stored. */
+  liftEta?: boolean;
   /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
   people?: number;
   /** "I have an allergy" without the food: nothing is previewed or placed until it is named. */

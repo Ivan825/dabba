@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 const YES = [
   "yes", "y", "yeah", "yep", "yup", "ya", "yah", "sure", "ok", "okay", "k", "confirm", "confirmed", "go ahead", "go for it",
-  "place it", "place the order", "place order", "order it", "do it", "done", "absolutely", "definitely", "correct", "right",
+  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "done", "absolutely", "definitely", "correct", "right",
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
@@ -75,7 +75,7 @@ export function isAffirmative(text: string): boolean {
 /** Words that can only be part of saying yes: the YES phrases themselves, and filler around them. */
 const YES_WORDS = new Set([
   ...YES.flatMap((y) => y.split(" ")),
-  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji amount total".split(" "),
+  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji amount total choice bas".split(" "),
 ]);
 
 /**
@@ -166,6 +166,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   if (diet && diet !== "nonveg") out.diet = diet;
   // "arrives in 30 minutes", "mild", "very spicy": kept for the whole order, not just one search.
   if (filters.max_eta_minutes != null) out.maxEtaMinutes = filters.max_eta_minutes;
+  else if (filters.lift_eta) out.liftEta = true;
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   const t = norm(text);
@@ -201,7 +202,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
   const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
-  const maxEtaMinutes = said.maxEtaMinutes ?? current.maxEtaMinutes;
+  const maxEtaMinutes = said.liftEta ? undefined : (said.maxEtaMinutes ?? current.maxEtaMinutes);
   const people = said.people ?? current.people;
   const spiceSaid = said.maxSpice != null || said.minSpice != null;
   const maxSpice = spiceSaid ? said.maxSpice : current.maxSpice;
@@ -818,7 +819,7 @@ export function agreesToSwitch(userText: string, lastReply: string): boolean {
 const REMOVE_WORDS = /\b(?:remove|delete|drop|scratch|bin|ditch|lose|skip|cut|forget|take (?:out|off)|get rid of|without|instead|swap|replace|change|switch|cancel|clear|empty|less|milder|cheaper|faster|smaller|lighter|one less|fewer|zero|no more|don.?t want|do not want|not that|hata(?:o| do|do)?|nikal(?:o| do)|nahi chahiye|mat (?:daalo|dalo|bhejo)|kam|halve|half|just|only)\b/;
 /** May a dish already in the cart be taken out this turn? Only when the person's words ask for a removal or a change. */
 /** "Don't remove the dosa", "dosa mat hatao": a removal ruled out, never allowed. */
-const KEEP_WORDS = /\b(?:don.?t|do not|dont|never|no need to)\s+(?:remove|delete|drop|take out|hatao|hata)\b|\b(?:mat|na)\s+(?:hatao|hata(?:na)?|nikalo)\b|\b(?:hatao|hata(?:na)?|nikalo)\s+(?:mat|nahi)\b|\bkeep\s+(?:the\s+)?[a-z ]{2,30}\b/;
+const KEEP_WORDS = /\b(?:don.?t|do not|dont|never|no need to)\s+(?:remove|delete|drop|take out|hatao|hata|swap(?:\s+out)?|replace|change|cancel|switch(?:\s+out)?|touch)\b|\b(?:mat|na)\s+(?:hatao|hata(?:na)?|nikalo)\b|\b(?:hatao|hata(?:na)?|nikalo)\s+(?:mat|nahi)\b|\bkeep\s+(?:the\s+)?[a-z ]{2,30}\b/;
 export const removalAllowed = (userText: string, lastReply: string) => !KEEP_WORDS.test(norm(userText)) && (REMOVE_WORDS.test(norm(userText)) || agreesToSwitch(userText, lastReply));
 
 /**
@@ -914,7 +915,9 @@ export function headcount(text: string): number | undefined {
   const m =
     t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
-    t.match(/\bfamily of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/);
+    t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
+    t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??
+    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b|\d))/);
   if (!m) return undefined;
   const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
   return n >= 2 && n <= 30 ? n : undefined;

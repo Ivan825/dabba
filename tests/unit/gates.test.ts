@@ -438,7 +438,6 @@ describe("words that look like a rule but aren't", () => {
     "250 grams paneer",
     "rated above 4",
     "I don't mind peanuts",
-    "no rush",
     "peanut butter toast",
   ])("%s sets no limit", (t) => expect(limitsFromMessage(t)).toEqual({}));
 
@@ -448,6 +447,8 @@ describe("words that look like a rule but aren't", () => {
     ["under 250 for 2 people", { maxTotal: 250, people: 2 }],
     ["for 3 people", { people: 3 }],
     ["dairy free please", { avoidAllergens: ["dairy"] }],
+    // Not a limit: it lifts a time limit set earlier.
+    ["no rush", { liftEta: true }],
   ] as const)("%s still sets its limit", (t, want) => expect(limitsFromMessage(t)).toEqual(want));
 });
 

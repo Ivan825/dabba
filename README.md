@@ -295,6 +295,8 @@ Why the confirmation id lives in code, how Genie decides to ask or act, and the 
 
 **Cost per request:** the 8 tool definitions are about 3,400 input tokens and Genie's system prompt 991 (`pnpm token-cost`); both sit in the prompt cache, so after the first turn they cost cache-read rates (about $0.0007 per request on Opus 5.5). They are deliberately descriptive: outside assistants read the safety guidance there.
 
+**Mixed groups:** "two veg and two non-veg biryanis", "my wife wants something veg" and "she's vegan" are rules for one person's plate, not for the whole chat. The chicken biryani that was asked for stays visible, and Genie is told to include a dish that fits that person and to say which plate is theirs. "I'm veg" on its own, or "my wife is vegetarian, order her a thali", is still the whole order's diet, because only the stricter reading is safe there.
+
 **Live smoke test:** `BASE_URL=https://dabba-lake.vercel.app pnpm smoke` checks pages, deep health, OAuth and JWKS metadata, and an eval-token → `/mcp` → search → preview flow in about ten seconds.
 
 ## Architecture

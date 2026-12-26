@@ -5,6 +5,24 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **Mixed-diet groups hid the dish asked for.** "Two veg and two non veg biryanis", "I want chicken biryani and my wife wants something veg", "I'm veg, he wants butter chicken", "ek veg khata hai" and "one of them is jain" made the whole chat veg or Jain. "She's vegan" alongside butter chicken also added dairy. A search for chicken biryani then showed nothing.
+  - A diet said about part of a group is now that person's plate rule. Genie is told to include a dish that fits them and to name it in the preview.
+  - "I'm veg" alone, or "my wife is vegetarian, order her a thali", still sets the whole order's diet.
+- **An allergy, then the order, with no comma set nothing.** "Allergic to peanuts: lemon rice", "allergic to eggs (2 butter chicken)", a line break, or no separator at all ("allergic to peanuts lemon rice") showed peanut-tagged lemon rice as safe. Fixed and checked as a grid of 5 separators × 5 allergens × 4 dishes.
+- **"No X, <dish made with Y>" added the dish's own allergen.** "No nuts, egg biryani please" added egg; "no gluten, prawn curry" added shellfish. A "no" list now stops at a dish name. "No peanuts please" still names peanuts.
+- **Indirect ways of ruling a food out:** "keep milk away from me", "stay off milk products", "I'm off dairy", "gluten is not good for me", "doodh hazam nahi hota", "moongfali khate hi khujli", "badam wali cheez mat dena", "my son gets sick from peanuts", "one almond and I'm in the hospital". The model reader's health check now also fires on these.
+- **Waiting talk became a delivery limit.**
+  - "2 min ruko", "hold on 2 min", "brb 5 min", "give me 10 minutes to decide", "I ordered 30 minutes ago" and "why does it say 45 minutes" set nothing now. A bare "5 min" with no "in" or "within" is never a limit.
+  - "ETA under 30", "delivery under 30" and "fast, under 30" are minutes, not ₹30.
+  - "No rush", "koi jaldi nahi" and "take your time" lift an earlier time limit.
+  - New forms read: "30-minute delivery", "1.5 hours", "an hour and a half", "1 hour 30 minutes" (90, was 60), "tees minute mein" and "आधे घंटे में".
+- **Spice said about others was inverted.** "He doesn't eat spicy food", "doesn't like spicy" and "nobody here eats spicy" set *spicy*. They now mean mild, as do "no chilli" and "easy on the chilli".
+- **Smaller fixes:**
+  - "I'll take it", "good choice, order it" and "bas, order karo" now count as a yes.
+  - "Don't swap out the paneer" no longer allows a removal.
+  - "Dinner for two", "we are 4" and "party of 6" set the headcount.
+  - Control characters (a NUL byte) are removed from tool arguments, so they can't cause a database error.
+- 169 new cases in `tests/unit/group-time-phrasing.test.ts`. 3,059 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **The live end-to-end check failed on /connect at 320px** (6px sideways scroll, intermittent). The MCP URL is one unbreakable line, and before the web font loads the fallback font is wider. Inline `<code>` (URLs, tokens, tool names) may now break anywhere, so no font can push a phone sideways; code blocks still scroll. The e2e check also waits for fonts before measuring. 127/127 pass locally.
 - **"I'm allergic to peanut butter" set dairy, not peanut.** "Butter" was read before "peanut butter". Allergens named inside a food are now read first, the longest phrase winning: peanut butter or oil → peanut, soy sauce or milk → soy, almond or cashew milk → tree nut, sesame oil → sesame. This applies in chat and in profile entries. "Lemon rice, I'm allergic to peanut butter" showed 10 peanut dishes as safe.
 - **The second allergen was dropped in many list shapes, and some plain sentences set nothing.** Now read:

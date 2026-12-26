@@ -202,6 +202,18 @@ async function spentTodayCents(userId: string) {
 }
 
 /** Genie's spend today across every account, so many throwaway guests can't drain the demo's budget. */
+/**
+ * "Two veg and two non veg", "my wife wants something veg", "she's vegan": a diet for one person's
+ * plate. It doesn't hide the chicken biryani the person asked for, so Genie is told to include a dish
+ * that fits that person and to say which plate is theirs.
+ */
+export function groupDietLine(userText: string): string {
+  const diets = interpretQuery(userText, {}).filters.group_diets ?? [];
+  if (!diets.length) return "";
+  const label = (d: string) => (d === "vegan" ? "vegan (veg with no dairy)" : d === "jain" ? "Jain (veg, no onion, garlic or root vegetables)" : "vegetarian");
+  return `\nPart of the group is ${diets.map(label).join(" and part ")}. That is a rule for their plate, not for the whole order: keep what the others asked for, and include at least one dish that fits them (search with that diet and use its labels). In the preview, say which dish is for them.`;
+}
+
 export async function siteSpentTodayCents() {
   const [r] = await db
     .select({ micro: sql<number>`coalesce(sum(${schema.llmUsage.costMicroUsd}), 0)::bigint` })
@@ -506,6 +518,7 @@ export async function runGenieTurn(opts: {
       (writesHinglish(userText) ? `\nThe person wrote Hinglish in Latin letters. Reply the same way (Hinglish, Latin script, short), keeping dish names as on the menu and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
       (await priceQuestionLine(actor, userText)) +
+      (groupDietLine(userText)) +
       (limits.maxTotal && interpretQuery(userText, {}).filters.price_corrected ? `\nThey corrected the amount in this message; the limit in force is ${inr(limits.maxTotal)}. Say so in one short clause.` : "") +
       (actor.preferences.dislikes?.length ? `\nThey'd rather not have: ${actor.preferences.dislikes.join(", ")}. Don't suggest those unless asked; it's a preference, not an allergy.` : "") +
       (vague ? "\nThe request is open-ended. Ask one short question (cuisine, budget or spice), or offer two or three options from a search; don't add anything to the cart this turn." : "") +

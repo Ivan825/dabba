@@ -14,7 +14,8 @@ describe("an allergy, then the order, with any separator", () => {
     for (const d of dishes)
       for (const j of joins) {
         const t = j(word, d);
-        it(JSON.stringify(t), () => expect(limitsFromMessage(t).avoidAllergens ?? []).toContain(code));
+        // Exactly the allergy: the dish after the separator is the order, never one more thing to avoid.
+        it(JSON.stringify(t), () => expect(limitsFromMessage(t).avoidAllergens ?? []).toEqual([code]));
       }
 });
 

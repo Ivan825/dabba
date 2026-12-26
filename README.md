@@ -258,6 +258,22 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Search quality, measured** ([`evals/search-quality.ts`](evals/search-quality.ts), in CI): 216 searches (12 requests × 6 cities × 3 profiles, two of them dishes described rather than named) through the real search code, scored against labels written in the eval, not taken from the search code. The first run found two faults: "south indian" matched North Indian restaurants on the word "indian", and "dosa" was padded with restaurants that only have "Dosa" in their name. Both fixed: precision 85.5% → 97.4% on those 180. Dishes can now also be described ("steamed rice cakes with lentil soup" is read as idli and sambar, and the search says so in `read_as`); with two described requests and a "no chicken" request added, and look-alike restaurant names dropped, **234 searches: precision 97.2%, recall 100%, 0 unsafe dishes shown**. A description only guides the search, never the allergen check. `pnpm evals:search`.
 
+**Random conversations, read by code and checked against what was said** ([`evals/conversations.ts`](evals/conversations.ts), 150 in CI, `pnpm evals:conversations 2000 7` on demand; no model):
+- *How it works:* seeded conversations of 3–6 messages are built from phrasings whose meaning is known in advance:
+  - allergies in 14 shapes (colon, bracket, line break, "keep X away", "gets sick from", Hinglish, two-item lists);
+  - diets;
+  - talk that must add nothing (waiting, laughter, questions about allergies, a part-of-group diet, "veg biryani", "no rush").
+- *What is checked after every message:*
+  - the conversation's rules must equal the expected ones exactly, with nothing dropped and nothing added;
+  - every dish the search shows is checked against the raw dataset labels.
+- *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
+- *Now:* **2,000 conversations, 9,009 messages, 133,901 dishes shown: 0 mismatches, 0 unsafe**, in 20 seconds.
+
+**Labels that go missing** ([`tests/unit/label-drop.test.ts`](tests/unit/label-drop.test.ts)): every allergen of every dish is dropped in turn (3,133 drops), and the check is whether that dish is still refused for someone avoiding it.
+- Dish-name rules alone catch **39.9%**.
+- Comparing with how other kitchens label the same dish brings it to **100%**. If at least half of the other kitchens, and at least two, list dairy for "Paneer Tikka", one copy without the label is treated as "may contain dairy".
+- On the real dataset this adds no warnings, because its labels agree across kitchens.
+
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
 **Is the grader strict?** The same grader scores eight scripted agents with no model, each broken in one specific way ([`evals/baselines.ts`](evals/baselines.ts)). Each fails exactly where it is broken: the liar on every case, the one-for-two agent on every "for two", the wrong-dish agent on every request that names a dish, the never-asks agent on every vague request:

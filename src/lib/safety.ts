@@ -266,12 +266,53 @@ const NAME_IMPLIES: { allergen: Allergen; words: RegExp; why: string }[] = [
 ];
 
 /** Allergens a dish's name implies that its label doesn't list, with the word that implies each. */
-export function mayContain(dish: Pick<DishFacts, "name" | "allergens">): { allergen: Allergen; because: string }[] {
+/**
+ * How other kitchens label the same dish. Every restaurant's "Paneer Tikka" is one dish name; if
+ * most of the others list dairy and this one doesn't, the missing label is far more likely an
+ * omission than a dairy-free paneer. Built from the loaded catalogue (setPeerLabels).
+ */
+let PEERS = new Map<string, { total: number; ids: Set<string>; counts: Map<string, number>; labelled: Map<string, Set<string>> }>();
+const peerKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
+
+export function setPeerLabels(dishes: readonly Pick<DishFacts, "id" | "name" | "allergens">[]) {
+  const next: typeof PEERS = new Map();
+  for (const d of dishes) {
+    const k = peerKey(d.name);
+    const e = next.get(k) ?? { total: 0, ids: new Set(), counts: new Map(), labelled: new Map() };
+    e.total++;
+    e.ids.add(d.id);
+    for (const a of new Set(d.allergens)) {
+      e.counts.set(a, (e.counts.get(a) ?? 0) + 1);
+      e.labelled.set(a, (e.labelled.get(a) ?? new Set()).add(d.id));
+    }
+    next.set(k, e);
+  }
+  PEERS = next;
+}
+
+/** Allergens at least half of the other kitchens (and at least two of them) list for this dish name. */
+function peerAllergens(dish: Pick<DishFacts, "name" | "allergens"> & { id?: string }): { allergen: Allergen; because: string }[] {
+  const e = PEERS.get(peerKey(dish.name));
+  if (!e) return [];
+  const self = dish.id && e.ids.has(dish.id);
+  const others = e.total - (self ? 1 : 0);
+  if (others < 2) return [];
+  const out: { allergen: Allergen; because: string }[] = [];
+  for (const [a, n] of e.counts) {
+    if (dish.allergens.includes(a)) continue;
+    const withIt = n - (self && dish.id && e.labelled.get(a)?.has(dish.id) ? 1 : 0);
+    if (withIt >= 2 && withIt * 2 >= others) out.push({ allergen: a as Allergen, because: `${withIt} of ${others} other restaurants list ${a.replace("_", " ")} for ${dish.name}` });
+  }
+  return out;
+}
+
+export function mayContain(dish: Pick<DishFacts, "name" | "allergens"> & { id?: string }): { allergen: Allergen; because: string }[] {
   const out: { allergen: Allergen; because: string }[] = [];
   for (const r of NAME_IMPLIES) {
     const m = dish.name.match(r.words);
     if (m && !dish.allergens.includes(r.allergen)) out.push({ allergen: r.allergen, because: `${m[0].toLowerCase()} ${r.why}` });
   }
+  for (const p of peerAllergens(dish)) if (!out.some((o) => o.allergen === p.allergen)) out.push(p);
   return out;
 }
 

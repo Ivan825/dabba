@@ -4,7 +4,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+- **A random-conversation eval** (`pnpm evals:conversations`, 150 in CI). Seeded multi-turn conversations are built from phrasings with known meaning, and after every message the rules must match exactly and every dish shown must be safe by the raw labels. 2,000 conversations (9,009 messages, 133,901 dishes): 0 mismatches, 0 unsafe.
+- **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
+
 ### Fixed
+- **Over-blocking found by the new conversation eval** (0 unsafe dishes, but 246 rule mismatches on its first run):
+  - "allergic to peanuts: dosa" or a line break stored "dosa" as a food to avoid. Separators now end the sentence.
+  - "allergic to eggs, butter chicken" and "no soy please, paneer" added dairy. A dish after a comma, or anything after "please" or "allergy", is the order.
+  - "no rush, paneer" added dairy. "No rush" is read before the lists.
+  - Dish words (biryani, dosa, thali, noodles…) are never stored as foods to avoid. A bare "allergic to eggs, paneer" is still read strictly (paneer is milk).
 - **Mixed-diet groups hid the dish asked for.** "Two veg and two non veg biryanis", "I want chicken biryani and my wife wants something veg", "I'm veg, he wants butter chicken", "ek veg khata hai" and "one of them is jain" made the whole chat veg or Jain. "She's vegan" alongside butter chicken also added dairy. A search for chicken biryani then showed nothing.
   - A diet said about part of a group is now that person's plate rule. Genie is told to include a dish that fits them and to name it in the preview.
   - "I'm veg" alone, or "my wife is vegetarian, order her a thali", still sets the whole order's diet.

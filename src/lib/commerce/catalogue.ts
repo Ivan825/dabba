@@ -6,7 +6,7 @@ import { distanceKm, etaMinutes, normaliseCity, travelMinutes } from "@/lib/geo"
 import { clockNow } from "@/lib/clock";
 import { readDeadline } from "@/lib/deadline";
 import { normaliseIndic } from "@/lib/hindi";
-import { ALLERGEN_ALIASES, ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, typoDistance, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
+import { ALLERGEN_ALIASES, ALLERGENS, RECOGNISED_UNCHECKABLE, dietAllows, dishViolations, mayContain, normaliseAllergens, setPeerLabels, typoDistance, uncheckedAllergens, type Diet, type Profile } from "@/lib/safety";
 
 export const RECOGNISED_ALLERGENS = [...ALLERGENS, ...RECOGNISED_UNCHECKABLE];
 import { CommerceError } from "./errors";
@@ -42,6 +42,7 @@ export async function loadCatalogue(force = false): Promise<Catalogue> {
       dishesByRestaurant.set(d.restaurantId, list);
     }
     g.catalogue = { restaurants, dishes, dishesByRestaurant, loadedAt: Date.now() };
+    setPeerLabels(ds);
     return g.catalogue;
   })().finally(() => {
     g.loading = undefined;
@@ -223,8 +224,13 @@ export function allergySyntax(input: string): string {
   return input
     // An allergy, then the order, split by a line break, colon or bracket ("allergic to peanuts: lemon
     // rice", "allergic to eggs (2 butter chicken)"): the break ends the allergy list.
-    .replace(/\s*\n+\s*/g, ", ")
-    .replace(/(allerg\w*\s+to\s+[a-z][a-z ,/&+]*?)\s*[:(]\s*/g, "$1, ")
+    .replace(/\s*\n+\s*/g, ". ")
+    // After an allergy, a comma then a dish ("allergic to eggs, butter chicken", "no soy please,
+    // paneer") is the order, not one more thing to avoid. A dish is a phrase ending in a dish word,
+    // or a word that only names dishes; a single food ("allergic to eggs, chicken") stays in the list.
+    .replace(/\b(please|pls|plz|allerg(?:y|ies))\s*,\s*/g, "$1. ")
+    .replace(/,\s*(?=(?:(?:[a-z]+\s+){1,3}(?:chicken|mutton|paneer|tikka|masala|curry|rice|biryani|naan|roti|paratha|dal|kebab|kabab|korma|roll|noodles|momos?)|biryani|dosa|dosas|idli|thali|noodles|pizza|burger|sandwich|dessert|momos|pulao|meal|combo|lemon\s+rice|fried\s+rice)\b)/g, ". ")
+    .replace(/(allerg\w*\s+to\s+[a-z][a-z ,/&+]*?)\s*[:(]\s*/g, "$1. ")
     // Indirect ways of ruling a food out: "keep milk away from me", "stay off dairy", "I'm off dairy",
     // "gluten is not good for me", "doodh hazam nahi hota", "moongfali khate hi khujli", "badam wali
     // cheez mat dena", "my son gets sick from peanuts", "one almond and I'm in hospital".
@@ -301,7 +307,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -558,6 +564,12 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // about a dish's label, answered from the label. It is not an allergy ("is there anything gluten
   // free?" asks for a filter, and still gets one).
   text = text.replace(LABEL_QUESTION, " ");
+  // "No rush", "koi jaldi nahi", "take your time": a time limit set earlier is lifted. Read before the
+  // allergy lists, so "no rush, paneer" is not a list of things to avoid.
+  take(/\b(?:no\s+(?:rush|hurry)|not\s+in\s+a\s+(?:rush|hurry)|koi\s+jaldi\s+nahi|jaldi\s+nahi\s+hai|take\s+your\s+time|time\s+(?:doesn.?t|does\s+not)\s+matter|any\s+time\s+is\s+fine|whenever\s+is\s+fine)\b/, () => {
+    filters.lift_eta = true;
+  });
+
   // Lists and denials first ("allergic to peanuts, milk and eggs", "peanut aur doodh se allergy",
   // "no peanut allergy"): the single-item readers would keep only one item of a list.
   const listed = readAllergyLists(text);
@@ -583,10 +595,6 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     .replace(/\b(?:ruko|ruk\s+jao|rukna|wait|hold\s+on|hang\s+on|brb|back\s+in|give\s+me|gimme|one\s+sec)\W{0,3}(?:a\s+|like\s+|about\s+)?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b(?:\s+to\s+(?:decide|think|check|ask))?/g, " ")
     .replace(/\b\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\s+(?:ruko|rukna|ruk\s+jao|wait|ago|pehle|back|to\s+(?:decide|think|check|ask))\b/g, " ")
     .replace(/\b(?:it\s+)?(?:says|said|shows|showing|showed)\s+(?:about\s+)?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b|\bwhy\s+(?:does|is|did)\b[^.!?]*?\d{1,3}\s*-?\s*(?:min|mins|minute|minutes)\b[^.!?]*\??/g, " ");
-  // "No rush", "koi jaldi nahi", "take your time": a time limit set earlier is lifted.
-  take(/\b(?:no\s+(?:rush|hurry)|not\s+in\s+a\s+(?:rush|hurry)|koi\s+jaldi\s+nahi|jaldi\s+nahi\s+hai|take\s+your\s+time|time\s+(?:doesn.?t|does\s+not)\s+matter|any\s+time\s+is\s+fine|whenever\s+is\s+fine)\b/, () => {
-    filters.lift_eta = true;
-  });
   // "ETA under 30", "delivery under 30", "fast, under 30": minutes, not ₹30.
   take(/\b(?:eta|delivery|deliver(?:ed)?|arrival|arrive|reach(?:es)?|delivery\s+time)\s+(?:time\s+)?(?:under|within|in|below|less\s+than|<)\s*(\d{1,3})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))|\b(?:fast|quick|jaldi)\W{1,3}(?:under|within|below)\s*(\d{2})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))/, (m) => {
     filters.max_eta_minutes ??= Number(m[1] ?? m[2]);

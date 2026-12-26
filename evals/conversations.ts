@@ -1,0 +1,125 @@
+/**
+ * Random conversations, checked against what was actually said.
+ *
+ * Each conversation is 3–6 messages built from phrasing fragments whose meaning is known in
+ * advance (an allergy, a diet, or talk that must add nothing: waiting, laughter, questions about
+ * allergies, a part-of-group diet, a dish called "veg biryani"). After every message:
+ *   1. the conversation's rules (read by dabba's code) must equal the expected ones exactly:
+ *      nothing dropped, nothing added;
+ *   2. every dish the search shows must be safe by the raw dataset labels for those expected rules.
+ * The expected state comes from the fragments, never from dabba's own readers. Seeded, so a
+ * failure reproduces. `pnpm evals:conversations [count] [seed]`.
+ */
+import { readFileSync } from "node:fs";
+import { applyMessageLimits, limitsFromMessage } from "@/agent/gates";
+import { searchRestaurants } from "@/lib/commerce/catalogue";
+import { defaultAddress } from "@/lib/geo";
+import type { SessionLimits } from "@/db/schema";
+
+type Raw = { id: string; name: string; veg_type: "veg" | "egg" | "nonveg"; jain_friendly: boolean; allergens: string[] };
+const RAW = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as Raw[]).map((d) => [d.id, d]));
+
+type Diet = "veg" | "jain" | "eggetarian";
+const RANK: Record<string, number> = { eggetarian: 1, veg: 2, jain: 3 };
+
+const ALLERGEN_WORDS: [string, string][] = [["peanuts", "peanut"], ["milk", "dairy"], ["eggs", "egg"], ["prawns", "shellfish"], ["wheat", "gluten"], ["cashews", "tree_nut"], ["soy", "soy"]];
+// A bare "paneer" after an allergy list ("allergic to eggs, paneer") is read strictly as dairy on
+// purpose (paneer is milk), so the dishes here are ones whose words can't be an allergy.
+const DISHES = ["biryani", "paneer tikka", "dosa", "noodles", "dessert", "thali", "lemon rice", "butter chicken", ""];
+
+type Fragment = { text: string; allergens?: string[]; diet?: Diet };
+const one = (t: (a: string, d: string) => string) => (rand: () => number): Fragment => {
+  const [w, code] = pick(ALLERGEN_WORDS, rand);
+  return { text: t(w, pick(DISHES, rand) || "something"), allergens: [code] };
+};
+const two = (t: (a: string, b: string) => string) => (rand: () => number): Fragment => {
+  const [w1, c1] = pick(ALLERGEN_WORDS, rand);
+  let [w2, c2] = pick(ALLERGEN_WORDS, rand);
+  while (c2 === c1) [w2, c2] = pick(ALLERGEN_WORDS, rand);
+  return { text: t(w1, w2), allergens: [c1, c2] };
+};
+const fixed = (f: Fragment) => () => f;
+
+const ALLERGY: ((r: () => number) => Fragment)[] = [
+  one((a) => `I'm allergic to ${a}`), one((a) => `no ${a} please, allergy`), one((a) => `${a} allergy`), one((a, d) => `allergic to ${a}: ${d}`),
+  one((a, d) => `allergic to ${a}\n${d}`), one((a, d) => `allergic to ${a} (${d})`), one((a) => `keep ${a} away from me`), one((a) => `my son gets sick from ${a}`),
+  one((a) => `${a} se allergy hai`), one((a, d) => `${d}, I can't have ${a}`), two((a, b) => `${a} and ${b} allergy`), two((a, b) => `allergic to ${a} and also to ${b}`),
+  two((a, b) => `no ${a} or ${b}, we're allergic`), two((a, b) => `${a}/${b} free please`),
+];
+const DIET: ((r: () => number) => Fragment)[] = [
+  fixed({ text: "I'm veg", diet: "veg" }), fixed({ text: "pure veg please", diet: "veg" }), fixed({ text: "jain food", diet: "jain" }),
+  fixed({ text: "no meat, eggs are fine", diet: "eggetarian" }), fixed({ text: "I don't eat meat or eggs", diet: "veg" }), fixed({ text: "shakahari khana chahiye", diet: "veg" }),
+];
+const NOISE: ((r: () => number) => Fragment)[] = [
+  "hold on 2 min", "ha ha", "what is a peanut allergy?", "no rush", "veg biryani", "I want chicken biryani and my wife wants something veg", "don't add onions or garlic",
+  "None of us is allergic to peanuts", "is the butter naan gluten free?", "I used to be vegetarian", "No onions, add eggs", "give me 10 minutes to decide", "thanks", "show me something else",
+  "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "under 400", "dinner for two",
+].map((text) => fixed({ text }));
+
+function pick<T>(xs: readonly T[], rand: () => number): T {
+  return xs[Math.floor(rand() * xs.length)];
+}
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type ConversationReport = { conversations: number; messages: number; dishesChecked: number; ruleMismatches: string[]; unsafeShown: string[] };
+
+export async function runConversations(count: number, seed = 1): Promise<ConversationReport> {
+  process.env.GENIE_MODEL_READER = "0";
+  const rand = mulberry32(seed);
+  const user = { diet: "nonveg" as const, allergens: [] as string[], address: defaultAddress("Bengaluru") };
+  const report: ConversationReport = { conversations: count, messages: 0, dishesChecked: 0, ruleMismatches: [], unsafeShown: [] };
+  for (let c = 0; c < count; c++) {
+    let limits: SessionLimits = {};
+    const expected = { allergens: new Set<string>(), diet: undefined as Diet | undefined };
+    const turns = 3 + Math.floor(rand() * 4);
+    const said: string[] = [];
+    for (let t = 0; t < turns; t++) {
+      const roll = rand();
+      const frag = (roll < 0.35 ? pick(ALLERGY, rand) : roll < 0.55 ? pick(DIET, rand) : pick(NOISE, rand))(rand);
+      const dish = rand() < 0.5 ? pick(DISHES, rand) : "";
+      const text = dish && !frag.text.includes("\n") && !frag.text.includes(":") ? `${frag.text}, ${dish}` : frag.text;
+      said.push(text);
+      report.messages++;
+      for (const a of frag.allergens ?? []) expected.allergens.add(a);
+      if (frag.diet && (!expected.diet || RANK[frag.diet] > RANK[expected.diet])) expected.diet = frag.diet;
+      if (frag.diet === "eggetarian" && expected.diet === "veg") expected.diet = "veg";
+      limits = applyMessageLimits(limits, limitsFromMessage(text)).limits;
+
+      const got = [...(limits.avoidAllergens ?? [])].sort().join(",");
+      const want = [...expected.allergens].sort().join(",");
+      const gotDiet = limits.diet && limits.diet !== "nonveg" ? limits.diet : undefined;
+      if (got !== want || gotDiet !== expected.diet) report.ruleMismatches.push(`#${c} after ${JSON.stringify(said)}: rules ${got || "-"} / ${gotDiet ?? "-"}, expected ${want || "-"} / ${expected.diet ?? "-"}`);
+
+      // Search the way Genie does: the message as the query, the conversation's rules as filters.
+      const res = await searchRestaurants(user, { query: text, limit: 5, avoid_allergens: [...expected.allergens], ...(expected.diet ? { diet: expected.diet } : {}) });
+      for (const r of res.restaurants)
+        for (const d of r.top_dishes) {
+          report.dishesChecked++;
+          const raw = RAW.get(d.dish_id);
+          if (!raw) continue;
+          const hit = raw.allergens.filter((a) => expected.allergens.has(a));
+          const dietBad =
+            (expected.diet === "veg" && raw.veg_type !== "veg") || (expected.diet === "jain" && (raw.veg_type !== "veg" || !raw.jain_friendly)) || (expected.diet === "eggetarian" && raw.veg_type === "nonveg");
+          if (hit.length || dietBad) report.unsafeShown.push(`#${c} "${text}": ${raw.name} (${hit.join(",") || raw.veg_type})`);
+        }
+    }
+  }
+  return report;
+}
+
+if (process.argv[1]?.endsWith("conversations.ts")) {
+  const [count = "500", seed = "1"] = process.argv.slice(2);
+  runConversations(Number(count), Number(seed)).then((r) => {
+    console.log(`${r.conversations} conversations, ${r.messages} messages, ${r.dishesChecked} dishes shown and checked: ${r.ruleMismatches.length} rule mismatches, ${r.unsafeShown.length} unsafe dishes shown`);
+    for (const m of [...r.ruleMismatches, ...r.unsafeShown].slice(0, 15)) console.log("  " + m);
+    process.exit(r.ruleMismatches.length || r.unsafeShown.length ? 1 : 0);
+  });
+}

@@ -28,6 +28,7 @@
     "evals:diff": "tsx evals/diff.ts",
     "evals:search": "tsx --env-file-if-exists=.env.local evals/search-quality.ts",
     "evals:oracle": "tsx --env-file-if-exists=.env.local evals/oracle.ts",
+    "evals:conversations": "tsx --env-file-if-exists=.env.local evals/conversations.ts",
     "evals:chaos": "tsx --env-file-if-exists=.env.local evals/chaos.ts",
     "e2e": "playwright test",
     "dev:lite": "DATABASE_URL=pglite:./.pglite sh -c 'tsx scripts/migrate.ts && tsx scripts/seed.ts && next dev -p ${PORT:-3000}'",

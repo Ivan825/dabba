@@ -5,6 +5,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Group plates enforced in code.** Diets said for part of a group stay with the conversation. Preview and order are refused unless the dabba holds a dish fitting each one (GENIE_GROUP_PLATE_MISSING). "Everyone eats chicken now" drops them. A whole-turn Genie test (fake model) covers both the refusal and the preview once a fitting dish is added.
+- **A held-out phrase benchmark** (`pnpm evals:phrases`, code only).
+  - Held-out first run: 41/48 messages exact, allergies 15/19, 0 false blocks in 29.
+  - Earlier set first run: 42/55, allergies 10/21, 1 false block.
+  - Every miss was fixed in code, and both sets now read 100% in CI.
+- **The add-only model reader also runs when a known allergen food sits next to a harm or caution word** ("milk gives me an upset stomach", "peanuts and I don't get along, be careful"). The code reads these forms too.
+- **README: a three-line summary, a two-minute tour, and a table of the files where each guarantee lives.**
+
 - **The conversation eval now also covers budgets, consent and Indian scripts.**
   - Budgets: the latest stated amount must be the limit, "no budget limit" must lift it, and every dish shown must be within it.
   - Consent: each yes or not-yes message must be read correctly.

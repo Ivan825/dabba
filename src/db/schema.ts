@@ -405,6 +405,8 @@ export type SessionLimits = {
   perPerson?: number;
   /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
   people?: number;
+  /** Diets said for part of a group ("one of them is jain"): each needs a fitting dish before preview or order. */
+  groupDiets?: string[];
   /** "I have an allergy" without the food: nothing is previewed or placed until it is named. */
   allergyUnnamed?: boolean;
 };

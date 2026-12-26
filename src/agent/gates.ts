@@ -1002,7 +1002,7 @@ export function headcount(text: string): number | undefined {
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
     t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??
-    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b))(?!\d)/);
+    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks|thali|thalis|pizza|combo|platter|curry)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b))(?!\d)/);
   if (!m) return undefined;
   const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
   return n >= 2 && n <= 30 ? n : undefined;
@@ -1184,3 +1184,17 @@ export function searchArgsFor(args: Record<string, unknown>, limits: SessionLimi
   }
   return { args: out, ...(left != null ? { left } : {}) };
 }
+
+/**
+ * Diets said for part of a group ("two veg, two non-veg", "one of them is jain") that no dish in the
+ * dabba fits: the order would leave that person with nothing to eat. Checked in code before a
+ * preview or an order, so a model's swap can't quietly drop the vegetarian's plate.
+ */
+export function uncoveredPlates(groupDiets: readonly string[], lines: readonly { veg_type: string; allergens: readonly string[]; jain_friendly?: boolean }[]): string[] {
+  const fits = (diet: string, l: (typeof lines)[number]) =>
+    diet === "vegan" ? l.veg_type === "veg" && !l.allergens.includes("dairy") : diet === "jain" ? l.veg_type === "veg" && l.jain_friendly === true : diet === "eggetarian" ? l.veg_type !== "nonveg" : l.veg_type === "veg";
+  return [...new Set(groupDiets)].filter((d) => !lines.some((l) => fits(d, l)));
+}
+
+/** "Everyone eats chicken now", "no need for the veg one", "she's not coming": the group's plate rules are dropped. */
+export const DROPS_GROUP_DIETS = /\b(?:everyone|everybody|all\s+of\s+us)\s+(?:eats?|is\s+fine\s+with|is\s+ok\s+with)\s+(?:non[- ]?veg|meat|chicken|anything)\b|\bno\s+need\s+for\s+(?:a|the)\s+(?:veg|vegan|jain)\s+(?:one|dish|plate)\b|\b(?:all|everything)\s+non[- ]?veg\s+(?:now|is\s+fine)\b/;

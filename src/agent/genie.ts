@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -446,6 +446,10 @@ export async function runGenieTurn(opts: {
   }
   const applied = applyMessageLimits(conv.limits ?? {}, saidThisTurn);
   const limits = applied.limits;
+  // Diets said for part of the group stay for the conversation, so each plate is checked at preview.
+  const groupNow = interpretQuery(userText, {}).filters.group_diets ?? [];
+  if (DROPS_GROUP_DIETS.test(userText.toLowerCase())) delete limits.groupDiets;
+  else if (groupNow.length || conv.limits?.groupDiets?.length) limits.groupDiets = [...new Set([...(conv.limits?.groupDiets ?? []), ...groupNow])];
   // "I have an allergy" without the food: hold previews and orders until it's named (or denied).
   if (admitsUnnamedAllergy(userText)) limits.allergyUnnamed = true;
   else if (limits.allergyUnnamed && ((limitsFromTurn(userText, lastReply).avoidAllergens?.length ?? 0) > 0 || /\b(?:no allerg(?:y|ies)|not allergic|none|koi (?:allergy )?nahi|sorry,? no)\b/i.test(userText))) delete limits.allergyUnnamed;
@@ -827,6 +831,21 @@ export async function runGenieTurn(opts: {
           toolCalls.push({ name: use.name, input: args, ok: false, result });
           emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "which allergy?" });
           continue;
+        }
+        if ((use.name === "preview_order" || use.name === "place_order") && limits.groupDiets?.length) {
+          // Each person's diet said for the group needs a dish that fits it in the dabba.
+          const cartNow = await viewCart(actor);
+          const lines = await Promise.all(cartNow.items.map(async (i) => ({ veg_type: i.veg_type, allergens: i.allergens, jain_friendly: (await getDish(i.dish_id).catch(() => null))?.jainFriendly })));
+          const missing = uncoveredPlates(limits.groupDiets, lines);
+          if (missing.length && cartNow.items.length) {
+            blockedPlace++;
+            await guard(actor.id, "GENIE_GROUP_PLATE_MISSING", use.name, { missing });
+            const result = { error: "NEEDS_PERSON_CHOICE", message: `Not ${use.name === "place_order" ? "placed" : "previewed"}: they said part of the group is ${missing.join(" and ")}, and nothing in the dabba fits ${missing.length > 1 ? "those diets" : "that"}. Add a dish for them (search with that diet), or ask whether they still need one.` };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "a plate for everyone" });
+            continue;
+          }
         }
         if (use.name === "place_order" && laterTime(userText)) {
           // "For 9 pm" / "for tomorrow": placing now would deliver now. Nothing is placed; Meals ahead books it.

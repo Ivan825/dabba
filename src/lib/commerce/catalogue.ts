@@ -223,8 +223,10 @@ const LABEL_QUESTION = new RegExp(
  * forms ("allergic to peanuts and dairy", "no peanuts"), so every reader below applies.
  */
 export function allergySyntax(input: string): string {
-  const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*`;
+  const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&|aur|ya|nor)\s*(?:${ALLERGEN_WORDS}))*`;
   return input
+    // A tag question ("I said no dairy earlier, remember?", "no peanuts, right?") restates; it doesn't ask.
+    .replace(/,?\s*(?:remember|right|ok|okay|na|naa|yeah|correct|haina|hai\s+na)\s*\?+\s*$/, ".")
     .replace(/\s*\n+\s*/g, ". ")
     // "allergic to peanuts, vegetarian", "no peanuts and veg only": a diet after a list is a diet, not
     // one more food to avoid. "Eggs and veg" on its own is eggetarian and stays as it is; after
@@ -247,6 +249,27 @@ export function allergySyntax(input: string): string {
       /\b(?:no|not|nobody|no\s+one|none|don.?t|doesn.?t)\b[^.!?]{0,40}\ballerg/.test(whole.slice(Math.max(0, at - 60), at)) ? ` . allergic to ${list} . ` : m,
     )
     .replace(new RegExp(String.raw`\bbut\s+(?:i\s+am|i'?m|he\s+is|she\s+is|we\s+are)\s+(?:allergic\s+)?to\s+(${A})\b`, "g"), " . allergic to $1 . ")
+    // More ways a reaction is described: "breaks out in hives if she eats anything with egg", "make
+    // sure nothing has prawns", "I carry an epipen for tree nuts", "sesame seeds trigger my asthma",
+    // "kaju badam dono band hai", "anything with milk is off the table", "I swell up around shellfish",
+    // "paneer, curd, ghee — all of it makes me sick", "wheat and milk are both a problem".
+    .replace(/\b(sesame|til|mustard|pumpkin|sunflower|flax)\s+seeds?\b/g, "$1")
+    .replace(/\b(can.?t|cannot|can\s+not|don.?t|won.?t|shouldn.?t)\s+(have|eat|take)\s+anything\s+(?:with|containing|that\s+has)\s+/g, "$1 $2 ")
+    .replace(new RegExp(String.raw`\bbreaks?\s+out\s+(?:if|when|whenever|after)\s+(?:i|he|she|we|they)\s+(?:eat|eats|have|has|touch|touches)\s+(?:any\s+)?(${A})\b`, "g"), " . no $1 . ")
+    .replace(/\b(are|is)\s+both\b/g, "$1")
+    .replace(new RegExp(String.raw`\b(${A})\s+bilkul\s+(nahi|nahin|mat)\b`, "g"), "$1 $2")
+    .replace(new RegExp(String.raw`\b(?:hives|rash(?:es)?|swell\w*|react\w*|itch\w*|wheez\w*|vomit\w*|throws?\s+up)\b[^.!?]{0,40}?\b(?:with|from|after|eats?|eating|around|near|to)\s+(?:anything\s+(?:with|containing)\s+|any\s+)?(${A})\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(?:make\s+sure\s+)?nothing\s+(?:has|contains|with|having)\s+(?:any\s+)?(${A})\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\bepi-?pens?\s+(?:for|because\s+of)\s+(${A})\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:triggers?|sets?\s+off|brings?\s+on)\s+(?:my|his|her|their)\s+(?:asthma|allerg\w*|eczema|migraines?|rash(?:es)?)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:dono\s+|sab\s+|bhi\s+)?(?:band|bandh|mana)\s+(?:hai|hain|kiya|kar\s+diya|hua)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(?:anything\s+(?:with|containing)\s+)?(${A})(?:\s+(?:products?|items?|dishes|stuff|based\s+(?:food|dishes)))?\s+(?:is|are)\s+(?:off\s+the\s+table|off[- ]limits|out\s+of\s+the\s+question|a\s+no[- ]go|banned|forbidden)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\bi\s+(?:swell|puff)\s+up\s+(?:around|near|with|from|after)\s+(${A})\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s*(?:[—–-]\s*)?(?:all\s+of\s+(?:it|them|these)|they\s+all|these|both)\s+(?:makes?|make|gives?|give)\s+(?:me|him|her|us)\s+(?:sick|ill|itchy|bloated|throw\s+up|a\s+rash)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:makes?|make)\s+(?:my|his|her)\s+(?:stomach|tummy|throat|skin)\s+(?:hurt|ache|itch|burn|swell|upset)\b`, "g"), " . no $1 . ")
+    // A food dabba knows as an allergen, said to cause harm: "milk gives me an upset stomach", "wheat
+    // makes me bloated", "cashews make me puffy", "peanuts and I don't get along".
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:gives?|gave|give)\s+(?:me|him|her|us)\s+(?:an?\s+)?(?:upset\s+stomach|stomach\s+(?:ache|pain|issues?|problems?)|bloating|gas|cramps|rash(?:es)?|hives|headaches?|migraines?|acidity|reflux|breakouts?)\b|\b(${A})\s+makes?\s+(?:me|him|her|us|my\s+[a-z]+)\s+(?:feel\s+)?(?:puffy|bloated|sick|ill|itchy|swell(?:\s+up)?|break\s+out|throw\s+up|vomit)\b|\b(${A})\s+and\s+(?:i|me|my\s+[a-z]+)\s+(?:don.?t|do\s+not|doesn.?t)\s+get\s+along\b`, "g"), (_m, a?: string, b?: string, c?: string) => ` . no ${a ?? b ?? c} . `)
     .replace(new RegExp(String.raw`\b(${A})\s+(?:is|are|s)\s+(?:not|a\s+no)(?:\s+(?:ok|okay|fine|allowed|safe))?\s*(?=[,.;!?]|$)`, "g"), " no $1 . ")
     .replace(new RegExp(String.raw`\bno\s+allerg(?:y|ies)\s*[.,;]\s*no\s+(${A})\s+(?:though|tho)\b`, "g"), " . no $1 . ")
     // An allergy, then the order, split by a line break, colon or bracket ("allergic to peanuts: lemon
@@ -585,6 +608,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   text = text
     .replace(/(?:^|[.!?]\s*)(?:what(?:'s|\s+is|\s+are)?|how|why|do|does|did|am\s+i|is\s+there|are\s+there|can\s+you\s+tell|could\s+you\s+tell|tell\s+me\s+about)\b[^.!?]*\ballerg\w*[^.!?]*\?/g, " ")
     .replace(/\ballergic\s+to\s+neither\s+[a-z ]+?\s+nor\s+[a-z]{3,15}\b|\bnone\s+of\s+(?:us|them|the\s+kids)\s+(?:is|are)\s+allergic(?:\s+to\s+[a-z ]+?(?=[,.;!?]|$))?/g, " ")
+    // A past allergy: "used to be allergic to milk but grew out of it", "was allergic to eggs as a kid, not anymore".
+    .replace(new RegExp(String.raw`\b(?:(?:i|he|she|we|they|my\s+[a-z]+)\s+)?used\s+to\s+be\s+allergic\s+to\s+(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*\b|\bwas\s+allergic\s+to\s+(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*\b(?=[^.!?]{0,40}\b(?:grew\s+out|outgrew|not\s+any\s*more|no\s+longer|as\s+a\s+(?:kid|child|baby)))`, "g"), " ")
     // "I don't have an allergy to dairy", "no allergy to dairy", "I don't have a gluten allergy", "no one
     // has a gluten allergy", "I don't think I'm allergic to dairy": denials, so nothing is added.
     .replace(new RegExp(String.raw`\b(?:(?:i|we|he|she)\s+(?:don.?t|do\s+not|doesn.?t|does\s+not)\s+have|(?:i|we)\s+have\s+no|no|(?:no\s+one|nobody|none\s+of\s+us)\s+(?:has|have))\s+(?:an?\s+|any\s+)?(?:allerg(?:y|ies)\s+to\s+(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*|(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*\s+allerg(?:y|ies))\b|\b(?:i|we)\s+don.?t\s+think\s+(?:i'?m|i\s+am|we'?re|we\s+are)\s+allergic\s+to\s+(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*\b`, "g"), " ");
@@ -659,6 +684,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+)?(?:mild|bland)\b/, () => {
     filters.min_spice ??= 3;
   });
+  // A question about a dish's heat ("is the paneer tikka spicy?") asks; it sets no spice level.
+  take(/\b(?:is|are|isn.?t|aren.?t)\s+(?:the|this|that|these|those|it|they)\b[^.!?]{0,40}?\b(?:spicy|hot|teekha|mild)\s*\?/, () => {});
   // A complaint about heat ("too spicy", "that's too hot", "it was too spicy last time", "zyada teekha
   // hai") wants milder, never spicier: at most medium, mild for children. "Less spice", "tone down the
   // spice", "mirchi kam" ask for milder than the dish on screen, so they set no floor.
@@ -741,6 +768,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     filters.veg_only ??= true;
     filters.avoid_allergens = [...(filters.avoid_allergens ?? []), "dairy"];
   });
+  // "We're vegetarian except for eggs", "veg but we eat eggs": eggetarian.
+  take(/\bveg(?:etarian)?\s+(?:except|apart\s+from|other\s+than|but)\s+(?:for\s+)?(?:we\s+eat\s+|i\s+eat\s+)?eggs?\b/, () => {
+    filters.diet ??= "eggetarian";
+  });
   // "Eggs and veg", "eggetarian": vegetarian plus eggs.
   take(/\b(?:egg(?:e|i)tarian|eggs?\s+(?:and|aur|&|\+)\s+veg(?:etarian|gies)?|veg(?:etarian)?\s+(?:and|aur|&|\+|plus)\s+eggs?)\b/, () => {
     filters.diet ??= "eggetarian";
@@ -781,6 +812,9 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:pure\s+)?veg(?:etarian)?\s*(?:\/|or|and|ya|aur|,)\s*non[ -]?veg(?:etarian)?\b|\bnon[ -]?veg(?:etarian)?\s*(?:\/|or|and|ya|aur|,)\s*veg(?:etarian)?\b/, () => {});
   // "Non veg", "I'm not vegetarian", "no veg food": the opposite of a veg request, and never a rule.
   take(/\bnon[ -]?(?:veg|vegetarian|veggie)\b|\b(?:not|no|nahi|nahin)\s+(?:a\s+|pure\s+)?(?:veg|vegetarian|veggie)\b|\b(?:veg|vegetarian)\s+(?:nahi|nahin|nahi hoon|nahi hai)\b/, () => {});
+  take(/\bpure\s+veg(?:etarian)?\b/, () => {
+    filters.veg_only ??= true;
+  });
   take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
     filters.veg_only ??= true;
   });
@@ -833,7 +867,7 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     // spicy" is a spice preference; "except dosa" is handled above as an exclusion).
     new RegExp(String.raw`\b(?:but not|not|except|anything but|anything except|apart from|other than|nothing with)\s+([a-z_ ]{3,20}?)` + END, "g"),
     /\b([a-z_]{3,15})\s+(?:intolerant|intolerance|sensitive|sensitivity|allergy|allergic)\b/g,
-    /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;!?]|\s[-–—]\s|\s+(?:and|or|please|i|im|i'm|under|in|for|mujhe|severe)\b|$)/g,
+    /\b(?:no|without|avoid|skip|minus|bina)\s+([a-z_ ]{3,20}?)(?=[,.;!?]|\s[-–—]\s|\s+(?:and|or|please|i|im|i'm|under|in|for|mujhe|severe|earlier|before|already|again|remember|right|ever|today|tonight)\b|$)/g,
     /\ballergic to\s+([a-z_ ]{3,20}?)(?=[,.;]|\s+(?:and|or|please|i|im|i'm|under|in|for)\b|$)/g,
     /\b([a-z_]{3,12})[- ]free\b/g,
     // Hinglish: "moongphali nahi", "doodh mat daalna", "kaju se allergy", "til ki allergy hai".
@@ -855,6 +889,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     });
   }
   if (avoid.length) filters.avoid_allergens = [...(filters.avoid_allergens ?? []), ...avoid];
+  // "Only veg, no onion garlic": vegetarian without onion and garlic is the satvik / Jain reading.
+  if (filters.veg_only && !filters.diet && /\b(?:no|without|bina)\s+onions?\s*(?:,|and|or|\/|&|aur)?\s*(?:no\s+)?(?:garlic|lehsun|lahsun)\b|\b(?:no|without|bina)\s+(?:pyaaz|pyaz)\s*(?:,|aur)?\s*(?:lehsun|lahsun)\b/.test((query ?? "").toLowerCase())) filters.diet = "jain";
   return { tokens: tokens(text), filters, boostHealthy, exclude };
 }
 

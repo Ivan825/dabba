@@ -39,6 +39,18 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Safety: allergens an outside assistant passes in a structured field weren't mapped.** Over MCP, `avoid_allergens: ["Peanuts (severe)"]`, `["Dairy Products"]`, `["sea food"]` and `["wheat/gluten"]` were stored as unknown words, so peanut, dairy, shellfish and gluten dishes were shown as safe.
+  - Values are now cleaned: brackets, punctuation and "products / any / all kinds" are dropped, and "a/b" or "a & b" are split.
+  - New aliases: hazelnut, macadamia, pecan, chironji, semolina, sooji, rava, barley, rye, whey, casein, mayo, kekda, gingelly, rai.
+  - "Nil", "none" and "n/a" mean no allergy.
+- **Allergens still dropped in chat** (all older than tonight except one):
+  - A later message adding an allergy now counts: "also dairy", "dairy too", "and dairy", "eggs as well", "dairy bhi", "doodh bhi nahi", "forgot to mention, shellfish".
+  - "No nuts no dairy no eggs" kept every item but the middle one; every item is kept now.
+  - Lists without separators keep each item: "allergic to peanuts dairy", "peanut dairy allergy", "no peanut dairy". So do follow-ups after a full stop: "peanut allergy. Also dairy." and "dairy too.".
+  - New forms: "avoid anything with X in it", "I cant have X its an allergy", "allergic 2 X", "no X (allergy)", "allergic to eggs, my wife to dairy", "my son: X. my daughter: Y.", "is there egg in idli? allergic", "kya isme moongphali hai? allergy hai".
+  - **Regression fixed:** bulleted answers to the allergy question ("- peanuts\n- dairy") kept only one item. Line-by-line and numbered answers are one list now.
+  - Answers like "nope, just peanuts", "yes peanuts, severe", "peanuts lol", "Nuts. All kinds.", "husband: shellfish", "jee, gluten", "eggs, though cake is fine" and "peanuts, and I'm vegetarian" are read. "Are there any ingredients you'd like me to avoid?" counts as the allergy question. "500, no nuts", answering an allergies-and-budget question, sets ₹500.
+- 62 new tests. 4,604 tests pass; conversation eval 3,000 / 0; phrase sets 100%; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Allergens that used to be dropped** (found by a 10,000-check hunt; all were older than tonight):
   - "No peanuts no dairy", "zero egg zero soy" and "no peanuts & no dairy" kept nothing or one; both are kept now.
   - "No peanuts pls / no nuts ok / no egg ji / no fish at any cost" set nothing.

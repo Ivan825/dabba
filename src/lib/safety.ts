@@ -101,6 +101,29 @@ export const ALLERGEN_ALIASES: Record<string, string[]> = {
   anda: ["egg"],
   shellfish: ["shellfish"],
   crustacean: ["shellfish"],
+  hazelnut: ["tree_nut"],
+  hazelnuts: ["tree_nut"],
+  macadamia: ["tree_nut"],
+  pecan: ["tree_nut"],
+  pecans: ["tree_nut"],
+  chironji: ["tree_nut"],
+  "brazil nut": ["tree_nut"],
+  semolina: ["gluten"],
+  sooji: ["gluten"],
+  suji: ["gluten"],
+  rava: ["gluten"],
+  barley: ["gluten"],
+  rye: ["gluten"],
+  whey: ["dairy"],
+  casein: ["dairy"],
+  "milk products": ["dairy"],
+  "dairy products": ["dairy"],
+  mayo: ["egg"],
+  mayonnaise: ["egg"],
+  kekda: ["shellfish"],
+  "sea food": ["shellfish", "fish"],
+  gingelly: ["sesame"],
+  rai: ["mustard"],
   crustaceans: ["shellfish"],
   prawn: ["shellfish"],
   prawns: ["shellfish"],
@@ -178,14 +201,27 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
   for (const raw of input ?? []) {
     // Filler around the food ("peanut allergy", "no peanuts", "peanut-free", "lactose intolerance",
     // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
-    const key = normaliseIndic(raw)
+    const key0 = normaliseIndic(raw)
       .trim()
       .toLowerCase()
+      // An assistant's structured value: "Peanuts (severe)", "Dairy Products", "wheat/gluten", "nuts: all".
+      .replace(/\bn\s*\/\s*a\b/g, "na")
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+      .replace(/[_:;.,!?"'`*]+/g, " ")
+      .replace(/\b(?:products?|items?|based|derivatives?|containing|traces?|of|any|all|kinds?|type|types)\b/g, " ");
+    // "wheat/gluten", "peanut & tree nut": each part is an allergen.
+    const parts = key0.split(/\s*(?:\/|&|\+|\band\b|\bor\b)\s*/).filter((p) => p.trim());
+    if (parts.length > 1) {
+      for (const p of parts) normaliseAllergens([p]).forEach((a) => out.add(a));
+      continue;
+    }
+    const key = key0
       .replace(/[-\s]+/g, " ")
       .replace(/\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce)|sensitiv(?:e|ity)|free|severe|mild|serious|bad|no|not|without|avoid)\b/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-    if (!key) continue;
+    // "nil", "none", "n/a", "nothing": no allergy at all.
+    if (!key || /^(?:nil|none|nothing|na|n a|null|nahi|koi nahi|no allergies|not applicable)$/.test(key)) continue;
     // A taste ("not too spicy", "less oily") is a preference, not an allergy: it doesn't belong here.
     if (TASTE_NOT_ALLERGY.test(key)) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];

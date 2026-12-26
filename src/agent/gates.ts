@@ -127,7 +127,7 @@ export function budgetRaise(text: string, lastReply: string | undefined): number
 }
 
 /** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
-const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
+const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid|ingredients? (?:you'?d|you would|to) (?:like (?:me )?to )?avoid|anything to keep out)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
 const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
 
 /**
@@ -137,6 +137,14 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
 export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   const cleaned = normaliseIndic(text)
+    // Bulleted or line-by-line answers ("- peanuts\n- dairy", "1. peanuts\n2. dairy") are one list.
+    .replace(/(?:^|\n)\s*(?:[-*•·]|\d+[.)])\s*/g, ", ")
+    .replace(/\s*\n+\s*/g, ", ")
+    .replace(/^[\s,]+/, "")
+    .replace(/^(?:nope|nah|no|yes+|yeah|yep|jee|ji|haan)[\s,!.:-]+(?=[a-z])/i, "")
+    .replace(/^(?:my\s+)?(?:husband|wife|son|daughter|kid|mom|dad|brother|sister|partner|friend)\s*[:,-]\s*/i, "")
+    .replace(/\s*[,.;-]?\s*\b(?:very\s+severe|severe|mild|serious|all\s+kinds|lol|haha|thanks|thank\s+you)\b[.!]*/gi, " ")
+    .replace(/,?\s*\b(?:though|but|except)\b.*$/i, "")
     .trim()
     .replace(/^(?:ya|yaa|hmm+|um+|uh+|actually|well|so|ok(?:ay)?)[\s,.:-]+/i, "")
     .replace(/[\s,]+(?:please|pls|plz|thanks|thank\s+you|bro|yaar|bhai|ji|wala|wali|waala)\s*[.!]*$/i, "")
@@ -159,11 +167,11 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   residue = residue.replace(/\btree\s+nuts?\b/g, "peanut").replace(/\bsea\s+food\b/g, "seafood");
   const words = residue.split(/[\s,]+/).filter(Boolean);
   const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
-  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff|n|powder|oil|ka|ki|tel|just|thanks|\d{1,5}|rs|rupees?|people|persons|log|us|of|veg|vegetarian|vegan|jain|eggetarian|budget|max|for)$/.test(w.replace(/[.]+$/, "")) || isAllergenWord(w.replace(/[.]+$/, "")))) return [];
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff|n|powder|oil|ka|ki|tel|just|thanks|\d{1,5}|rs|rupees?|people|persons|log|us|of|veg|vegetarian|vegan|jain|eggetarian|budget|max|for|i'?m|im|am|i|no|kinds?|very)$/.test(w.replace(/[.]+$/, "")) || isAllergenWord(w.replace(/[.]+$/, "")))) return [];
   // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
   // Only the allergen words go to the reader; a budget, a headcount or a diet in the same answer is read
   // from the whole message as usual ("peanuts, 300", "veg, peanuts", "dairy, 2 people").
-  const foods = cleaned.replace(/\b(?:\d{1,5}|rs|rupees?|people|persons|log|us|veg|vegetarian|vegan|jain|eggetarian|budget|max|for)\b/gi, " ").replace(/\s*,\s*(?=,|$)/g, "").replace(/^[\s,&]+|[\s,&]+$/g, "").replace(/^(?:and|aur)\s+/i, "").replace(/\s+/g, " ").trim();
+  const foods = cleaned.replace(/\b(?:\d{1,5}|rs|rupees?|people|persons|log|us|veg|vegetarian|vegan|jain|eggetarian|budget|max|for|i'?m|im|am|i|no\s+budget|no)\b/gi, " ").replace(/\s*,\s*(?=,|$)/g, "").replace(/^[\s,&]+|[\s,&]+$/g, "").replace(/^(?:and|aur)\s+/i, "").replace(/\s+/g, " ").trim();
   return (limitsFromMessage(`allergic to ${(foods || cleaned).replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "").replace(/\.\s*/g, ", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 }
 
@@ -189,7 +197,7 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   }
   // "Peanuts, 300" answering "any allergies, and what's your budget?": the amount is the cap.
   if (out.maxTotal == null && lastReply && ASKED_BUDGET.test(lastReply)) {
-    const amt = norm(text).match(/(?:^|[,\s])(?:rs\.?\s*|₹\s*)?(\d{3,5})(?=\s*(?:,|$|rs|rupees?|tak|max|budget))/);
+    const amt = text.toLowerCase().match(/(?:^|[,\s])(?:rs\.?\s*|₹\s*|inr\s*)?(\d{3,5})(?:\/-)?(?=\s*(?:,|$|rs|rupees?|tak|max|budget|and\b))/);
     if (amt) out.maxTotal = Number(amt[1]);
   }
   // "No limit", "any price is fine", "koi limit nahi" answering Genie's budget question: no cap.

@@ -252,16 +252,29 @@ export function allergySyntax(input: string): string {
     // but I'm not, and I'm ordering only for me".
     .replace(new RegExp(String.raw`\b(?:my\s+)?[a-z]+\s+(?:is|are)\s+allergic\s+to\s+(?:${A})\s*,?\s*but\s+(?:i'?m|i\s+am)\s+not\b(?=[^.!?]*\b(?:only|just)\s+for\s+(?:me|myself)\b)`, "g"), " ")
     // "No peanuts no dairy", "zero egg zero soy", "no peanuts & no dairy": one list.
-    .replace(new RegExp(String.raw`\b(no|zero|without)\s+(${ALLERGEN_WORDS})\s*(?:,|&|and)?\s*(?:no|zero|without)\s+(?=(?:${ALLERGEN_WORDS})\b)`, "g"), "$1 $2 and ")
-    .replace(new RegExp(String.raw`\b(no|zero|without)\s+(${ALLERGEN_WORDS})\s*(?:,|&|and)?\s*(?:no|zero|without)\s+(?=(?:${ALLERGEN_WORDS})\b)`, "g"), "$1 $2 and ")
+    .replace(new RegExp(String.raw`(?<=\b(?:no|zero|without)\s+(?:(?:${ALLERGEN_WORDS})\s+and\s+)*(?:${ALLERGEN_WORDS}))\s*(?:,|&|and)?\s*(?:no|zero|without)\s+(?=(?:${ALLERGEN_WORDS})\b)`, "g"), " and ")
     // "No peanuts pls", "no nuts ok", "no egg ji", "no fish at any cost": filler after the allergen.
     .replace(new RegExp(String.raw`\b(no|without|zero)\s+(${ALLERGEN_WORDS})\s+(?:pls|plz|please|ok|okay|ji|bhai|yaar|bro|sir|at\s+any\s+cost|at\s+all|whatsoever|strictly)\b`, "g"), " $1 $2 . ")
     // "Kaju kha nahi sakta", "doodh pee nahi sakta": the food, then "can't eat / drink".
     .replace(new RegExp(String.raw`\b(${A})\s+(?:kha|khaa|pee|pi|le)\s+(?:nahi|nahin)\s+(?:sakta|sakti|sakte|paata|paati)\b`, "g"), " . no $1 . ")
     // "Does it have peanuts? I'm allergic", "is there peanut in this? I am allergic": the food asked about.
-    .replace(new RegExp(String.raw`[^.!?]*?\b(${ALLERGEN_WORDS})\b[^.!?]*\?\s*(?:and\s+)?(?:i'?m|i\s+am|im|main|mujhe)\s+(?:very\s+|severely\s+|badly\s+)?(?:allergic|allergy\s+hai)(?:\s+to\s+(?:it|that|them))?\b`, "g"), " . allergic to $1 . ")
+    .replace(new RegExp(String.raw`[^.!?]*?\b(${ALLERGEN_WORDS})\b[^.!?]*\?\s*(?:and\s+)?(?:(?:i'?m|i\s+am|im|main|mujhe)\s+)?(?:very\s+|severely\s+|badly\s+|severe\s+)?(?:allergic|allergy\s+hai|allergy)(?:\s+to\s+(?:it|that|them))?\b`, "g"), " . allergic to $1 . ")
     // "No peanuts dosa", "no gluten pizza please", "without dairy dal makhani": the allergen, then the dish.
-    .replace(new RegExp(String.raw`\b(no|without|bina)\s+(?:any\s+)?(${ALLERGEN_WORDS})\s+(?!(?:and|or|aur|ya|nor|n|please|pls|allerg\w*|intoleran\w*|at|ever|for|in|today|tonight|whatsoever|products?|items?|stuff|based|free|either|too|also|bhi|se|ke|ka|ki|nahi|mat|due|because|as|is|are|or)\b)(?=[a-z]{3,})`, "g"), " $1 $2 . ")
+    .replace(new RegExp(String.raw`\b(no|without|bina)\s+(?:any\s+)?(${ALLERGEN_WORDS})\s+(?!(?:and|or|aur|ya|nor|n|please|pls|allerg\w*|intoleran\w*|at|ever|for|in|today|tonight|whatsoever|products?|items?|stuff|based|free|either|too|also|bhi|se|ke|ka|ki|nahi|mat|due|because|as|is|are|or)\b)(?!(?:${ALLERGEN_WORDS})\b\s*(?:$|[,.;!?]|(?:please|pls|and|or|allerg\w*|nahi|mat)\b))(?=[a-z]{3,})`, "g"), " $1 $2 . ")
+    // A later message adding to the allergies: "also dairy", "dairy too", "and dairy", "plus gluten",
+    // "forgot to mention, shellfish", "eggs as well", "dairy bhi", "aur dairy bhi", "doodh bhi nahi".
+    .replace(new RegExp(String.raw`^\s*(?:oh\s+)?(?:(?:and|also|plus|aur|oh|forgot\s+to\s+mention|one\s+more(?:\s+thing)?|i\s+forgot)[\s,:-]+)+(${A})(?:\s+(?:too|also|as\s+well|bhi(?:\s+nahi)?))?\s*[.!]*\s*$|^\s*(${A})\s+(?:too|also|as\s+well|bhi(?:\s+nahi)?)\s*[.!]*\s*$`), (_m, a?: string, b?: string) => ` allergic to ${a ?? b} `)
+    // "Peanut allergy. Dairy too." / "Also dairy." in the same message as an allergy.
+    .replace(new RegExp(String.raw`(allerg[^.!?]*[.!?]\s*)(?:also\s+|and\s+|plus\s+)?(${A})\s+(?:too|also|as\s+well|bhi)\s*(?=[.!?]|$)`, "g"), "$1 allergic to $2 ")
+    .replace(new RegExp(String.raw`(allerg[^.!?]*[.!?]\s*)(?:also|and|plus|aur)\s+(${A})\s*(?=[.!?]|$)`, "g"), "$1 allergic to $2 ")
+    // "Avoid anything with peanuts in it", "allergic 2 peanuts", "no peanuts (allergy)",
+    // "I'm allergic to eggs, my wife to dairy", "my son: peanuts. my daughter: dairy."
+    .replace(/\b(?:avoid|no|skip)\s+anything\s+(?:with|containing|that\s+has)\s+([a-z ]{3,20}?)\s+(?:in\s+it|inside)\b/g, " no $1 ")
+    .replace(/\ballergic\s+2\s+/g, "allergic to ")
+    .replace(/\s*\(\s*(?:allergy|allergic|allergies|severe|severe\s+allergy)\s*\)/g, ", allergy ")
+    .replace(new RegExp(String.raw`,\s*(?:and\s+)?(?:my|his|her)\s+[a-z]+\s+(?:is\s+)?(?:allergic\s+)?to\s+(${A})\b`, "g"), " and $1")
+    .replace(new RegExp(String.raw`\b(?:my|our|his|her)\s+[a-z]+\s*:\s*(${A})\b`, "g"), " . allergic to $1 . ")
+    .replace(/\b(i\s+)?(?:cant|can'?t|cannot)\s+have\s+([a-z ]{3,20}?)\s*,?\s+(?:it'?s|its|thats|that'?s)\s+an?\s+allergy\b/g, " allergic to $2 ")
     // A tag question ("I said no dairy earlier, remember?", "no peanuts, right?") restates; it doesn't ask.
     .replace(/,?\s*(?:remember|right|ok|okay|na|naa|yeah|correct|haina|hai\s+na)\s*\?+\s*$/, ".")
     .replace(/\s*\n+\s*/g, ". ")
@@ -374,7 +387,10 @@ export function allergySyntax(input: string): string {
     .replace(/\b(?:i(?:'ll|\s+will|\s+would|'d)?\s+(?:literally\s+)?die|i\s+end\s+up\s+in\s+(?:the\s+)?hospital|i\s+(?:swell|puff)\s+up)\s+(?:if\s+i\s+(?:eat|have|touch)|with|from|after(?:\s+eating)?)\s+([a-z]{3,15})\b/g, " no $1, ")
     .replace(/\b(?:can.?t|cannot|can\s+not)\s+(?:go\s+near|be\s+near|touch)\s+([a-z]{3,15})\b/g, " no $1, ")
     .replace(/\b([a-z]{3,15}(?:\s+(?:and|aur)\s+[a-z]{3,15})?)\s+(?:make|makes|made|give|gives|trigger|triggers|set\s+off|sets\s+off)\s+(?:my|his|her)\s+(?:throat\s+(?:close|swell|tight)|asthma|anaphylaxis|hives|eczema|airways?\s+close)\b/g, " no $1, ")
-    .replace(/\b(?:hold|skip|leave out|minus)\s+the\s+/g, "no ");
+    .replace(/\b(?:hold|skip|leave out|minus)\s+the\s+/g, "no ")
+    // Allergens in a row with no separator ("allergic to peanuts dairy", "peanut dairy allergy",
+    // "no peanut dairy"): a list. Food phrases ("peanut butter", "soy sauce") were read above.
+    .replace(new RegExp(String.raw`(?<=\b(?:${ALLERGEN_WORDS}))\s+(?=(?:${ALLERGEN_WORDS})\b(?!\s+(?:biryani|curry|fry|masala|tikka|roll|rice|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd)))`, "g"), " and ");
 }
 
 /** Every word dabba reads as an allergen, longest first, for spotting them with no separator around. */

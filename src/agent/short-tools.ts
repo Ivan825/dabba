@@ -11,7 +11,7 @@ export const SHORT_TOOL_DESCRIPTIONS: Record<string, string> = {
   view_cart: "The cart now: items, totals, ETA and the limits it is held to.",
   preview_order: "Price the cart and get a confirmation_id. Show the preview and wait for the person's yes.",
   place_order: "Place the previewed order with its confirmation_id, only after the person said yes to that preview.",
-  track_order: "Status and ETA of an order.",
+  track_order: "Status and ETA of an order; history {from,to} (YYYY-MM-DD) also lists past orders.",
   cancel_order: "Cancel an order the person asked to cancel, while it can still be cancelled.",
 };
 

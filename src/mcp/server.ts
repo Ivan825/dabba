@@ -8,7 +8,7 @@ import { getMenu, searchRestaurants } from "@/lib/commerce/catalogue";
 import { CommerceError } from "@/lib/commerce/errors";
 import { logToolCall } from "@/lib/commerce/activity";
 import { requestPageApproval } from "@/lib/commerce/approvals";
-import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
+import { cancelOrder, listOrders, pastOrders, placeOrder, previewOrder, trackOrder } from "@/lib/commerce/orders";
 import { profileSummary, type Actor, confirmAllergies } from "@/lib/commerce/users";
 import { ALLERGENS, DIETS } from "@/lib/safety";
 import { isAffirmative } from "@/agent/gates";
@@ -345,12 +345,29 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
     {
       _meta: CARD,
       title: "Track an order",
-      description: "Status (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED), timeline and minutes remaining. Defaults to the latest order.",
-      inputSchema: strictArgs({ order_id: z.string().max(40).optional() }),
+      description:
+        "Status (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED), timeline and minutes remaining. Defaults to the latest order. Pass history (dates in India time, YYYY-MM-DD) to also get past orders in that range as past_orders: \"what did I order last Friday\", \"my orders this week\".",
+      inputSchema: strictArgs({
+        order_id: z.string().max(40).optional(),
+        history: z
+          .object({
+            from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+            to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+            limit: z.number().int().min(1).max(20).optional(),
+          })
+          .strict()
+          .optional(),
+      }),
       outputSchema: out.orderOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ order_id }) => run(() => trackOrder(actor, order_id)),
+    ({ order_id, history }) =>
+      run(async () => {
+        const latest = await trackOrder(actor, order_id);
+        if (!history) return latest;
+        const past = await pastOrders(actor, history);
+        return { ...latest, past_orders: past.orders, past_orders_matched: past.matched, ...(past.range ? { past_orders_range: past.range } : {}) };
+      }),
   );
 
   server.registerTool(

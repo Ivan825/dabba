@@ -583,6 +583,31 @@ export async function trackOrder(actor: Actor, orderId?: string) {
   return orderView(o, await restaurantName(o.restaurantId));
 }
 
+/**
+ * Past orders placed between two dates (India time, inclusive), newest first: "what did I order last
+ * Friday", "my orders this week". One line each, so an assistant can answer or reorder by id.
+ */
+export async function pastOrders(actor: Actor, range: { from?: string; to?: string; limit?: number } = {}) {
+  const istDay = (d: Date) => new Date(d.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const all = await listOrders(actor, 100);
+  const within = all.filter((o) => {
+    const day = istDay(new Date(o.placed_at));
+    return (!range.from || day >= range.from) && (!range.to || day <= range.to);
+  });
+  return {
+    orders: within.slice(0, range.limit ?? 10).map((o) => ({
+      order_id: o.order_id,
+      placed_on: istDay(new Date(o.placed_at)),
+      restaurant: o.restaurant.name,
+      items: o.items.map((i) => `${i.quantity} × ${i.name}`).join(", "),
+      total: o.total,
+      status: o.status,
+    })),
+    matched: within.length,
+    ...(range.from || range.to ? { range: { from: range.from ?? null, to: range.to ?? null } } : {}),
+  };
+}
+
 export async function cancelOrder(actor: Actor, orderId: string | undefined, reason?: string) {
   const o = await syncStatus(await findOrder(actor, orderId));
   // An assistant may cancel only orders placed through its own token; the person can cancel any.

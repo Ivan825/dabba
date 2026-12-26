@@ -156,6 +156,16 @@ describe("MCP tools end to end", () => {
 
     const tracked = await call("track_order", { order_id: placed.data.order_id });
     expect(tracked.data.timeline).toHaveLength(5);
+    // Past orders by date (India time): today's order is in today's range, not in last year's.
+    const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+    const hist = await call("track_order", { history: { from: today, to: today } });
+    expect(hist.isError).toBe(false);
+    expect(hist.data.past_orders.map((o: { order_id: string }) => o.order_id)).toContain(placed.data.order_id);
+    expect(hist.data.past_orders[0]).toMatchObject({ placed_on: today, total: dish.price });
+    const old = await call("track_order", { history: { to: "2025-01-01" } });
+    expect(old.data.past_orders).toEqual([]);
+    const bad = await call("track_order", { history: { from: "last friday" } });
+    expect(bad.isError).toBe(true);
     const cancelled = await call("cancel_order", { order_id: placed.data.order_id });
     expect(cancelled.data.status).toBe("CANCELLED");
   });

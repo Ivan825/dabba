@@ -39,6 +39,21 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Search: the dish asked for is no longer hidden by the words around it.**
+  - Words like "starving", "crispy", "punjabi", "birthday" or "somewhere similar in town" next to a named dish used to be reported as missing dishes, and the assistant was told to say the dish wasn't available while it was the top result. Now such a word counts as missing only when it's a food no menu has ("veg momos", "dragon chicken", "chicken mandi"), or when nothing else in the request names a dish.
+  - Several items in one request are read one by one. In "masala dosa and filter coffee", the dosa is found and coffee is named as missing, without calling the whole request unavailable.
+  - New spellings and names: vadapav, pavbhaji, gulabjamun, bhelpuri, golgappe, puchka, chowmein, szechuan, frankie, shrimp, chicken makhani, fried fish, roganjosh, uppittu, chitranna, and "something sweet / sweets / mithai" for desserts. Also 45 more Devanagari dish words (मंचूरियन, दाबेली, गोलगप्पे, चिली, लेमन राइस, करेले…), "करेले के बिना", and "onion mat daalna".
+  - Sorting by price or speed lists the dish asked for first ("cheap Schezwan Fried Rice", "Butter Chicken fast").
+  - "South indian biryani" or "north indian paneer" no longer limits results to kitchens filed under that cuisine.
+  - "Only sold in other cities" is no longer said when the dish is sold here but hidden by the person's rules.
+- **Consent and picks:**
+  - Now read as a yes: "chalo theek hai", ✅, 👌, "okey", "go on", "ship it".
+  - "First and third", "the first two" and "options 1 and 3" allow both dishes.
+  - "I and my 2 roommates" counts 3 people; "me + 3 friends" counts 4.
+  - "2 more" adds two; "do I need one more?" changes nothing.
+  - "deal" is no longer read as dal.
+  - A reply saying a dish is "not too spicy" is still checked for offering a dish that fits no version of the person's diet or allergies.
+- 59 new tests. 4,663 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% top-1, 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.972 → 0.983, recall 1, unsafe 0; oracle 0 mismatches.
 - **Safety: allergens an outside assistant passes in a structured field weren't mapped.** Over MCP, `avoid_allergens: ["Peanuts (severe)"]`, `["Dairy Products"]`, `["sea food"]` and `["wheat/gluten"]` were stored as unknown words, so peanut, dairy, shellfish and gluten dishes were shown as safe.
   - Values are now cleaned: brackets, punctuation and "products / any / all kinds" are dropped, and "a/b" or "a & b" are split.
   - New aliases: hazelnut, macadamia, pecan, chironji, semolina, sooji, rava, barley, rye, whey, casein, mayo, kekda, gingelly, rai.

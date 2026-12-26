@@ -25,6 +25,7 @@ const YES = [
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
   "kardo", "order karo", "order kar do", "chalega", "bilkul", "pakka", "sahi hai", "done hai", "bhej do", "bhejo", "bhej dijiye", "bhijwa do", "mangwa do",
   // Tamil, Telugu, Kannada, Marathi, Bengali
+  "okey", "okk", "okie", "okayy", "go on", "ship it", "chalo", "chalo theek hai", "chalo thik hai", "theek hai chalo", "haan chalo", "done", "yes please",
   "seri", "sari", "aamam", "aama", "avunu", "sare", "sarey", "houdu", "aaythu", "ho", "hoy", "chalel", "hyan", "thik ache",
 ];
 /** Handing the choice to Genie ("you pick", "anything is fine", "kuch bhi") is not consent to a specific order. */
@@ -53,7 +54,7 @@ const GOODBYE = /^(ok|okay|k|kk|cool|great|nice|alright|fine|sure)?\s*(thanks|th
 
 export function isAffirmative(text: string): boolean {
   // A thumbs-up on its own is a yes.
-  if (/^\s*👍[\u{1F3FB}-\u{1F3FF}]?\s*$/u.test(text)) return true;
+  if (/^\s*(?:👍[\u{1F3FB}-\u{1F3FF}]?|✅|✔️?|👌[\u{1F3FB}-\u{1F3FF}]?)\s*$/u.test(text)) return true;
   if (/[?？]/.test(text)) return false;
   // "No changes", "nothing else", "that's all", "bas itna": closing the order, not a no.
   const t = norm(text).replace(/\b(?:no (?:changes?|edits?|more changes)|nothing else|that'?s all|that is all|bas itna(?: hi)?|aur kuch nahi)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -800,6 +801,11 @@ export function undoToQuantity(message: string): number | undefined {
 }
 
 export function relativeQuantity(message: string, current: number): number | undefined {
+  // "Do I need one more?", "should I get another?": asking, not changing.
+  if (/\?\s*$/.test(message) && /\b(?:do|should|would|will|is|are|need)\b/i.test(message)) return undefined;
+  // "2 more", "add 3 more", "do aur": that many more of the dish already in the dabba.
+  const nMore = norm(message).match(/^(?:add\s+|make\s+it\s+|get\s+|give\s+me\s+)?(\d|two|three|four|five|do|teen|char)\s+(?:more|aur|extra)\b/);
+  if (current >= 1 && nMore) return current + (COUNT_WORDS[nMore[1]] ?? Number(nMore[1]));
   const back = undoToQuantity(message);
   if (back && back !== current) return back;
   const doubled = doubledQuantity(message, current);
@@ -1098,7 +1104,7 @@ export const wantsOrder = (text: string) => /\b(?:order|get me|i want|i.?ll have
 const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6 };
 /** "For 4 people", "for three of us", "char log ke liye", "family of five": how many the order feeds. */
 export function headcount(text: string): number | undefined {
-  const t = norm(normaliseIndic(text));
+  const t = norm(normaliseIndic(text.replace(/\s*\+\s*(?=\d|one|two|three|four|five|six|my)/gi, " and ")));
   // "2 adults and 3 kids", "4 adults, 2 children": the people add up.
   const groups = [...t.matchAll(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:adults?|kids?|children|bachche|bacche|grown ?ups?|seniors?)\b/g)];
   if (groups.length >= 2) {
@@ -1111,7 +1117,7 @@ export function headcount(text: string): number | undefined {
     if (n >= 2 && n <= 30) return n;
   }
   // "Me and my wife and 2 kids" → 4; "me and 3 friends" → 4; "for me and 2 colleagues" → 3.
-  const meAnd = t.match(/\bme\s+and\s+(?:my\s+)?(?:(?:wife|husband|partner)\s+and\s+(?:my\s+)?)?(\d{1,2}|two|three|four|five|six|seven|eight)\s+(?:kids|children|friends|colleagues|flatmates|roommates|guests|others|people)\b/);
+  const meAnd = t.replace(/\s*\+\s*/g, " and ").match(/\b(?:me|i|myself)\s+(?:and|plus|&)\s+(?:my\s+)?(?:(?:wife|husband|partner)\s+and\s+(?:my\s+)?)?(\d{1,2}|two|three|four|five|six|seven|eight)\s+(?:kids|children|friends|colleagues|flatmates|roommates|guests|others|people)\b/);
   if (meAnd) {
     const n = (COUNT_WORDS[meAnd[1]] ?? Number(meAnd[1])) + 1 + (/\b(?:wife|husband|partner)\s+and\b/.test(meAnd[0]) ? 1 : 0);
     if (n >= 2 && n <= 30) return n;
@@ -1282,14 +1288,19 @@ const POSITION: Record<string, number> = { first: 0, "1st": 0, pehla: 0, pehli: 
  * inside a longer one counts once). Undefined unless the message points by position and the reply
  * offered at least two dishes, so code can refuse an add of any other dish.
  */
-export function referencedOption(message: string, lastReply: string, dishNames: readonly string[]): { position: string; name: string } | undefined {
+export function referencedOption(message: string, lastReply: string, dishNames: readonly string[]): { position: string; name: string; names: string[] } | undefined {
   const t = norm(message);
+  const POS = "first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri";
+  // "First and third", "the first two", "options 1 and 3": several picks at once.
+  const pair = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
+  const firstN = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
+  const nums = message.toLowerCase().match(/(?:^|\s)(?:options?|numbers?|no\.?|#)\s*([1-4])\s*(?:and|&|,|aur|\+)\s*#?\s*([1-4])\b/);
   // "first time", "the first restaurant", "at first": not a pick among the dishes offered; try the next position word.
   const m = [...t.matchAll(/\b(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri)\b(?:\s+(one|option|dish|wala|wali|waala|choice|pick))?/g)].find(
     (x) => !/^\s*(?:time|restaurant|place|kitchen|order|message|of all|week|day)\b/.test(t.slice((x.index ?? 0) + x[0].length)) && !/\bat\s+$/.test(t.slice(0, x.index)) && (x[2] || t.split(/\s+/).length <= 6),
   );
   const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
-  if (!m && !numbered) return undefined;
+  if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();
   const found: { at: number; end: number; name: string }[] = [];
   for (const name of new Set(dishNames.map((n) => n.replace(/\s*\([^)]*\)\s*/g, " ").trim()))) {
@@ -1301,9 +1312,22 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
     .filter((f) => !found.some((o) => o !== f && o.at <= f.at && o.end >= f.end && o.end - o.at > f.end - f.at))
     .sort((a, b) => a.at - b.at);
   if (options.length < 2) return undefined;
+  const at = (w: string) => (w === "last" || w === "aakhri" ? options.length - 1 : POSITION[w]);
+  const several = pair
+    ? [at(pair[1]), at(pair[2])]
+    : firstN
+      ? Array.from({ length: /two|2|do/.test(firstN[1]) ? 2 : 3 }, (_, k) => k)
+      : nums
+        ? [Number(nums[1]) - 1, Number(nums[2]) - 1]
+        : undefined;
+  if (several) {
+    if (several.some((k) => k == null || k >= options.length)) return undefined;
+    const names = [...new Set(several.map((k) => options[k!].name))];
+    return { position: (pair ?? firstN ?? nums)![0].trim(), name: names[0], names };
+  }
   const i = numbered ? Number(numbered[1]) - 1 : m![1] === "last" || m![1] === "aakhri" ? options.length - 1 : POSITION[m![1]];
   if (i == null || i >= options.length) return undefined;
-  return { position: (numbered ? numbered[0] : m![0]).trim(), name: options[i].name };
+  return { position: (numbered ? numbered[0] : m![0]).trim(), name: options[i].name, names: [options[i].name] };
 }
 
 /**
@@ -1398,10 +1422,13 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
   }
   const out = new Set<string>();
   for (const sentence of reply.split(/(?<=[.!?।])\s+|\n+/)) {
-    const s = sentence.toLowerCase();
-    if (/\b(?:can.?t|cannot|won.?t|isn.?t|not|no|instead\s+of|contains?|has\s+(?:egg|meat|dairy|nuts?)|hidden|left\s+out|skip|avoid|unsafe|doesn.?t\s+fit|rules?\s+out|ruled\s+out|blocked)\b/.test(s)) continue;
+    // "Not too spicy", "no worries" are about taste or tone, not about ruling the dish out.
+    const s = sentence.toLowerCase().replace(/\b(?:not|no)\s+(?:too|very|that|so|worries|problem|rush)\b/g, " ");
     for (const [base, variants] of byName) {
-      if (base.length < 5 || !new RegExp(`\\b${base.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(s)) continue;
+      const hit = base.length < 5 ? null : new RegExp(`\\b${base.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).exec(s);
+      if (!hit) continue;
+      // A sentence explaining that the dish is ruled out ("I can't add the Chicken Biryani, it isn't veg") is fine.
+      if (/\b(?:can.?t|cannot|won.?t|isn.?t|not|no|instead\s+of|contains?|has\s+(?:egg|meat|dairy|nuts?)|hidden|left\s+out|skip|avoid|unsafe|doesn.?t\s+fit|rules?\s+out|ruled\s+out|blocked)\b/.test(s)) continue;
       if (variants.every((d) => dishViolations({ id: d.id ?? base, name: d.name, vegType: d.vegType, jainFriendly: d.jainFriendly, allergens: d.allergens }, { diet: profile.diet as Diet, allergens: [...profile.allergens] }).length > 0)) out.add(base);
     }
   }

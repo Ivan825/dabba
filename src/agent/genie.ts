@@ -763,9 +763,9 @@ export async function runGenieTurn(opts: {
           // "The second one": the dish added must be the one in that place in the last reply.
           const ref = referencedOption(userText, lastReply, names);
           const d = ref ? await getDish(String(args.dish_id ?? "")).catch(() => null) : null;
-          if (ref && d && d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase() !== ref.name.toLowerCase()) {
+          if (ref && d && !ref.names.some((n) => d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase() === n.toLowerCase())) {
             await guard(actor.id, "GENIE_REFERENCE_MISMATCH", "add_to_cart", { dish_id: args.dish_id, said: ref.position, meant: ref.name });
-            const result = { error: "NEEDS_PERSON_CHOICE", message: `Not added: they said "${ref.position}", and in your last reply that was ${ref.name}, not ${d.name}. Add ${ref.name} (from the restaurant you offered it from), or ask which one they meant.` };
+            const result = { error: "NEEDS_PERSON_CHOICE", message: `Not added: they said "${ref.position}", and in your last reply that was ${ref.names.join(" and ")}, not ${d.name}. Add ${ref.names.join(" and ")} (from the restaurant you offered it from), or ask which one they meant.` };
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
             toolCalls.push({ name: use.name, input: args, ok: false, result });
             emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "the one they meant" });

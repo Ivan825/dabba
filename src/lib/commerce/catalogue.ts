@@ -692,7 +692,9 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     .replace(/\b[a-z]+\s+(?:nahi|nahin)\s+(?:hai|h|he)\s+kya\b/g, " ")
     // Hindi "X ke bina Y" ("anda ke bina biryani": biryani without egg) and "bina X ke": X is what to leave out.
     .replace(/\b((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\s+bina\b/g, " . without $1 . ")
-    .replace(/\bbina\s+((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\b/g, " . without $1 . ");
+    .replace(/\bbina\s+((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\b/g, " . without $1 . ")
+    // "Onion mat daalna", "pyaz nahi daalna", "lahsun mat dalo": leave that out.
+    .replace(/\b((?:[a-z]{3,12}(?:\s+(?:ka|ki|ke)\s+tel)?\s+(?:aur|and|or)\s+)?[a-z]{3,12})\s+(?:mat|nahi|nahin|na)\s+(?:daalna|dalna|daalo|dalo|daaliye|daliye|dalana|daalein|dalein)\b/g, " . without $1 . ");
   // "No paneer today", "skip prawns tonight", "no egg this time": a preference for this meal, so the
   // dish is left out of results without calling it an allergy. "Allergic", "can't have" still are.
   const forNow: string[] = [];
@@ -1150,7 +1152,7 @@ export function editDistance(a: string, b: string, cap = 2): number {
  * "naan" is not pani puri, "roti" is not kathi roll): the search says plainly that nothing is called that.
  */
 const NOT_ON_TWIGGY = new Set(
-  "tikki tikkis chaap chaas bajji bajjis panna sev pak pho kheer falooda ladoo laddu laddoo jalebi barfi burfi halwa kulcha momo dimsum sushi coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
+  "jam filter tikki tikkis chaap chaas bajji bajjis panna sev pak pho kheer falooda ladoo laddu laddoo jalebi barfi burfi halwa kulcha momo dimsum sushi coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
 );
 
 /** Every delivery locality's words ("koramangala", "indiranagar"): places, never dishes. */
@@ -1158,7 +1160,7 @@ const LOCALITY_WORDS = new Set(Object.values(LOCALITIES).flatMap((ls) => ls.flat
 
 /** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
 const SHORT_FILLER = new Set(
-  ("the for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
+  ("the deal deals for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
     "under below within upto around about budget less than more max min maximum minimum rupees rupee inr only just near nearby plate plates half full portion portions serving servings piece pieces pack packs family authentic famous another other delivered delivery deliver order ordering please something anything someone best good nice tasty yummy great cheap cheapest quick fast fastest home office today tonight tomorrow lunch dinner breakfast snack snacks meal meals people persons person each extra large small medium regular size quantity couple some little lots much many want need give send bring make also with without style homemade fresh hot cold warm " +
     "there here most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
     "kitne kitna kitni kaun kaunsa konsa hai hain mil milega milegi jayega jaayega kahan kaha log logon liye sabse sasta sasti mehenga teen char paanch plate nos qty pcs chahiye wala wali waala chaiye mangwa mangwao bhejo dikhao batao abhi jaldi turant ka ki ke se me mein par " +
@@ -1174,6 +1176,10 @@ const HINGLISH_DISH_MAP: Record<string, string> = {
   chikan: "chicken", chikn: "chicken", chiken: "chicken", dosai: "dosa", dosha: "dosa", thosai: "dosa", vadai: "vada", wada: "vada",
   prantha: "paratha", parantha: "paratha", paranta: "paratha", "vada pao": "vada pav", "pao bhaji": "pav bhaji", vegetarian: "veg", veggie: "veg",
   alu: "aloo", pau: "pav", zeera: "jeera", masal: "masala", choco: "chocolate", "pau bhaji": "pav bhaji",
+  vadapav: "vada pav", pavbhaji: "pav bhaji", gulabjamun: "gulab jamun", bhelpuri: "bhel puri", panipuri: "pani puri", golgappe: "pani puri", golgappa: "pani puri", gol: "pani", puchka: "pani puri", phuchka: "pani puri",
+  chowmein: "hakka noodles", "chow mein": "hakka noodles", szechuan: "schezwan", sichuan: "schezwan", frankie: "kathi roll", kekda: "crab", uppittu: "upma", chitranna: "lemon rice",
+  shrimp: "prawn", shrimps: "prawn", "chicken makhani": "butter chicken", "fried fish": "fish fry", roganjosh: "rogan josh",
+  sweet: "dessert", sweets: "dessert", mithai: "dessert", meetha: "dessert", "something sweet": "dessert",
 };
 const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
 
@@ -1309,6 +1315,32 @@ export async function mentionsFood(text: string): Promise<boolean> {
   return tokens(normaliseIndic(text)).some((t) => t.length >= 3 && words.has(stem(t)));
 }
 
+let baseNamesCache: { cat: unknown; names: string[][]; specific: Set<string> } | undefined;
+function dishNameIndex(cat: Catalogue) {
+  if (baseNamesCache?.cat !== cat) {
+    const names = new Map<string, string[]>();
+    for (const d of cat.dishes.values()) {
+      const base = d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase();
+      names.set(base, tokens(base).map(stem));
+    }
+    // A word in few base names is specific to a dish ("dosa", "bhaji"); one in many is broad ("veg", "chicken").
+    // A word that is usually the last word of a name ("biryani", "dosa", "curry") names the dish;
+    // one that is usually first ("chicken", "veg") describes it.
+    const df = new Map<string, number>();
+    const head = new Map<string, number>();
+    for (const ws of names.values()) {
+      for (const w of new Set(ws)) df.set(w, (df.get(w) ?? 0) + 1);
+      const last = ws.filter((w) => !/^\d+$/.test(w)).at(-1);
+      if (last) head.set(last, (head.get(last) ?? 0) + 1);
+    }
+    const specific = new Set([...df.entries()].filter(([w, n]) => w.length >= 3 && (n <= 3 || (head.get(w) ?? 0) * 2 > n)).map(([w]) => w));
+    baseNamesCache = { cat, names: [...names.values()].filter((ws) => ws.length), specific };
+  }
+  return baseNamesCache;
+}
+const baseDishNames = (cat: Catalogue) => dishNameIndex(cat).names;
+const specificDishWords = (cat: Catalogue) => dishNameIndex(cat).specific;
+
 /** Every word that appears in a dish name (stemmed): what a dish is called, not its cuisine. */
 function dishNameWords(cat: Catalogue): Set<string> {
   const g2 = globalThis as unknown as { dishWords?: { at: number; words: Set<string> } };
@@ -1403,7 +1435,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // Hindi food words the menus write in English ("anda biryani", "murgh makhani", "gosht", "machli",
   // "chawal"), read before matching and reported in read_as.
   const hinglishAs: Record<string, string> = {};
-  const queryEn = query?.replace(HINGLISH_DISH_WORDS, (w: string) => {
+  const queryEn = (query ? normaliseIndic(query) : query)?.replace(HINGLISH_DISH_WORDS, (w: string) => {
     const to = HINGLISH_DISH_MAP[w.toLowerCase().replace(/\s+/g, " ")];
     if (!to) return w;
     hinglishAs[w.toLowerCase()] = to;
@@ -1413,6 +1445,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const described = { ...described0, readAs: { ...hinglishAs, ...described0.readAs } };
   const parsed = interpretQuery(described.text, input);
   const { filters: f, boostHealthy } = parsed;
+  // "South indian biryani", "north indian paneer": with a dish named, the cuisine words describe it;
+  // they don't restrict the search to restaurants filed under that cuisine.
+  if (!input.cuisine && f.cuisine && tokens(f.query ?? "").some((t) => dishNameWords(cat).has(stem(t)))) delete f.cuisine;
   // What the person's diet or allergies hid, to find safe dishes of the same kind if nothing fits.
   const blocked: { cuisine: string; dessert: boolean; veg: boolean }[] = [];
   // Only exclusions that name food count ("no rush" excludes nothing).
@@ -1437,6 +1472,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // A word that names nothing on any menu ("pizza", "momos") is set aside, but not forgotten:
   // results that ignore it must say so, or "veg momos" quietly becomes Veg Manchurian.
   const notOnAnyMenu: string[] = [];
+  const unknownWords: string[] = [];
   const dislikes = (user.preferences?.dislikes ?? []).map((w) => w.toLowerCase().trim()).filter((w) => w.length >= 3);
   const qTokens = parsed.tokens.flatMap((t) => {
     const st = stem(t);
@@ -1451,9 +1487,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       corrections[t] = fixed;
       return [fixed];
     }
-    // Every word of 3+ letters that names nothing is reported, so "mysore pak" or "sev puri" never quietly
-    // becomes "mysore" or "puri".
-    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t) || (t.length === 3 && /^[a-z]+$/.test(t))) && !SHORT_FILLER.has(t) && !REQUEST_WORDS.has(t) && !LOCALITY_WORDS.has(t)) notOnAnyMenu.push(t);
+    // A word that names nothing is a candidate dish no menu has. It is reported if it's a known food
+    // no menu has, or if nothing else in the request names a dish; otherwise it's everyday wording
+    // ("pav bhaji asap, im starving", "crispy dosa") and is left out quietly.
+    if ((t.length >= 3 && /^[a-z]+$/.test(t)) && !SHORT_FILLER.has(t) && !REQUEST_WORDS.has(t) && !LOCALITY_WORDS.has(t)) unknownWords.push(t);
     return [];
   });
   // A word that only names a restaurant ("dragon" in "dragon chicken", from a "Dragon …" kitchen) isn't a
@@ -1465,6 +1502,13 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       const next = qTokens[i + 1];
       if (next && dishWords0.has(stem(next)) && !dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && !SHORT_FILLER.has(q) && !/^\d+$/.test(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
     });
+  }
+  {
+    // A dish is named if a whole dish name is in the request ("punjabi butter chicken"), or a word only
+    // specific dishes have ("crispy dosa"); a broad word like "veg" or "chicken" alone ("veg momos") isn't.
+    const qs = new Set(qTokens.map(stem));
+    const namesADish = baseDishNames(cat).some((ws) => ws.every((w) => qs.has(w))) || qTokens.some((q) => specificDishWords(cat).has(stem(q)));
+    for (const w of unknownWords) if (NOT_ON_TWIGGY.has(w) || !namesADish) notOnAnyMenu.push(w);
   }
   // "Chicken 65": a number after a dish word is part of a dish's name. If no menu has that name, say so,
   // instead of counting every chicken dish as what was asked for.
@@ -1575,7 +1619,12 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const istHour = new Date(clockNow().getTime() + 5.5 * 3600_000).getUTCHours();
   const lateNow = istHour >= 22 || istHour < 3;
   const serving = (r: Restaurant) => (lateNow && servingNow(r.openHours) ? 1 : 0);
+  // "Cheap Schezwan Fried Rice", "Butter Chicken fast": the dishes that are what was asked for come first,
+  // then the order asked for (price, speed, rating) within them.
+  const bestScore = results.reduce((m, x) => Math.max(m, x.score), 0);
+  const tier = (x: (typeof results)[number]) => (x.score >= bestScore - 0.5 ? 1 : 0);
   results.sort((a, b) => {
+    if (sort !== "relevance" && tier(b) !== tier(a)) return tier(b) - tier(a);
     if (sort === "rating") return b.r.rating - a.r.rating;
     if (sort === "eta") return a.dishes[0].eta_minutes - b.dishes[0].eta_minutes;
     if (sort === "price") return a.dishes[0].price - b.dishes[0].price;
@@ -1611,13 +1660,18 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   let elsewhere: { city: string; restaurants: number }[] | undefined;
   if ((results.length === 0 || onlyNameMatches) && qTokens.length > 0) {
     const counts = new Map<string, number>();
+    let soldHere = false;
     for (const r of cat.restaurants.values()) {
-      if (r.city === city) continue;
       const dishes = cat.dishesByRestaurant.get(r.id) ?? [];
       const sold = onlyNameMatches ? dishes.some((d) => hits(qTokens, tokens(d.name).map(stem))) : dishes.some((d) => !(excluding.length && excludes(d)) && matchScore(qTokens, d, r) > 0);
+      // Sold in this city but hidden by the person's diet, allergies, spice or Jain rules: not "only elsewhere".
+      if (r.city === city) {
+        if (sold && isOpen(r)) soldHere = true;
+        continue;
+      }
       if (sold) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
     }
-    if (counts.size) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
+    if (counts.size && !soldHere) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
   }
 
   // Nothing fits, but only because of a price or time limit: show the closest safe options if the
@@ -1702,16 +1756,21 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const askedFor = [...askedDishWords, ...notOnAnyMenu];
   // "Veg" is applied as a filter ("veg fried rice" shows only veg dishes), so it isn't a word the dish name must have.
   const mustHave = askedDishWords.filter((q) => !(vegDish && /^veg/.test(q)));
-  // "Pav bhaji and gulab jamun": two dishes asked for; a dish matching either phrase in full counts.
-  const phrases = (query ?? "")
-    .toLowerCase()
-    .split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/)
-    .map((p) => mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)))
-    .filter((p) => p.length);
-  const groups = phrases.length > 1 ? phrases : [mustHave];
-  const exactMatches = notOnAnyMenu.length
-    ? 0
-    : results.reduce((n, res) => n + res.dishes.filter((d) => groups.some((g) => g.every((q) => hits([q], tokens(d.name).map(stem))))).length, 0);
+  // "Pav bhaji and gulab jamun", "masala dosa and filter coffee": several items asked for. A dish that
+  // matches one item in full counts; an item with a word no menu has is reported on its own and
+  // doesn't make the others "unavailable".
+  const rawPhrases = (queryEn ?? query ?? "").toLowerCase().split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
+  const phraseInfo = rawPhrases.map((p) => ({
+    want: mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)),
+    missing: notOnAnyMenu.some((w) => w.split(/\s+/).every((x) => tokens(p).includes(x))),
+  }));
+  const multi = phraseInfo.filter((p) => p.want.length || p.missing).length > 1;
+  const groups = multi ? phraseInfo.filter((p) => !p.missing && p.want.length).map((p) => p.want) : [mustHave];
+  const exactMatches =
+    notOnAnyMenu.length && !(multi && groups.length)
+      ? 0
+      : results.reduce((n, res) => n + res.dishes.filter((d) => groups.some((g) => g.every((q) => hits([q], tokens(d.name).map(stem))))).length, 0);
+  const partlyMissingNote = notOnAnyMenu.length && exactMatches > 0 ? ` ${notOnAnyMenu.map((w) => `"${w}"`).join(", ")} is on no menu in ${city}: say so for that item; the rest was found.` : "";
   const substituteNote =
     askedFor.length && exactMatches === 0 && results.length > 0
       ? ` No dish here is "${askedFor.join(" ")}"${notOnAnyMenu.length ? ` (${notOnAnyMenu.map((w) => `"${w}"`).join(", ")} is on no menu in ${city})` : ""}; these only share some words with it. If the person named a dish, say plainly that it isn't available before offering one of these, and never add one as if it were what they asked for.`
@@ -1808,7 +1867,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
           : explainEmpty(excluded, diet, avoid) + (safeInstead?.length ? " safe_instead lists dishes of the same kind that do fit; offer those by name." : "")
         : onlyNameMatches
           ? `No dish called "${qTokens.join(" ")}" ${excluded.diet + excluded.allergen ? `fits this person's rules (${excluded.diet + excluded.allergen} hidden by diet or allergies)` : `is sold in ${city}`}${elsewhere ? `; it is on menus in ${elsewhere.map((e) => e.city).join(", ")}, but Twiggy delivers within a city` : ""}.${hiddenNameOnly ? ` ${hiddenNameOnly} restaurant(s) only have the word in their name and were left out; none of their dishes is what was asked for.` : " These restaurants are listed only because their name matches; their dishes are not what was asked for."} Say that plainly before suggesting anything.`
-          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote + namedNote,
+          : "Every dish listed already fits this person's diet and allergies. Dish ids can be passed to add_to_cart." + substituteNote + namedNote + partlyMissingNote,
     ...(f.deadline_passed ? { deadline_note: `The request says "by ${f.deadline_passed}", which has already passed today (it is now ${new Date(clockNow().getTime() + 5.5 * 3600_000).toISOString().slice(11, 16)} IST). No time limit was applied: ask the person what time they meant.` } : {}),
   };
 }

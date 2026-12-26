@@ -36,7 +36,8 @@ const WORDS: Record<string, string> = {
   "समोसा": "samosa", "समोसे": "samosa", "डोसा": "dosa", "इडली": "idli", "बिरयानी": "biryani", "पनीर": "paneer", "दाल": "dal",
   "थाली": "thali", "चाय": "chai", "रोटी": "roti", "नान": "naan", "पराठा": "paratha", "छोले": "chole", "भटूरे": "bhature",
   "राजमा": "rajma", "चावल": "chawal", "खिचड़ी": "khichdi", "पाव": "pav", "भाजी": "bhaji", "गुलाब": "gulab", "जामुन": "jamun",
-  "लस्सी": "lassi", "मोमो": "momos", "मोमोज": "momos", "चिकन": "chicken", "मटन": "mutton", "मिठाई": "mithai", "मीठा": "meetha",
+  "लस्सी": "lassi", "मोमो": "momos", "मोमोज": "momos", "चिकन": "chicken", "मटन": "mutton", "मिठाई": "mithai", "मीठा": "meetha",  // more dishes and dish words
+  "करेले": "karela", "करेला": "karela", "प्याज": "pyaz", "प्याज़": "pyaz", "लहसुन": "lahsun", "डालना": "daalna", "डालो": "daalo", "मंचूरियन": "manchurian", "मन्चूरियन": "manchurian", "काठी": "kathi", "रोल": "roll", "दाबेली": "dabeli", "गोलगप्पे": "pani puri", "गोलगप्पा": "pani puri", "पानीपुरी": "pani puri", "ब्राउनी": "brownie", "चिक्की": "chikki", "प्रॉन": "prawn", "प्रान": "prawn", "करी": "curry", "क्रैब": "crab", "केकड़ा": "crab", "चिली": "chilli", "चिल्ली": "chilli", "लेमन": "lemon", "फ्राइड": "fried", "चाउमीन": "hakka noodles", "पिज़्ज़ा": "pizza", "पिज्जा": "pizza", "बर्गर": "burger", "सैंडविच": "sandwich", "पास्ता": "pasta", "कॉफी": "coffee", "कॉफ़ी": "coffee", "जलेबी": "jalebi", "पोहा": "poha", "तंदूरी": "tandoori", "गोश्त": "mutton", "कोरमा": "korma", "उत्तपम": "uttapam", "शेज़वान": "schezwan", "हक्का": "hakka", "कुल्फी": "kulfi", "आइसक्रीम": "ice cream", "कस्टर्ड": "custard", "केक": "cake",
 };
 
 const DEVANAGARI_RUN = /[\u0900-\u097F]+/g;

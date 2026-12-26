@@ -7,7 +7,7 @@ import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
 import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
-import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
+import { ALLERGEN_ALIASES, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
 const norm = (s: string) =>
   normaliseIndic(s)
@@ -137,9 +137,15 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     .replace(/[.!]+$/, "");
   if (!cleaned || cleaned.split(/\s+/).length > 8) return [];
   // Only a list of allergens counts as an answer; anything naming a dish ("paneer tikka please") is an order.
-  const words = norm(cleaned).split(/[\s,]+/).filter(Boolean);
+  // Multi-word names ("tree nuts", "sesame seeds", "soy sauce") are one allergen; the filler around a
+  // list ("only", "nothing else", "that's it") is allowed.
+  const multi = Object.keys(ALLERGEN_ALIASES).filter((k) => k.includes(" ")).sort((a, b) => b.length - a.length);
+  let residue = norm(cleaned).replace(/\b(sesame|mustard|til)\s+seeds?\b/g, "$1");
+  for (const k of multi) residue = residue.replace(new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "g"), "peanut");
+  residue = residue.replace(/\btree\s+nuts?\b/g, "peanut");
+  const words = residue.split(/[\s,]+/).filter(Boolean);
   const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
-  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?)$/.test(w) || isAllergenWord(w))) return [];
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well)$/.test(w) || isAllergenWord(w))) return [];
   // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
   return (limitsFromMessage(`allergic to ${cleaned}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 }
@@ -207,7 +213,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
-  const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?mild(?:ly)?\s+(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
+  const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?(?:mild(?:ly)?|slight)\s+(?:[a-z]+\s+)?(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
   if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
   // "Spice level max 2", "spice 3 or less", "at least 4 spice", "spice level 2": the 1–5 scale said as a number.
@@ -1280,3 +1286,6 @@ export function bareYesTarget(message: string, lastReply: string, dishNames: rea
   const asksAChoice = /\b(?:any|which|either|one\s+of\s+(?:these|them|those)|kaunsa|konsa)\b/i.test(question);
   return { ambiguous: offered.length >= 2 && (named.length !== 1 || asksAChoice), named };
 }
+
+/** A whole message that denies an allergy lifts the "I have an allergy" hold; "none of these look good" doesn't. */
+export const CLEARS_ALLERGY_HOLD = /^\s*(?:no(?:pe)?|none|nothing|nahi|nahin|sorry,?\s+no|no,?\s+(?:i'?m\s+not|not\s+really)|(?:i\s+have\s+)?no\s+(?:food\s+)?allerg(?:y|ies)(?:\s+(?:at\s+all|actually))?|i'?m\s+not\s+allergic(?:\s+to\s+anything)?|not\s+allergic(?:\s+to\s+anything)?|koi\s+(?:allergy\s+)?nahi(?:\s+hai)?|allergy\s+nahi(?:\s+hai)?|false\s+alarm)\s*[.!]*\s*$/i;

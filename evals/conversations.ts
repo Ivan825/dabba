@@ -55,7 +55,7 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   // A second allergen added on.
   two((a, b) => `${a} allergy and also ${b}`), two((a, b) => `allergic to ${a}, and ${b} as well`), two((a, b) => `${a} allergy + ${b}`),
   // An allergy beside a denial, or as an exception.
-  one((a) => `no allergies, just ${a}`), one((a) => `nobody is allergic except my son, to ${a}`), one((a) => `no real allergy, only ${a}`),
+  one((a) => `no allergies, just ${a}`), one((a) => `no allergies besides ${a}`), fixed({ text: "Allergies:\n- peanuts\n- milk", allergens: ["peanut", "dairy"], alone: true }), one((a) => `nobody is allergic except my son, to ${a}`), one((a) => `no real allergy, only ${a}`),
   // An allergy and a diet in one breath.
   ...([["vegetarian", "veg"], ["veg only", "veg"], ["jain", "jain"], ["eggetarian", "eggetarian"]] as const).flatMap(([d, diet]) => [
     (r: () => number): Fragment => ((x) => ({ text: `allergic to ${x[0]}, ${d}`, allergens: [x[1]], diet }))(pick(ALLERGEN_WORDS, r)),
@@ -90,6 +90,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
   "too spicy last time", "tone down the spice", "it comes with raita?",
+  "what allergens are in it", "which allergens do you filter?", "allergic to spicy food", "spicy food upsets my stomach",
   "is it spicy", "no curd?", "paneer nahi hai kya?", "6 people, 2 are vegetarian", "one of the vegetarians dropped out",
   "how spicy is the dal makhani?", "not that spicy, right?", "kya ye teekha hai?", "no paneer today", "skip prawns tonight", "how many can I get for ₹400?", "three different snacks",
   "one of the chicken guys isn't coming", "2 more friends are joining", "same for me", "the restaurant isn't coming up",

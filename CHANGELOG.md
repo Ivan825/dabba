@@ -31,6 +31,18 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **"Tree nuts" as an answer to an allergy question set nothing.**
+  - After "Any other allergies?" or "Which food are you allergic to?", these replies were dropped: "tree nuts", "tree nuts too", "peanuts and tree nuts", "sesame seeds", "only dairy, nothing else", "dairy, that's it".
+  - Bare answers now read multi-word allergen names as one allergen, and allow the filler around a list.
+- **Questions about allergens set allergens.** "Which allergens do you filter?" stored "which". "What allergens are in it?" set gluten ("what" was corrected to "wheat"), which hid the butter naan asked about.
+  - These questions now set nothing, with or without a question mark.
+  - A question about one's own allergy still names it ("does my son's peanut allergy matter?").
+- **The "I have an allergy" hold could be lifted by any reply containing "none" or "no".** "None of these look good" and "sorry, no idea which one" unblocked preview and order.
+  - It now lifts only when a food is named, or the whole message denies an allergy (`CLEARS_ALLERGY_HOLD`).
+- **Spicy food as a health problem was read as wanting spicy.** "Allergic to spicy food", "spicy food upsets my stomach", "spicy khana mana hai" and "allergic to chilli" now mean at most mild (2).
+- **More "no allergies except X" forms:** "besides peanuts", "except a slight dairy one", "koi allergy nahi, bas mungfali se" and "except a mild peanut one" now set the allergen. The last also no longer sets a mild-spice rule.
+- **List shapes:** bulleted lists ("Allergies:\n- peanuts\n- milk"), "allergies = peanuts" and "allergic to soy (and sesame)" now keep every item.
+- 41 new tests. The conversation eval includes these phrasings: 3,000 conversations, 0 mismatches. Phrase sets 100%. 4,173 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A second allergen added with "also", "too", "as well" or "+" was dropped.**
   - "Peanut allergy and also dairy", "peanut allergy and dairy too", "allergic to peanuts, and dairy as well", "peanut allergy + dairy" and "peanut allergy hai aur dairy bhi" now keep both.
   - After Genie asks "Any other allergies?", the replies "dairy too", "dairy as well", "oh and soy" and "also dairy" now set the allergen. Before, nothing caught them, even live.

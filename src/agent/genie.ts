@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, bareYesTarget, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, bareYesTarget, CLEARS_ALLERGY_HOLD, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -452,7 +452,9 @@ export async function runGenieTurn(opts: {
   else if (groupNow.length || conv.limits?.groupDiets?.length) limits.groupDiets = [...new Set([...(conv.limits?.groupDiets ?? []), ...groupNow])];
   // "I have an allergy" without the food: hold previews and orders until it's named (or denied).
   if (admitsUnnamedAllergy(userText)) limits.allergyUnnamed = true;
-  else if (limits.allergyUnnamed && ((limitsFromTurn(userText, lastReply).avoidAllergens?.length ?? 0) > 0 || /\b(?:no allerg(?:y|ies)|not allergic|none|koi (?:allergy )?nahi|sorry,? no)\b/i.test(userText))) delete limits.allergyUnnamed;
+  // Lifted only when a food is named, or the whole message denies an allergy ("no allergies", "none",
+  // "koi allergy nahi"): "none of these look good" or "sorry, no idea" lift nothing.
+  else if (limits.allergyUnnamed && ((limitsFromTurn(userText, lastReply).avoidAllergens?.length ?? 0) > 0 || CLEARS_ALLERGY_HOLD.test(normaliseIndic(userText)))) delete limits.allergyUnnamed;
   if (applied.liftedPrice) {
     // "Remove the ₹300 limit": only the person's own words lift it, and code does it.
     await setCartPriceCap(actor, null);

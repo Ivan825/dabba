@@ -135,6 +135,8 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
  * A bare answer to Genie's allergy question ("peanuts", "dairy and eggs", "yes, shellfish",
  * "haan, peanut", "only to dairy", "मूंगफली") names allergies, read as if it began "allergic to".
  */
+const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
+
 export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   const cleaned = normaliseIndic(text)
@@ -158,7 +160,19 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     .replace(/^(?:only|just|sirf)\s+/i, "")
     .replace(/^to\s+/i, "")
     .replace(/[.!]+$/, "");
-  if (!cleaned || cleaned.split(/\s+/).length > 8) return [];
+  if (!cleaned) return [];
+  // "Peanuts, egg fried rice", "peanuts and also fish fry for dinner": the part that is only allergens
+  // answers the question; the dish after it is an order (and stays one).
+  const parts = cleaned.split(/\s*(?:[,;]|\band\s+also\b|\balso\b|\bplus\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    const onlyAllergens = (x: string) => {
+      const ws = norm(x).replace(/\btree\s+nuts?\b/g, "peanut").split(/\s+/).filter(Boolean);
+      return ws.length > 0 && ws.length <= 3 && ws.every((w) => /^(?:and|or|aur|&|allergy|allergic|just|only|nuts?)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) && !ws.some((w, i) => i > 0 && new RegExp(`^(?:${DISH_AFTER})$`).test(w));
+    };
+    const pure = parts.filter(onlyAllergens);
+    if (pure.length && pure.length < parts.length) return (limitsFromMessage(`allergic to ${pure.join(", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  }
+  if (cleaned.split(/\s+/).length > 8) return [];
   // Only a list of allergens counts as an answer; anything naming a dish ("paneer tikka please") is an order.
   // Multi-word names ("tree nuts", "sesame seeds", "soy sauce") are one allergen; the filler around a
   // list ("only", "nothing else", "that's it") is allowed.
@@ -804,7 +818,7 @@ export function relativeQuantity(message: string, current: number): number | und
   // "Do I need one more?", "should I get another?": asking, not changing.
   if (/\?\s*$/.test(message) && /\b(?:do|should|would|will|is|are|need)\b/i.test(message)) return undefined;
   // "2 more", "add 3 more", "do aur": that many more of the dish already in the dabba.
-  const nMore = norm(message).match(/^(?:add\s+|make\s+it\s+|get\s+|give\s+me\s+)?(\d|two|three|four|five|do|teen|char)\s+(?:more|aur|extra)\b/);
+  const nMore = /\?/.test(message) ? null : norm(message).match(/^(?:add\s+|make\s+it\s+|get\s+|give\s+me\s+)?(\d|two|three|four|five|do|teen|char)\s+(?:more|aur|extra)(?:\s+(?:please|pls|plates?|pieces?|of\s+(?:this|that|these|those|it|them)|portions?))?\s*[.!]*$/);
   if (current >= 1 && nMore) return current + (COUNT_WORDS[nMore[1]] ?? Number(nMore[1]));
   const back = undoToQuantity(message);
   if (back && back !== current) return back;
@@ -1104,7 +1118,7 @@ export const wantsOrder = (text: string) => /\b(?:order|get me|i want|i.?ll have
 const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6 };
 /** "For 4 people", "for three of us", "char log ke liye", "family of five": how many the order feeds. */
 export function headcount(text: string): number | undefined {
-  const t = norm(normaliseIndic(text.replace(/\s*\+\s*(?=\d|one|two|three|four|five|six|my)/gi, " and ")));
+  const t = norm(normaliseIndic(text.replace(/(?<=\b(?:me|i|myself))\s*\+\s*/gi, " and ").replace(/\b(\d{1,2})\s*\+\s*(\d{1,2})\s+(people|persons|log|adults|guests)\b/gi, (_m, a: string, b: string, w: string) => `${Number(a) + Number(b)} ${w}`)));
   // "2 adults and 3 kids", "4 adults, 2 children": the people add up.
   const groups = [...t.matchAll(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:adults?|kids?|children|bachche|bacche|grown ?ups?|seniors?)\b/g)];
   if (groups.length >= 2) {
@@ -1292,8 +1306,12 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const t = norm(message);
   const POS = "first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri";
   // "First and third", "the first two", "options 1 and 3": several picks at once.
-  const pair = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
-  const firstN = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
+  // Not a pick: "not the first and second", "first and second were bad", "the first two days".
+  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:were|was|are|is|looked|look|seem|sucked|tasted|days?|times?|weeks?|orders?|nahi|nahin|mat)\b/.test(t.slice((m.index ?? 0) + m[0].length)));
+  const pair0 = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
+  const firstN0 = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
+  const pair = notPick(pair0) ? null : pair0;
+  const firstN = notPick(firstN0) ? null : firstN0;
   const nums = message.toLowerCase().match(/(?:^|\s)(?:options?|numbers?|no\.?|#)\s*([1-4])\s*(?:and|&|,|aur|\+)\s*#?\s*([1-4])\b/);
   // "first time", "the first restaurant", "at first": not a pick among the dishes offered; try the next position word.
   const m = [...t.matchAll(/\b(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri)\b(?:\s+(one|option|dish|wala|wali|waala|choice|pick))?/g)].find(

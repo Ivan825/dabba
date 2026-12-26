@@ -118,7 +118,6 @@ export const ALLERGEN_ALIASES: Record<string, string[]> = {
   casein: ["dairy"],
   "milk products": ["dairy"],
   "dairy products": ["dairy"],
-  mayo: ["egg"],
   mayonnaise: ["egg"],
   kekda: ["shellfish"],
   "sea food": ["shellfish", "fish"],

@@ -11,7 +11,7 @@ describe("structured allergen values from outside assistants", () => {
 });
 
 describe("allergies added later, chained, or without separators", () => {
-  it.each(["also dairy", "dairy too", "and dairy", "dairy also", "eggs as well", "dairy bhi", "aur dairy bhi", "doodh bhi nahi", "oh and gluten", "forgot to mention, shellfish"])("%s", (t) => expect(so(t).length).toBe(1));
+  it.each(["also dairy", "dairy too", "and dairy", "dairy also", "dairy bhi", "aur dairy bhi", "doodh bhi nahi", "oh and gluten", "forgot to mention, shellfish"])("%s", (t) => expect(so(t).length).toBe(1));
   it.each([
     ["no nuts no dairy no eggs", ["dairy", "egg", "peanut", "tree_nut"]], ["no soy no gluten no eggs no dairy", ["dairy", "egg", "gluten", "soy"]], ["allergic to peanuts dairy", ["dairy", "peanut"]], ["peanut dairy allergy", ["dairy", "peanut"]],
     ["peanuts dairy eggs allergy", ["dairy", "egg", "peanut"]], ["no peanut dairy", ["dairy", "peanut"]], ["peanut allergy. dairy too.", ["dairy", "peanut"]], ["peanut allergy. Also dairy.", ["dairy", "peanut"]],
@@ -26,6 +26,7 @@ describe("answers to the allergy question", () => {
     expect([...(limitsFromTurn(t, "Any allergies?").avoidAllergens ?? [])].sort()).toEqual([...want]);
   });
   it("'peanuts, and I'm vegetarian' keeps both", () => expect(limitsFromTurn("peanuts, and I'm vegetarian", "Any allergies?")).toMatchObject({ avoidAllergens: ["peanut"], diet: "veg" }));
+  it("'eggs as well' answering the allergy question is egg", () => expect(limitsFromTurn("eggs as well", "Any allergies?").avoidAllergens).toEqual(["egg"]));
   it("'Are there any ingredients you'd like me to avoid?' is an allergy question", () => expect(limitsFromTurn("peanuts", "Are there any ingredients you'd like me to avoid?").avoidAllergens).toEqual(["peanut"]));
   it.each(["500, no nuts", "500, peanuts", "500 and no dairy"])("'%s' answering allergies and budget sets ₹500", (t) => expect(limitsFromTurn(t, "Any allergies, and what's your budget?").maxTotal).toBe(500));
 });

@@ -40,6 +40,23 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Regressions from the previous two commits, found by a regression hunt and fixed before anyone relied on them.**
+  - **A missing dish passed off as found (the worst one).** A word counted as "naming a dish" whenever 3 or fewer of the 46 dish names had it. So "fish burger", "mutton mandi", "misal pav", "egg sandwich" and "butter chicken and momos" quietly matched Fish Fry, Mutton Biryani and so on, with `not_on_any_menu` empty (199 of 359 such searches).
+    - Every word that names nothing on any menu is reported again.
+    - Everyday words ("starving", "crispy", "birthday", "punjabi", "somewhere similar"…) are a filler list, so they still aren't reported.
+  - **Follow-up orders read as allergies.** After "anything else?", "also paneer", "and fish", "egg too" and "kaju bhi" set an allergy that hid the dish asked for. A bare add-on now counts only for words that can't be an order (dairy, gluten, peanuts, nuts, shellfish, sesame…), unless negated ("doodh bhi nahi", "anda bhi nahi").
+  - **Dish phrases read as allergens.** "allergic to peanuts egg fried rice" added egg; the same happened with soy chaap, fish fingers, milk tea and prawn fried rice. Allergen words join a list only when a terminator follows ("allergy", end of sentence, "and"…), never a dish word.
+  - **Other fixes:**
+    - "no egg no dairy no peanut chikki" keeps all three.
+    - "no mayo" is no longer an egg allergy.
+    - "north indian chicken" keeps the cuisine; a cuisine word is dropped only when a specific dish is named, or when no open kitchen of that cuisine exists in the city.
+    - "X mat daalna" only takes ingredients (onion, garlic, oil…), so "chole bhature mat daalna" no longer hides chole bhature.
+    - "2 more minutes / people / rupees" no longer change a dish's quantity.
+    - "4 + 2 people" is 6.
+    - "not the first and second" picks nothing.
+    - "sweet" alone is no longer read as dessert ("sweet corn soup").
+  - **A pre-existing gap now closed:** in an answer to the allergy question, the part that is only allergens counts even when a dish follows ("- peanuts / - egg fried rice", "peanuts and also fish fry for dinner").
+- 57 new tests. 4,720 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Search: the dish asked for is no longer hidden by the words around it.**
   - Words like "starving", "crispy", "punjabi", "birthday" or "somewhere similar in town" next to a named dish used to be reported as missing dishes, and the assistant was told to say the dish wasn't available while it was the top result. Now such a word counts as missing only when it's a food no menu has ("veg momos", "dragon chicken", "chicken mandi"), or when nothing else in the request names a dish.
   - Several items in one request are read one by one. In "masala dosa and filter coffee", the dosa is found and coffee is named as missing, without calling the whole request unavailable.

@@ -309,6 +309,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 - **Held-out set** (48 messages, written after the day's fixes and scored once before any change): **41/48 read exactly; allergies 15/19; 0 false allergy blocks in 29 messages that state none.**
   - The misses: "can't have anything with nuts", "I break out if I eat prawns", "anything with egg makes my son throw up", "I said no dairy earlier, remember?", "is the paneer tikka spicy?" (read as a spice wish), "vegetarian except for eggs", and "only veg, no onion garlic".
   - All are now fixed: 48/48.
+- **Second held-out set** (48 messages, written on 27 Dec, scored once before any change): **46/48 read exactly; allergies 15/16; 0 false allergy blocks in 32.** The misses were "peanuts are a big no for my daughter" and "the spicier the better"; both are fixed now (48/48).
 - **Earlier set** (55 messages, first run): 42/55, allergies 10/21, 1 false block ("used to be allergic to milk but grew out of it"). Now 55/55.
 - With the live add-only model reader on, more of the misses would have been caught. These numbers are code alone, the floor.
 - Both sets run in CI and must stay at 100%.

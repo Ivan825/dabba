@@ -220,7 +220,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
   const t = norm(stripSpiceQuestions(normaliseIndic(text))).replace(/\b(?:a\s+)?(?:mild(?:ly)?|slight)\s+(?:[a-z]+\s+)?(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
-  if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/.test(t)) out.minSpice = 3;
+  if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|(?<!the\s)\bspicier\b(?!\s+the\s+better)/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
   // "Spice level max 2", "spice 3 or less", "at least 4 spice", "spice level 2": the 1–5 scale said as a number.
   else if (/\bspice(?:\s+level)?\s*(?:max(?:imum)?|up\s*to|at\s+most|<=?|under|below)\s*([1-5])\b|\bspice(?:\s+level)?\s*([1-5])\s*(?:or\s+(?:less|lower|below)|max|and\s+(?:below|under))\b/.test(t)) {

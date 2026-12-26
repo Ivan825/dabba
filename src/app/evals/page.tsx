@@ -174,8 +174,8 @@ export default async function Evals() {
               },
               {
                 t: "Held-out phrasing",
-                n: "41/48 first run",
-                d: "48 messages written after the fixes and scored once before any change: allergies 15/19, 0 false blocks in 29. Code alone, no model. Misses fixed since; both phrase sets read 100% in CI.",
+                n: "41/48 → 46/48",
+                d: "Two sets of 48 messages, each written after the previous fixes and scored once before any change: 41/48 (allergies 15/19) on 26 Dec, then 46/48 (allergies 15/16) on 27 Dec, 0 false allergy blocks in either. Code alone, no model. Misses fixed since; every set reads 100% in CI.",
                 f: "pnpm evals:phrases",
               },
               {

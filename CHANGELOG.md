@@ -37,6 +37,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **A second held-out phrase set** (48 messages, written on 27 Dec and scored once): first run 46/48, allergies 15/16, 0 false blocks in 32 (the first set was 41/48). Both misses are fixed: "peanuts are a big no for my daughter" now sets peanut, and "the spicier the better" means spicy (4+). All four phrase sets now run in CI.
 - **Search "corrected" foods Twiggy doesn't sell into unrelated dishes.**
   - "Coffee" became chole (Chole Bhature as an exact match), "naan" became Pani Puri, "roti" became Chicken Kathi Roll, "cake" became Peanut Chikki and "soup" became South Indian dishes.
   - Common foods no menu has are now never corrected. The search says plainly that no dish is called that ("'coffee' is on no menu in Bengaluru"), with 0 exact matches.

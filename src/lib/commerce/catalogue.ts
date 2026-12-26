@@ -273,7 +273,7 @@ export function allergySyntax(input: string): string {
     .replace(new RegExp(String.raw`\bepi-?pens?\s+(?:for|because\s+of)\s+(${A})\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:triggers?|sets?\s+off|brings?\s+on)\s+(?:my|his|her|their)\s+(?:asthma|allerg\w*|eczema|migraines?|rash(?:es)?)\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:dono\s+|sab\s+|bhi\s+)?(?:band|bandh|mana)\s+(?:hai|hain|kiya|kar\s+diya|hua)\b`, "g"), " . no $1 . ")
-    .replace(new RegExp(String.raw`\b(?:anything\s+(?:with|containing)\s+)?(${A})(?:\s+(?:products?|items?|dishes|stuff|based\s+(?:food|dishes)))?\s+(?:is|are)\s+(?:off\s+the\s+table|off[- ]limits|out\s+of\s+the\s+question|a\s+no[- ]go|banned|forbidden)\b`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`\b(?:anything\s+(?:with|containing)\s+)?(${A})(?:\s+(?:products?|items?|dishes|stuff|based\s+(?:food|dishes)))?\s+(?:is|are)\s+(?:a\s+(?:big\s+|strict\s+|hard\s+|total\s+)?no(?:[- ]no)?\b(?:\s+for\s+(?:me|him|her|us|my\s+[a-z]+))?|off\s+the\s+table|off[- ]limits|out\s+of\s+the\s+question|a\s+no[- ]go|banned|forbidden)\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\bi\s+(?:swell|puff)\s+up\s+(?:around|near|with|from|after)\s+(${A})\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s*(?:[—–-]\s*)?(?:all\s+of\s+(?:it|them|these)|they\s+all|these|both)\s+(?:makes?|make|gives?|give)\s+(?:me|him|her|us)\s+(?:sick|ill|itchy|bloated|throw\s+up|a\s+rash)\b`, "g"), " . no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:makes?|make)\s+(?:my|his|her)\s+(?:stomach|tummy|throat|skin)\s+(?:hurt|ache|itch|burn|swell|upset)\b`, "g"), " . no $1 . ")
@@ -743,6 +743,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // "Nothing too spicy", "not hot please", "don't make it too hot", "zyada teekha nahi", "can't handle
   // heat": mild, read before the word "spicy" can be taken as a wish for heat. "Nothing too mild": medium up.
   take(/\b(?:don.?t|do not)\s+mind\s+(?:it\s+)?(?:a\s+bit\s+)?(?:spicy|hot|teekha|spice)\b|\bspicy\s+is\s+(?:fine|ok|okay)\b/, () => {});
+  // "The spicier the better", "as spicy as possible", "spicy food is my thing": spicy.
+  take(/\bthe\s+spicier\s+the\s+better\b|\bas\s+(?:spicy|hot)\s+as\s+(?:possible|you\s+can|it\s+gets)\b/, () => {
+    filters.min_spice ??= 4;
+  });
   take(/\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/, () => {
     filters.min_spice ??= 3;
   });

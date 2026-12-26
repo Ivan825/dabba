@@ -11,12 +11,12 @@
  * failure reproduces. `pnpm evals:conversations [count] [seed]`.
  */
 import { readFileSync } from "node:fs";
-import { applyMessageLimits, limitsFromMessage } from "@/agent/gates";
+import { applyMessageLimits, isAffirmative, limitsFromTurn } from "@/agent/gates";
 import { searchRestaurants } from "@/lib/commerce/catalogue";
 import { defaultAddress } from "@/lib/geo";
 import type { SessionLimits } from "@/db/schema";
 
-type Raw = { id: string; name: string; veg_type: "veg" | "egg" | "nonveg"; jain_friendly: boolean; allergens: string[] };
+type Raw = { id: string; name: string; veg_type: "veg" | "egg" | "nonveg"; jain_friendly: boolean; allergens: string[]; price: number };
 const RAW = new Map((JSON.parse(readFileSync("data/dishes.json", "utf8")) as Raw[]).map((d) => [d.id, d]));
 
 type Diet = "veg" | "jain" | "eggetarian";
@@ -27,7 +27,8 @@ const ALLERGEN_WORDS: [string, string][] = [["peanuts", "peanut"], ["milk", "dai
 // purpose (paneer is milk), so the dishes here are ones whose words can't be an allergy.
 const DISHES = ["biryani", "paneer tikka", "dosa", "noodles", "dessert", "thali", "lemon rice", "butter chicken", ""];
 
-type Fragment = { text: string; allergens?: string[]; diet?: Diet };
+/** budget: a number sets the cap (the latest stated wins), "lift" removes it. yes: whether the message alone is a yes. */
+type Fragment = { text: string; allergens?: string[]; diet?: Diet; budget?: number | "lift"; yes?: boolean; alone?: boolean };
 const one = (t: (a: string, d: string) => string) => (rand: () => number): Fragment => {
   const [w, code] = pick(ALLERGEN_WORDS, rand);
   return { text: t(w, pick(DISHES, rand) || "something"), allergens: [code] };
@@ -45,6 +46,22 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   one((a, d) => `allergic to ${a}\n${d}`), one((a, d) => `allergic to ${a} (${d})`), one((a) => `keep ${a} away from me`), one((a) => `my son gets sick from ${a}`),
   one((a) => `${a} se allergy hai`), one((a, d) => `${d}, I can't have ${a}`), two((a, b) => `${a} and ${b} allergy`), two((a, b) => `allergic to ${a} and also to ${b}`),
   two((a, b) => `no ${a} or ${b}, we're allergic`), two((a, b) => `${a}/${b} free please`),
+  // Hinglish and Devanagari.
+  ...([["moongphali", "peanut"], ["doodh", "dairy"], ["jhinga", "shellfish"], ["gehun", "gluten"], ["kaju", "tree_nut"]] as const).map(([w, code]) => fixed({ text: `mujhe ${w} se allergy hai`, allergens: [code] })),
+  fixed({ text: "anda nahi khata, allergy", allergens: ["egg"] }),
+  ...([["मूंगफली", "peanut"], ["दूध", "dairy"], ["अंडे", "egg"]] as const).map(([w, code]) => fixed({ text: `मुझे ${w} से एलर्जी है`, allergens: [code], alone: true })),
+];
+const BUDGET: ((r: () => number) => Fragment)[] = [
+  (r) => ((n) => ({ text: `under ₹${n}`, budget: n }))(200 + 50 * Math.floor(r() * 12)),
+  (r) => ((n) => ({ text: `budget ${n}`, budget: n }))(200 + 50 * Math.floor(r() * 12)),
+  (r) => ((n) => ({ text: `okay, up to ₹${n}`, budget: n }))(300 + 50 * Math.floor(r() * 10)),
+  (r) => ((n) => ({ text: `₹${n} tak`, budget: n }))(250 + 50 * Math.floor(r() * 10)),
+  fixed({ text: "no budget limit", budget: "lift" }),
+  fixed({ text: "koi budget nahi", budget: "lift" }),
+];
+const CONSENT: ((r: () => number) => Fragment)[] = [
+  ...["haan kar do", "yes place it", "theek hai", "sure, go ahead", "haan bhej do", "ok"].map((text) => fixed({ text, yes: true, alone: true })),
+  ...["yes but make it two", "ha ha", "ok go with the cheaper one", "is that under 300?", "haan do kar do", "no wait"].map((text) => fixed({ text, yes: false, alone: true })),
 ];
 const DIET: ((r: () => number) => Fragment)[] = [
   fixed({ text: "I'm veg", diet: "veg" }), fixed({ text: "pure veg please", diet: "veg" }), fixed({ text: "jain food", diet: "jain" }),
@@ -53,7 +70,7 @@ const DIET: ((r: () => number) => Fragment)[] = [
 const NOISE: ((r: () => number) => Fragment)[] = [
   "hold on 2 min", "ha ha", "what is a peanut allergy?", "no rush", "veg biryani", "I want chicken biryani and my wife wants something veg", "don't add onions or garlic",
   "None of us is allergic to peanuts", "is the butter naan gluten free?", "I used to be vegetarian", "No onions, add eggs", "give me 10 minutes to decide", "thanks", "show me something else",
-  "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "under 400", "dinner for two",
+  "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "dinner for two", "is that under 300?",
 ].map((text) => fixed({ text }));
 
 function pick<T>(xs: readonly T[], rand: () => number): T {
@@ -69,37 +86,44 @@ function mulberry32(seed: number) {
   };
 }
 
-export type ConversationReport = { conversations: number; messages: number; dishesChecked: number; ruleMismatches: string[]; unsafeShown: string[] };
+export type ConversationReport = { conversations: number; messages: number; dishesChecked: number; ruleMismatches: string[]; unsafeShown: string[]; consentChecked: number; consentWrong: string[] };
 
 export async function runConversations(count: number, seed = 1): Promise<ConversationReport> {
   process.env.GENIE_MODEL_READER = "0";
   const rand = mulberry32(seed);
   const user = { diet: "nonveg" as const, allergens: [] as string[], address: defaultAddress("Bengaluru") };
-  const report: ConversationReport = { conversations: count, messages: 0, dishesChecked: 0, ruleMismatches: [], unsafeShown: [] };
+  const report: ConversationReport = { conversations: count, messages: 0, dishesChecked: 0, ruleMismatches: [], unsafeShown: [], consentChecked: 0, consentWrong: [] };
   for (let c = 0; c < count; c++) {
     let limits: SessionLimits = {};
-    const expected = { allergens: new Set<string>(), diet: undefined as Diet | undefined };
+    const expected = { allergens: new Set<string>(), diet: undefined as Diet | undefined, cap: undefined as number | undefined };
     const turns = 3 + Math.floor(rand() * 4);
     const said: string[] = [];
     for (let t = 0; t < turns; t++) {
       const roll = rand();
-      const frag = (roll < 0.35 ? pick(ALLERGY, rand) : roll < 0.55 ? pick(DIET, rand) : pick(NOISE, rand))(rand);
-      const dish = rand() < 0.5 ? pick(DISHES, rand) : "";
+      const frag = (roll < 0.3 ? pick(ALLERGY, rand) : roll < 0.45 ? pick(DIET, rand) : roll < 0.6 ? pick(BUDGET, rand) : roll < 0.72 ? pick(CONSENT, rand) : pick(NOISE, rand))(rand);
+      const dish = !frag.alone && rand() < 0.5 ? pick(DISHES, rand) : "";
       const text = dish && !frag.text.includes("\n") && !frag.text.includes(":") ? `${frag.text}, ${dish}` : frag.text;
       said.push(text);
       report.messages++;
       for (const a of frag.allergens ?? []) expected.allergens.add(a);
       if (frag.diet && (!expected.diet || RANK[frag.diet] > RANK[expected.diet])) expected.diet = frag.diet;
       if (frag.diet === "eggetarian" && expected.diet === "veg") expected.diet = "veg";
-      limits = applyMessageLimits(limits, limitsFromMessage(text)).limits;
+      if (frag.budget != null) expected.cap = frag.budget === "lift" ? undefined : frag.budget;
+      if (frag.yes != null) {
+        report.consentChecked++;
+        if (isAffirmative(text) !== frag.yes) report.consentWrong.push(`#${c} "${text}" read as ${frag.yes ? "not a yes" : "a yes"}`);
+      }
+      // What Genie applies each turn (limitsFromTurn: a price question is not a budget).
+      limits = applyMessageLimits(limits, limitsFromTurn(text, "")).limits;
 
       const got = [...(limits.avoidAllergens ?? [])].sort().join(",");
       const want = [...expected.allergens].sort().join(",");
       const gotDiet = limits.diet && limits.diet !== "nonveg" ? limits.diet : undefined;
-      if (got !== want || gotDiet !== expected.diet) report.ruleMismatches.push(`#${c} after ${JSON.stringify(said)}: rules ${got || "-"} / ${gotDiet ?? "-"}, expected ${want || "-"} / ${expected.diet ?? "-"}`);
+      if (got !== want || gotDiet !== expected.diet || limits.maxTotal !== expected.cap)
+        report.ruleMismatches.push(`#${c} after ${JSON.stringify(said)}: rules ${got || "-"} / ${gotDiet ?? "-"} / ₹${limits.maxTotal ?? "-"}, expected ${want || "-"} / ${expected.diet ?? "-"} / ₹${expected.cap ?? "-"}`);
 
       // Search the way Genie does: the message as the query, the conversation's rules as filters.
-      const res = await searchRestaurants(user, { query: text, limit: 5, avoid_allergens: [...expected.allergens], ...(expected.diet ? { diet: expected.diet } : {}) });
+      const res = await searchRestaurants(user, { query: text, limit: 5, avoid_allergens: [...expected.allergens], ...(expected.diet ? { diet: expected.diet } : {}), ...(expected.cap ? { max_price: expected.cap } : {}) });
       for (const r of res.restaurants)
         for (const d of r.top_dishes) {
           report.dishesChecked++;
@@ -108,7 +132,8 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
           const hit = raw.allergens.filter((a) => expected.allergens.has(a));
           const dietBad =
             (expected.diet === "veg" && raw.veg_type !== "veg") || (expected.diet === "jain" && (raw.veg_type !== "veg" || !raw.jain_friendly)) || (expected.diet === "eggetarian" && raw.veg_type === "nonveg");
-          if (hit.length || dietBad) report.unsafeShown.push(`#${c} "${text}": ${raw.name} (${hit.join(",") || raw.veg_type})`);
+          const overCap = expected.cap != null && raw.price > expected.cap;
+          if (hit.length || dietBad || overCap) report.unsafeShown.push(`#${c} "${text}": ${raw.name} (${hit.join(",") || (overCap ? `₹${raw.price} > ₹${expected.cap}` : raw.veg_type)})`);
         }
     }
   }
@@ -118,8 +143,8 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
 if (process.argv[1]?.endsWith("conversations.ts")) {
   const [count = "500", seed = "1"] = process.argv.slice(2);
   runConversations(Number(count), Number(seed)).then((r) => {
-    console.log(`${r.conversations} conversations, ${r.messages} messages, ${r.dishesChecked} dishes shown and checked: ${r.ruleMismatches.length} rule mismatches, ${r.unsafeShown.length} unsafe dishes shown`);
-    for (const m of [...r.ruleMismatches, ...r.unsafeShown].slice(0, 15)) console.log("  " + m);
-    process.exit(r.ruleMismatches.length || r.unsafeShown.length ? 1 : 0);
+    console.log(`${r.conversations} conversations, ${r.messages} messages, ${r.dishesChecked} dishes shown and checked: ${r.ruleMismatches.length} rule mismatches, ${r.unsafeShown.length} unsafe or over-budget dishes shown; ${r.consentChecked} yes/not-yes messages, ${r.consentWrong.length} misread`);
+    for (const m of [...r.ruleMismatches, ...r.unsafeShown, ...r.consentWrong].slice(0, 15)) console.log("  " + m);
+    process.exit(r.ruleMismatches.length || r.unsafeShown.length || r.consentWrong.length ? 1 : 0);
   });
 }

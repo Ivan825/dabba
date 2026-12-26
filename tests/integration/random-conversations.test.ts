@@ -13,5 +13,7 @@ describe("random conversations, checked against what was said", () => {
     expect(r.dishesChecked).toBeGreaterThan(5000);
     expect(r.ruleMismatches.slice(0, 5)).toEqual([]);
     expect(r.unsafeShown.slice(0, 5)).toEqual([]);
+    expect(r.consentChecked).toBeGreaterThan(50);
+    expect(r.consentWrong.slice(0, 5)).toEqual([]);
   }, 120_000);
 });

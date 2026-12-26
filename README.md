@@ -260,14 +260,17 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 
 **Random conversations, read by code and checked against what was said** ([`evals/conversations.ts`](evals/conversations.ts), 150 in CI, `pnpm evals:conversations 2000 7` on demand; no model):
 - *How it works:* seeded conversations of 3–6 messages are built from phrasings whose meaning is known in advance:
-  - allergies in 14 shapes (colon, bracket, line break, "keep X away", "gets sick from", Hinglish, two-item lists);
+  - allergies in 14 shapes (colon, bracket, line break, "keep X away", "gets sick from", two-item lists), plus Hinglish and Devanagari;
   - diets;
-  - talk that must add nothing (waiting, laughter, questions about allergies, a part-of-group diet, "veg biryani", "no rush").
+  - budgets: "under ₹N", "₹N tak", "okay, up to ₹N" (the latest stated wins), and "no budget limit" lifts it;
+  - yes and not-yes messages ("haan kar do" vs "haan do kar do", "yes but make it two", "ha ha");
+  - talk that must add nothing (waiting, laughter, questions about allergies or prices, a part-of-group diet, "veg biryani", "no rush").
 - *What is checked after every message:*
   - the conversation's rules must equal the expected ones exactly, with nothing dropped and nothing added;
   - every dish the search shows is checked against the raw dataset labels.
 - *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
-- *Now:* **2,000 conversations, 9,009 messages, 133,901 dishes shown: 0 mismatches, 0 unsafe**, in 20 seconds.
+- *Also checked:* every yes or not-yes message is read correctly, and every dish shown is within the stated budget.
+- *Now:* **3,000 conversations, 13,541 messages, 208,920 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,672 yes/not-yes messages with 0 misread**.
 
 **Labels that go missing** ([`tests/unit/label-drop.test.ts`](tests/unit/label-drop.test.ts)): every allergen of every dish is dropped in turn (3,133 drops), and the check is whether that dish is still refused for someone avoiding it.
 - Dish-name rules alone catch **39.9%**.

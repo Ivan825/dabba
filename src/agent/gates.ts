@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 const YES = [
   "yes", "y", "yeah", "yep", "yup", "ya", "yah", "sure", "ok", "okay", "k", "confirm", "confirmed", "go ahead", "go for it",
-  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "cool", "cool place it", "fine", "that's fine", "thats fine", "alright", "sure thing", "kk", "okk", "okie", "okayy", "okkk", "yaa", "yaaa", "ya ya", "done", "absolutely", "definitely", "correct", "right",
+  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "cool", "cool place it", "go", "go go", "fine", "that's fine", "thats fine", "alright", "sure thing", "kk", "okk", "okie", "okayy", "okkk", "yaa", "yaaa", "ya ya", "done", "absolutely", "definitely", "correct", "right",
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
@@ -65,8 +65,12 @@ export function isAffirmative(text: string): boolean {
   // "haan do kar do" is "yes, make it two": "do" (two) before a verb is a quantity, not the "do" of "kar do".
   if (/(?:^|\s)(?<!kar )(?<!de )do (?:kar|karo|kardo|kar do|bhej|bhejo|de do|dedo|chahiye|plate|wala|wale)\b/.test(t)) return false;
   // A word the code can't read (an unmapped Bengali or Tamil word) could be "but two": not a yes.
-  if (/[^\x00-\x7F]/.test(t)) return false;
-  const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (/[^\x00-\x7F]/.test(t)) {
+    const hi = norm(normaliseIndic(text));
+    if (/[^\x00-\x7F]/.test(hi) || hi === t) return false;
+    return isAffirmative(hi);
+  }
+  const words = t.replace(/\b(please|pls|plz|now|thanks|thank you|bhai|yaar|ji|bro|sir|boss|maam|madam|dude)\b/g, " ").replace(/\s+/g, " ").trim();
   if (!words) return /\bji\b/.test(t);
   if (!(YES.some((y) => words === y || words.startsWith(`${y} `) || words.endsWith(` ${y}`)) && words.split(" ").length <= 8)) return false;
   // Every other word must be part of saying yes. "Ok go with the cheaper one", "sure, the spicy
@@ -123,7 +127,7 @@ export function budgetRaise(text: string, lastReply: string | undefined): number
 }
 
 /** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
-const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?)\b[^.!]*\?/i;
+const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
 const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
 
 /**
@@ -134,6 +138,8 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   const cleaned = normaliseIndic(text)
     .trim()
+    .replace(/^(?:ya|yaa|hmm+|um+|uh+|actually|well|so|ok(?:ay)?)[\s,.:-]+/i, "")
+    .replace(/[\s,]+(?:please|pls|plz|thanks|thank\s+you|bro|yaar|bhai|ji|wala|wali|waala)\s*[.!]*$/i, "")
     .replace(/^(?:oh\s+)?(?:and\s+|also\s+|plus\s+)*(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas|it'?s|it is|its|the allergy is|allergy is|my allergy is|maybe|i think|probably|mainly|mostly|mostly to)?\b[\s,.:-]*/i, "")
     .replace(/^(?:oh\s+)?(?:and|also|plus)\s+/i, "")
     .replace(/\s+for\s+(?:my|our|the)\s+[a-z]+$/i, "")
@@ -153,9 +159,12 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   residue = residue.replace(/\btree\s+nuts?\b/g, "peanut").replace(/\bsea\s+food\b/g, "seafood");
   const words = residue.split(/[\s,]+/).filter(Boolean);
   const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
-  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff|n|powder|oil|ka|ki|tel)$/.test(w.replace(/[.]+$/, "")) || isAllergenWord(w.replace(/[.]+$/, "")))) return [];
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff|n|powder|oil|ka|ki|tel|just|thanks|\d{1,5}|rs|rupees?|people|persons|log|us|of|veg|vegetarian|vegan|jain|eggetarian|budget|max|for)$/.test(w.replace(/[.]+$/, "")) || isAllergenWord(w.replace(/[.]+$/, "")))) return [];
   // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
-  return (limitsFromMessage(`allergic to ${cleaned.replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "").replace(/\.\s*/g, ", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  // Only the allergen words go to the reader; a budget, a headcount or a diet in the same answer is read
+  // from the whole message as usual ("peanuts, 300", "veg, peanuts", "dairy, 2 people").
+  const foods = cleaned.replace(/\b(?:\d{1,5}|rs|rupees?|people|persons|log|us|veg|vegetarian|vegan|jain|eggetarian|budget|max|for)\b/gi, " ").replace(/\s*,\s*(?=,|$)/g, "").replace(/^[\s,&]+|[\s,&]+$/g, "").replace(/^(?:and|aur)\s+/i, "").replace(/\s+/g, " ").trim();
+  return (limitsFromMessage(`allergic to ${(foods || cleaned).replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "").replace(/\.\s*/g, ", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 }
 
 /** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */
@@ -177,6 +186,11 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
   if (out.maxTotal == null && !out.liftTotal) {
     const n = budgetAnswer(text, lastReply) ?? budgetRaise(text, lastReply);
     if (n) out.maxTotal = n;
+  }
+  // "Peanuts, 300" answering "any allergies, and what's your budget?": the amount is the cap.
+  if (out.maxTotal == null && lastReply && ASKED_BUDGET.test(lastReply)) {
+    const amt = norm(text).match(/(?:^|[,\s])(?:rs\.?\s*|₹\s*)?(\d{3,5})(?=\s*(?:,|$|rs|rupees?|tak|max|budget))/);
+    if (amt) out.maxTotal = Number(amt[1]);
   }
   // "No limit", "any price is fine", "koi limit nahi" answering Genie's budget question: no cap.
   if (out.maxTotal == null && lastReply && ASKED_BUDGET.test(lastReply) && /^\s*(?:no\s+(?:limit|budget|cap)|any\s+(?:price|budget|amount)(?:\s+is\s+(?:fine|ok|okay))?|(?:it\s+)?doesn.?t\s+matter|koi\s+(?:limit|budget)\s+nahi|price\s+(?:doesn.?t\s+matter|is\s+no\s+issue))\s*[.!]*\s*$/i.test(text)) out.liftTotal = true;
@@ -690,7 +704,8 @@ export function statedQuantity(message: string, dishName: string): number | unde
     .replace(/\b([a-z][a-z ]{2,40}?)\s*[x×]\s*(\d{1,2})\b/gi, " $2 $1 ")
     .replace(/\b([a-z][a-z ]{2,40}?),?\s+(\d{1,2})\s+(?:plates?|pieces?|servings?|portions?|nos?|pcs)\b/gi, " $2 $1 ")
     .replace(/\b([a-z][a-z ]{2,40}?)\s*\((\d{1,2})\)/gi, " $2 $1 ")
-    .replace(/\b([a-z][a-z ]{2,40}?),?\s+qty\s*[:=]?\s*(\d{1,2})\b/gi, " $2 $1 ");
+    .replace(/\b([a-z][a-z ]{2,40}?),?\s+qty\s*[:=]?\s*(\d{1,2})\b/gi, " $2 $1 ")
+    .replace(/\b([a-z][a-z ]{2,40}?)(?<!\b(?:for|in|under|within|level|spice|rating|rated|top|above|below|max|min|upto|around|about|by))\s*[-:]?\s+(\d{1,2})\s*[.!]*$/gi, " $2 $1 ");
   const fromDozen = counted !== message;
   const words = counted.split(/(?=[,.;!?])|\s+/).filter(Boolean);
   let best: { n: number; score: number } | undefined;
@@ -1075,7 +1090,7 @@ export const wantsOrder = (text: string) => /\b(?:order|get me|i want|i.?ll have
 const COUNT_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, che: 6 };
 /** "For 4 people", "for three of us", "char log ke liye", "family of five": how many the order feeds. */
 export function headcount(text: string): number | undefined {
-  const t = norm(text);
+  const t = norm(normaliseIndic(text));
   // "2 adults and 3 kids", "4 adults, 2 children": the people add up.
   const groups = [...t.matchAll(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:adults?|kids?|children|bachche|bacche|grown ?ups?|seniors?)\b/g)];
   if (groups.length >= 2) {
@@ -1113,8 +1128,10 @@ export function headcount(text: string): number | undefined {
   const m =
     t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
     // A range ("for 2-3 people") is no count at all.
-    (/\d\s*(?:-|–|to|\s)\s*\d{1,2}\s+(?:people|persons|ppl|kids|guests|adults)\b/.test(t) ? null : t.match(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|kids|children|guests|adults)\b/)) ??
+    (/\d\s*(?:-|–|to|or|\s)\s*\d{1,2}\s+(?:people|persons|ppl|kids|guests|adults)\b/.test(t) ? null : t.match(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|kids|children|guests|adults)\b/)) ??
     t.match(/\bteam\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
+    t.match(/\btable\s+for\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
+    t.match(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+pax\b/) ??
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
     t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??
@@ -1132,7 +1149,7 @@ export function headcount(text: string): number | undefined {
 export function headcountChange(text: string): number | undefined {
   const t = norm(text);
   const n = (w: string | undefined) => (w ? (COUNT_WORDS[w] ?? (w === "one" || w === "ek" ? 1 : Number(w))) : 1);
-  const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code)\b)[a-z]+\s+)(?:(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)|dropped\s+out|backed\s+out|cancell?ed|left)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
+  const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code|is|was|has|been)\b)[a-z]+\s+)(?:(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)|dropped\s+out|backed\s+out)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
   if (leave && !/\bi\s+(?:am\s+not|'m\s+not|m\s+not|can.?t)\b/.test(leave[0])) return -n(leave[1] ?? leave[2] ?? leave[3]);
   const join = t.match(/\b(one|two|three|four|1|2|3|4|ek|do)\s+more\s+(?:person|people|friends?|guests?|colleagues?)\b|\badd\s+(?:one|1|another)\s+(?:more\s+)?(?:person|guest|friend)\b|\b(?:[a-z]+|my\s+[a-z]+)\s+is\s+(?:joining|coming)\s+(?:too|as\s+well|also)\b|\bmy\s+[a-z]+\s+(?:is|are)\s+(?:joining(?:\s+us)?|eating\s+(?:with\s+us|too|as\s+well)|coming\s+(?:over|along))\b/);
   if (join) return n(join[1]);
@@ -1263,7 +1280,8 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const m = [...t.matchAll(/\b(?:the\s+)?(first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri)\b(?:\s+(one|option|dish|wala|wali|waala|choice|pick))?/g)].find(
     (x) => !/^\s*(?:time|restaurant|place|kitchen|order|message|of all|week|day)\b/.test(t.slice((x.index ?? 0) + x[0].length)) && !/\bat\s+$/.test(t.slice(0, x.index)) && (x[2] || t.split(/\s+/).length <= 6),
   );
-  if (!m) return undefined;
+  const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
+  if (!m && !numbered) return undefined;
   const reply = lastReply.toLowerCase();
   const found: { at: number; end: number; name: string }[] = [];
   for (const name of new Set(dishNames.map((n) => n.replace(/\s*\([^)]*\)\s*/g, " ").trim()))) {
@@ -1275,9 +1293,9 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
     .filter((f) => !found.some((o) => o !== f && o.at <= f.at && o.end >= f.end && o.end - o.at > f.end - f.at))
     .sort((a, b) => a.at - b.at);
   if (options.length < 2) return undefined;
-  const i = m[1] === "last" || m[1] === "aakhri" ? options.length - 1 : POSITION[m[1]];
+  const i = numbered ? Number(numbered[1]) - 1 : m![1] === "last" || m![1] === "aakhri" ? options.length - 1 : POSITION[m![1]];
   if (i == null || i >= options.length) return undefined;
-  return { position: `${m[0].trim()}`, name: options[i].name };
+  return { position: (numbered ? numbered[0] : m![0]).trim(), name: options[i].name };
 }
 
 /**

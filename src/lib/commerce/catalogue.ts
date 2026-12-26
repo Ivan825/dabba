@@ -251,6 +251,15 @@ export function allergySyntax(input: string): string {
     // Someone else's allergy, when the order is only for the speaker: "my friend is allergic to peanuts
     // but I'm not, and I'm ordering only for me".
     .replace(new RegExp(String.raw`\b(?:my\s+)?[a-z]+\s+(?:is|are)\s+allergic\s+to\s+(?:${A})\s*,?\s*but\s+(?:i'?m|i\s+am)\s+not\b(?=[^.!?]*\b(?:only|just)\s+for\s+(?:me|myself)\b)`, "g"), " ")
+    // "No peanuts no dairy", "zero egg zero soy", "no peanuts & no dairy": one list.
+    .replace(new RegExp(String.raw`\b(no|zero|without)\s+(${ALLERGEN_WORDS})\s*(?:,|&|and)?\s*(?:no|zero|without)\s+(?=(?:${ALLERGEN_WORDS})\b)`, "g"), "$1 $2 and ")
+    .replace(new RegExp(String.raw`\b(no|zero|without)\s+(${ALLERGEN_WORDS})\s*(?:,|&|and)?\s*(?:no|zero|without)\s+(?=(?:${ALLERGEN_WORDS})\b)`, "g"), "$1 $2 and ")
+    // "No peanuts pls", "no nuts ok", "no egg ji", "no fish at any cost": filler after the allergen.
+    .replace(new RegExp(String.raw`\b(no|without|zero)\s+(${ALLERGEN_WORDS})\s+(?:pls|plz|please|ok|okay|ji|bhai|yaar|bro|sir|at\s+any\s+cost|at\s+all|whatsoever|strictly)\b`, "g"), " $1 $2 . ")
+    // "Kaju kha nahi sakta", "doodh pee nahi sakta": the food, then "can't eat / drink".
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:kha|khaa|pee|pi|le)\s+(?:nahi|nahin)\s+(?:sakta|sakti|sakte|paata|paati)\b`, "g"), " . no $1 . ")
+    // "Does it have peanuts? I'm allergic", "is there peanut in this? I am allergic": the food asked about.
+    .replace(new RegExp(String.raw`[^.!?]*?\b(${ALLERGEN_WORDS})\b[^.!?]*\?\s*(?:and\s+)?(?:i'?m|i\s+am|im|main|mujhe)\s+(?:very\s+|severely\s+|badly\s+)?(?:allergic|allergy\s+hai)(?:\s+to\s+(?:it|that|them))?\b`, "g"), " . allergic to $1 . ")
     // "No peanuts dosa", "no gluten pizza please", "without dairy dal makhani": the allergen, then the dish.
     .replace(new RegExp(String.raw`\b(no|without|bina)\s+(?:any\s+)?(${ALLERGEN_WORDS})\s+(?!(?:and|or|aur|ya|nor|n|please|pls|allerg\w*|intoleran\w*|at|ever|for|in|today|tonight|whatsoever|products?|items?|stuff|based|free|either|too|also|bhi|se|ke|ka|ki|nahi|mat|due|because|as|is|are|or)\b)(?=[a-z]{3,})`, "g"), " $1 $2 . ")
     // A tag question ("I said no dairy earlier, remember?", "no peanuts, right?") restates; it doesn't ask.
@@ -443,7 +452,13 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
   take(new RegExp(String.raw`\b(${LIST})(?:\s+(?:se|ki|ka))?[- ]${ALLERGY_WORD}\b`, "g"), (m) => {
     // Leading filler ("I have", "mujhe", "severe") isn't part of the food. A single food word may be
     // free text anywhere in the list; a two-word dish ("butter chicken") never is.
-    const items = splitList(m[1]).map((w) => w.replace(/^(?:(?:i|have|has|got|my|severe|mild|bad|a|an|also|with|mujhe|mere|ko|bhi)\s+)+/, ""));
+    // A comma before the list ends a dish or a diet: in "chicken, peanut allergy" chicken is the order.
+    // Earlier comma parts count only when they name a recognised allergen ("peanuts, dairy allergy").
+    const segs = m[1].split(/\s*,\s*/);
+    const dishLike = /^(?:paneer|butter|cheese|ghee|curd|dahi|cream|malai|khoya|mawa|raita|lassi|egg\s+\w+|prawn\s+\w+|fish\s+\w+)$/;
+    const lead = segs.slice(0, -1).filter((sg) => !splitList(sg).every((w) => recognised(w).length > 0 && !dishLike.test(w)));
+    const listPart = [...segs.slice(0, -1).filter((sg) => !lead.includes(sg)), segs[segs.length - 1]].join(", ");
+    const items = splitList(listPart).map((w) => w.replace(/^(?:(?:i|have|has|got|my|severe|mild|bad|a|an|also|with|mujhe|mere|ko|bhi)\s+)+/, ""));
     // Only the allergens are taken; a dish or a diet before them stays ("pav bhaji, peanut allergy",
     // "veg only, peanut allergy", "butter chicken nut allergy", "chicken biryani lactose intolerant").
     const keep: string[] = [];
@@ -460,7 +475,8 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     });
     allergens.push(...got);
     if (!got.length) return false;
-    return keep.length ? ` ${keep.join(", ")} . ` : true;
+    const back = [...lead, ...keep];
+    return back.length ? ` ${back.join(", ")} . ` : true;
   });
   // "peanuts are a problem for me", "dairy doesn't agree with me", "keep nuts out": allergens only.
   take(new RegExp(String.raw`\b(${LIST})\s+(?:is|are|s)\s+(?:a\s+)?(?:problem|issue|no go|no-go)(?:\s+for\s+(?:me|us|him|her))?\b|\b(${LIST})\s+(?:doesn.?t|does not|don.?t|do not)\s+agree\s+with\s+me\b|\bkeep\s+(${LIST})\s+out\b`, "g"), (m) => {
@@ -565,6 +581,8 @@ export function normaliseAmounts(input: string): string {
  * right?", "kya ye teekha hai") asks; it sets no spice rule. A request in the same clause ("make it
  * spicy?", "can I get it mild?") still counts.
  */
+const SPICE_WORDS = /(?:\b(?:not|too|very|that|so|less|more|extra|really|super|a\s+bit|bahut|zyada|kam|thoda)\s+)*\b(?:spicy|spice|hot|mild|teekha|tikha|teekhi|mirchi|bland|chilli|chili)\b(?:\s+(?:hai|h|he|hain))?/gi;
+
 export function stripSpiceQuestions(text: string): string {
   const SPICE = /\b(?:spicy|spice|hot|mild|teekha|tikha|teekhi|mirchi|bland)\b/i;
   const ASK = /\b(?:make\s+it|can\s+(?:i|you|we)\s+(?:get|have|make)|could\s+you\s+make|i\s+want|i'?d\s+like|give\s+me|chahiye|kar\s+do|bana\s+do)\b/i;
@@ -576,13 +594,13 @@ export function stripSpiceQuestions(text: string): string {
     .replace(/\b(?:fresh\s+(?:and\s+)?)?hot\s+(?!(?:and|n|&|spicy|spice|chilli|chili|teekha|food|stuff|dish|dishes|one|wala|please|pls|enough|for|to|in|on|with|at|as|the|that|this|my|me|him|her|us|them|so|but|or|is|was|be|it|today|tonight|now|last|than|then|anymore)\b)(?=[a-z]{3,})/gi, " ")
     .replace(/\bsomething\s+hot\b(?=[^.!?]{0,40}\b(?:cold|freezing|chilly|winter|thand|raining|rain)\b)|\b(?:cold|freezing|chilly|winter|thand)\b[^.!?]{0,40}\bsomething\s+hot\b/gi, " ")
     .replace(/\b(?:piping|steaming|nice\s+and|still|freshly\s+made\s+and)\s+hot\b|\b(?:served|serve\s+it|keep\s+it|keep\s+them|arrives?|deliver(?:ed)?|comes?|be)\s+hot\b|\bhot\s+(?:chocolate|coffee|tea|chai|milk|gulab\s+jamuns?|jalebis?|halwa|kheer|dal|daal|sambar|soup|rasam|idlis?|dosas?|parathas?|rotis?|water|drinks?|beverages?|and\s+fresh)\b|\bsomething\s+(?:warm\s+(?:and|or)\s+)?hot\s+(?:for|in|because\s+of)\s+(?:the\s+)?(?:cold|winter|rain|weather)\b/gi, " ")
-    .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? " " : clause))
-    .replace(/\bhow\s+(?:spicy|hot|mild)\s+(?:is|are)\b[^.!?\n]*/gi, " ")
-    .replace(/\bhow\s+(?:spicy|hot|mild)\s*$/gi, " ")
+    // Only the spice words go: "is the masala dosa not spicy?" still asks about masala dosa.
+    .replace(/[^.!?\n]*\?/g, (clause) => (SPICE.test(clause) && !ASK.test(clause) ? clause.replace(SPICE_WORDS, " ") : clause))
+    .replace(/\bhow\s+(?:spicy|hot|mild)\b(?:\s+(?:is|are))?/gi, " ")
     // A clause that opens like a question ("is it spicy", "is the biryani hot", "does it have chilli")
     // asks, even without a question mark, unless it also makes a request.
-    .replace(/(?:^|[.,;!]\s*)(?:is|isn.?t|are|aren.?t|does|doesn.?t|do|will|would)\s+(?:it|this|that|these|those|they|the\s+[a-z]+(?:\s+[a-z]+){0,2})\b[^.!?,;\n]{0,30}?\b(?:spicy|hot|mild|teekha|bland|chilli|chili)\b[^.!?,;\n]*/gi, (clause) => (ASK.test(clause) ? clause : " "))
-    .replace(/\bkya\b[^.!?\n]{0,40}?\b(?:teekha|tikha|teekhi|spicy|mild)\s+(?:hai|h|he|hain)\b/gi, " ");
+    .replace(/(?:^|[.,;!]\s*)(?:is|isn.?t|are|aren.?t|does|doesn.?t|do|will|would)\s+(?:it|this|that|these|those|they|the\s+[a-z]+(?:\s+[a-z]+){0,2})\b[^.!?,;\n]{0,30}?\b(?:spicy|hot|mild|teekha|bland|chilli|chili)\b[^.!?,;\n]*/gi, (clause) => (ASK.test(clause) ? clause : clause.replace(SPICE_WORDS, " ")))
+    .replace(/\bkya\b([^.!?\n]{0,40}?)\b(?:teekha|tikha|teekhi|spicy|mild)\s+(?:hai|h|he|hain)\b/gi, " $1 ");
 }
 
 export const NOT_EXTRA_SPICY = /\b(?:not|no|nothing|never|don.?t\s+(?:want|need)|do\s+not\s+want|without)\s+(?:too\s+)?(?:extra|very|super|crazy|insanely|over(?:ly)?|that|so)\s*[- ]?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:extra|bahut|zyada)\s+(?:teekha|spicy)\s+(?:nahi|nahin|mat)\b/;
@@ -652,7 +670,9 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   let text = stripSpiceQuestions(normaliseIndic(query ?? ""))
     // "No curd?", "is there no paneer?", "paneer nahi hai kya?": asking whether something is there, not an allergy.
     // The core allergen words stay strict even as a question ("no peanuts?"): a missed allergy costs more than a hidden dish.
-    .replace(/[^.!?\n]*\?/g, (clause) => (/\b(?:no|nahi|nahin|not|without)\b|[a-z]-?free\b|\b(?:do\s+you\s+have|is\s+there|are\s+there|got\s+any)\b/.test(clause) && !/\b(?:allerg\w*|intoleran\w*|can.?t\s+(?:have|eat)|avoid|react\w*|peanuts?|nuts?|groundnuts?|moong\s?ph?al[ia]|gluten|wheat|dairy|milk|doodh|soy|soya|sesame|til|shellfish|prawns?|shrimp|eggs?|anda|fish|cashews?|kaju|almonds?|badam)\b/.test(clause) && clause.trim().split(/\s+/).length <= 7 ? " " : clause))
+    // "No curd?", "any masala dosa without onion?", "do you have egg-free cakes?": the "no / without / -free"
+    // words go (unless a core allergen is named), the dish asked about stays.
+    .replace(/[^.!?\n]*\?/g, (clause) => (/\b(?:no|nahi|nahin|not|without)\b|[a-z]-?free\b/.test(clause) && !/\b(?:allerg\w*|intoleran\w*|can.?t\s+(?:have|eat)|avoid|react\w*|peanuts?|nuts?|groundnuts?|moong\s?ph?al[ia]|gluten|wheat|dairy|milk|doodh|soy|soya|sesame|til|shellfish|prawns?|shrimp|eggs?|anda|fish|cashews?|kaju|almonds?|badam)\b/.test(clause) ? clause.replace(/\b(?:no|nahi|nahin|not|without)\s+(?:any\s+)?[a-z]+(?:\s+(?:hai|h)\s+kya)?\b|\b[a-z]+-?free\b|\b[a-z]+\s+(?:nahi|nahin)\s+(?:hai|h)\s+kya\b/g, " ") : clause))
     .replace(/\b[a-z]+\s+(?:nahi|nahin)\s+(?:hai|h|he)\s+kya\b/g, " ")
     // Hindi "X ke bina Y" ("anda ke bina biryani": biryani without egg) and "bina X ke": X is what to leave out.
     .replace(/\b((?:[a-z]+\s+){0,2}?[a-z]+)\s+(?:ke|ki|ka)\s+bina\b/g, " . without $1 . ")
@@ -687,6 +707,11 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // plain cap before floors are stripped, so neither the limit nor stray words ("spend") are lost.
   text = text.replace(NEGATED_CAP, (_m, n: string) => ` under ${n} `);
   text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|(?<!\b(?:not|no)\s)(?:more than|above|over))\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
+  // "Make it 500 instead of 300", "not 300, 500", "500 not 300": the corrected amount.
+  take(/\b(?:rs\.?\s*|₹\s*)?(\d{3,5})\s+(?:instead\s+of|not)\s+(?:rs\.?\s*|₹\s*)?\d{3,5}\b|\bnot\s+(?:rs\.?\s*|₹\s*)?\d{3,5}\s*,?\s*(?:but\s+)?(?:rs\.?\s*|₹\s*)?(\d{3,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1] ?? m[2]);
+    filters.price_corrected = true;
+  });
   // "Reduce / set / change / drop / cut the budget to 300": a new cap, not a lift.
   take(/\b(?:reduce|lower|decrease|set|change|drop|cut|bring)\s+(?:down\s+)?(?:the\s+|my\s+)?(?:budget|limit|cap)\s+(?:down\s+)?(?:to|at)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/, (m) => {
     filters.max_price ??= Number(m[1]);
@@ -1119,9 +1144,10 @@ const LOCALITY_WORDS = new Set(Object.values(LOCALITIES).flatMap((ls) => ls.flat
 const SHORT_FILLER = new Set(
   ("the for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
     "under below within upto around about budget less than more max min maximum minimum rupees rupee inr only just near nearby plate plates half full portion portions serving servings piece pieces pack packs family authentic famous another other delivered delivery deliver order ordering please something anything someone best good nice tasty yummy great cheap cheapest quick fast fastest home office today tonight tomorrow lunch dinner breakfast snack snacks meal meals people persons person each extra large small medium regular size quantity couple some little lots much many want need give send bring make also with without style homemade fresh hot cold warm " +
-    "most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
+    "there here most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
     "kitne kitna kitni kaun kaunsa konsa hai hain mil milega milegi jayega jaayega kahan kaha log logon liye sabse sasta sasti mehenga teen char paanch plate nos qty pcs chahiye wala wali waala chaiye mangwa mangwao bhejo dikhao batao abhi jaldi turant ka ki ke se me mein par " +
-    "mumbai bombay bengaluru bangalore delhi hyderabad chennai madras pune city area locality nearby side road street sector colony nagar").split(" "),
+    "mumbai bombay bengaluru bangalore delhi hyderabad chennai madras pune city area locality nearby side road street sector colony nagar " +
+    "have has had feel like having hey hi hello genie could would should love gimme wanna wants kid ghar pe chalega aaj kal parso khane khana mann karta oil oily ok okay please pls thanks").split(" "),
 );
 
 const HINGLISH_DISH_MAP: Record<string, string> = {
@@ -1131,6 +1157,7 @@ const HINGLISH_DISH_MAP: Record<string, string> = {
   // Regional and common spellings of dishes on the menus.
   chikan: "chicken", chikn: "chicken", chiken: "chicken", dosai: "dosa", dosha: "dosa", thosai: "dosa", vadai: "vada", wada: "vada",
   prantha: "paratha", parantha: "paratha", paranta: "paratha", "vada pao": "vada pav", "pao bhaji": "pav bhaji", vegetarian: "veg", veggie: "veg",
+  alu: "aloo", pau: "pav", zeera: "jeera", masal: "masala", choco: "chocolate", "pau bhaji": "pav bhaji",
 };
 const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
 
@@ -1479,7 +1506,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       // Within the person's usual budget ranks a little higher when no price was asked for: less
       // than any word match, so it only orders near-equal results and never hides a dish.
       const fitsBudget = f.max_price == null && user.defaultBudget != null && d.price <= user.defaultBudget ? 0.5 : 0;
-      const score = base + (boostHealthy && (r.cuisine === "Healthy" || d.spiceLevel <= 2) ? 1 : 0) + fitsBudget;
+      const score = base + (boostHealthy && (r.cuisine === "Healthy" || (d.spiceLevel <= 2 && dishCourse(d.name, r.cuisine) !== "dessert")) ? 1 : 0) + fitsBudget;
       // Count what the person's rules hid, so an assistant can explain an empty result.
       const v = dishViolations(d, profile);
       if (v.some((x) => x.code === "DIET" || x.code === "JAIN" || x.code === "ALLERGEN")) {

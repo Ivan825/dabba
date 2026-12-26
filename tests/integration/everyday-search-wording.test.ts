@@ -27,3 +27,16 @@ describe("everyday wording around a dish", () => {
   it.each(["pav bhaji 300 tak", "pav bhaji 300 ke andar", "pav bhaji 300 se kam"])("%s applies ₹300", async (q) => expect((await search(q, "Mumbai")).applied?.max_price).toBe(300));
   it.each(["restaurants near me", "which restaurants are open"])("%s reports no missing dish", async (q) => expect((await search(q, "Bengaluru")).not_on_any_menu ?? []).toEqual([]));
 });
+
+describe("questions, filler and Devanagari names find the dish", () => {
+  it.each([
+    ["do you have masala dosa?", "Bengaluru"], ["got any masala dosa?", "Bengaluru"], ["is masala dosa not spicy?", "Bengaluru"], ["is there pav bhaji?", "Mumbai"], ["masala dosa less oil", "Bengaluru"], ["masala dosa kal ke liye", "Bengaluru"],
+    ["alu paratha", "Delhi"], ["pau bhaji", "Mumbai"], ["masal dosa", "Bengaluru"], ["zeera rice", "Delhi"], ["I have a peanut allergy, butter chicken please", "Delhi"], ["feel like having biryani", "Hyderabad"],
+    ["hey genie, pav bhaji", "Mumbai"], ["could you order dosa for me", "Bengaluru"], ["biryani chalega", "Hyderabad"], ["aaj dosa khane ka mann hai", "Bengaluru"], ["chicken, peanut allergy", "Delhi"],
+    ["रसमलाई", "Bengaluru"], ["पानी पूरी", "Mumbai"], ["जीरा राइस", "Delhi"], ["बटर चिकन", "Delhi"], ["पनीर बटर मसाला", "Delhi"],
+  ] as const)("%s (%s)", async (q, city) => {
+    const r = await search(q, city);
+    expect(r.not_on_any_menu ?? []).toEqual([]);
+    expect(r.exact_matches as number).toBeGreaterThan(0);
+  });
+});

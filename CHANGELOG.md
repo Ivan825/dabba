@@ -38,6 +38,24 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Allergens that used to be dropped** (found by a 10,000-check hunt; all were older than tonight):
+  - "No peanuts no dairy", "zero egg zero soy" and "no peanuts & no dairy" kept nothing or one; both are kept now.
+  - "No peanuts pls / no nuts ok / no egg ji / no fish at any cost" set nothing.
+  - "Kaju kha nahi sakta" and "doodh pee nahi sakta" set nothing.
+  - "Does it have peanuts? I'm allergic" and "is there peanut in this? I am allergic" now set the allergen named in the question.
+  - Bare answers to Genie's allergy question are read when the question has no "?" ("let me know if you have any allergies!"), is in Devanagari, or asks "anything I should avoid? / any dietary restrictions?". They're also read with filler ("peanuts please", "ya dairy", "hmm, peanuts", "only peanuts bro", "peanut wala"), and alongside a second answer ("peanuts, 300", "dairy, 2 people", "veg, peanuts", "jain and dairy").
+- **"Chicken, peanut allergy" made chicken an allergy, and "paneer, peanut allergy" added dairy.** In front of an allergy list, a comma marks the order: a dish (including dish-like ingredients such as paneer, butter, ghee) stays the dish. "Milk, peanut allergy" and "peanuts, dairy allergy" are still lists.
+- **Regression fixed: short questions blanked the whole search** ("do you have masala dosa?", "got any masala dosa?", "is masala dosa not spicy?", "any masala dosa without onion?"). Spice and "no / without / -free" questions now remove only those words; the dish asked about stays.
+- **More ordinary words were reported as missing dishes:** "less oil", "kal ke liye", "I have a peanut allergy, butter chicken please", "feel like having", "hey genie", "could you order", "chalega", "aaj … khane ka mann hai", "is there…". Spellings "alu", "pau", "zeera", "masal" and "choco" are aliases. 26 Devanagari dish words were added (रसमलाई, पानी पूरी, जीरा राइस, बटर चिकन…).
+- **Smaller:**
+  - "Ok bro", "yes sir", "go" and "हाँ भेज दो" are a yes.
+  - "Make it 500 instead of 300", "not 300, 500" and "500 not 300" set ₹500.
+  - "The order is cancelled" no longer counts as a person leaving.
+  - Headcount: "2 or 3 people" is a range; "table for 4", "4 pax" and "चार लोग" set 4.
+  - Quantity: "masala dosa 2" sets 2, but "biryani for 2" stays two people.
+  - "Option 2 / number 2 / #2" pick the second dish.
+  - "Healthy" no longer ranks desserts first.
+- 115 new tests. 4,535 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24 of 24; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Everyday wording around a dish was reported as dishes no menu has.** A regression hunt (about 9,500 checks) found these:
   - Hindi price words after an amount ("pav bhaji 300 tak / ke andar / se kam / budget / only", "200-300") made "bhaji 300" a missing dish. Each is now a price cap.
   - Places ("biryani in hyderabad", "dosa in indiranagar"), requests ("looking for", "where can i get", "right now", "options", "for my parents"), descriptions ("most popular", "less oily", "restaurant style", "dhaba"), Hinglish ("kitne ka hai", "kahan milega", "sabse sasta") and "restaurants near me" were reported as missing dishes. "Price" was corrected to rice and "friends" to fried.

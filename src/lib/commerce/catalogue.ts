@@ -229,6 +229,19 @@ export function allergySyntax(input: string): string {
     // "allergic to peanuts, and dairy as well", "peanut allergy + dairy", "peanut allergy hai aur dairy bhi".
     .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)(?:\s+(?:hai|h|he))?\s*,?\s*(?:and|plus|\+|&|aur)\s+(?:also\s+|to\s+)?(${A})(?:\s+(?:too|as\s+well|also|bhi|allerg(?:y|ies)))?\b`, "g"), " allergic to $1 and $2 ")
     .replace(new RegExp(String.raw`\b(allergic\s+to\s+(?:${A}))\s*,?\s*(?:and\s+|plus\s+|\+\s*)?(?:also\s+)?(${A})\s+(?:too|as\s+well|also|bhi)\b`, "g"), " $1 and $2 ")
+    // More list shapes: "anda nahi, doodh nahi" (each item carries its own "nahi"), "moongfali ka tel",
+    // "milk powder", "neither milk nor egg", "dairy is fine, gluten isn't", "egg-free and soy-free",
+    // "I can't eat: peanuts", "tree-nuts", "X allergy hai mujhe aur Y se bhi", "egg; soy as well".
+    .replace(/\btree-nuts?\b/g, "tree nuts")
+    .replace(/\s*;\s*/g, ", ")
+    .replace(/\b(can.?t\s+(?:eat|have)|avoid|no|allergic\s+to)\s*:\s*/g, "$1 ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:ka|ki|ke)\s+(?:tel|oil|powder|paste|chutney|masala)\b`, "g"), "$1")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:powder|paste|extract|flour|oil|essence)\b`, "g"), "$1")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:nahi|nahin)\b(?!\s+(?:hai|h|khata|khati|khate|pasand|chahiye\s+kya))(?=\s*,\s*(?:${A})\s+(?:nahi|nahin)\b)`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(${A})\s+nor\s+(${A})\b`, "g"), " no $1 and $2 ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:isn.?t|is\s+not|aren.?t|are\s+not)(?:\s+(?:fine|ok|okay|allowed))?\s*(?=[,.;!?]|$)`, "g"), " no $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})[- ]free\s*(?:,|and|&|n|aur)\s*(${A})[- ]free\b`, "g"), " no $1 and $2 ")
+    .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)\s+(?:hai|h)(?:\s+(?:mujhe|use|unko|isko))?\s+(?:aur|and)\s+(${A})\s+(?:se\s+)?bhi\b`, "g"), " allergic to $1 and $2 ")
     // Lists typed as bullets or with symbols: "Allergies:\n- peanuts\n- milk", "• peanuts • dairy",
     // "allergies = peanuts", "allergic to soy (and sesame)".
     .replace(/\s*(?:\n|^)\s*[-•*·▪︎◦]\s+/g, ", ")
@@ -362,7 +375,7 @@ const ALLERGEN_WORDS = Object.keys(ALLERGEN_ALIASES)
 
 // ─── Allergy lists ───────────────────────────────────────────────────────────
 const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
-const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b)\s*(?:also\s+)?`;
+const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b|\bn\b)\s*(?:also\s+)?`;
 const LIST = String.raw`${ITEM}(?:${SEP}${ITEM})*`;
 /** A denial's list ("no peanut or dairy allergy") never runs across punctuation: "no peanuts, I'm allergic" is not a denial. */
 const DENY_LIST = String.raw`${ITEM}(?:\s+(?:and|or|aur|&)\s+${ITEM})*`;
@@ -1053,8 +1066,11 @@ export function editDistance(a: string, b: string, cap = 2): number {
  * "naan" is not pani puri, "roti" is not kathi roll): the search says plainly that nothing is called that.
  */
 const NOT_ON_TWIGGY = new Set(
-  "coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
+  "tikki tikkis chaap chaas bajji bajjis panna sev pak pho kheer falooda ladoo laddu laddoo jalebi barfi burfi halwa kulcha momo dimsum sushi coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
 );
+
+/** Three-letter words that aren't food, so a missing short dish word ("sev", "pak") can be reported. */
+const SHORT_FILLER = new Set("the for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via get got may use bit".split(" "));
 
 const HINGLISH_DISH_MAP: Record<string, string> = {
   "murgh makhani": "butter chicken", "murg makhani": "butter chicken", "ras malai": "rasmalai", "gulab jaman": "gulab jamun",
@@ -1094,8 +1110,7 @@ export function correctWord(token: string, vocab: Set<string>): string | null {
     const sorted = (x: string) => [...x].sort().join("");
     const lengthOff = Math.abs(best.length - t.length) === 1;
     const swapped = best.length === t.length && sorted(best) === sorted(t);
-    const lastLetter = best.length === t.length && best.slice(0, -1) === t.slice(0, -1);
-    return lengthOff || swapped || lastLetter ? best : null;
+    return lengthOff || swapped ? best : null;
   }
   return t[0] === best[0] && 1 - raw / Math.max(t.length, best.length) >= 0.8 ? best : null;
 }
@@ -1321,15 +1336,30 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   const dislikes = (user.preferences?.dislikes ?? []).map((w) => w.toLowerCase().trim()).filter((w) => w.length >= 3);
   const qTokens = parsed.tokens.flatMap((t) => {
     const st = stem(t);
+    // A food no menu has ("chaas") is never a prefix of another ("chaat").
+    if (NOT_ON_TWIGGY.has(t) && !vocab.has(st)) {
+      notOnAnyMenu.push(t);
+      return [];
+    }
     if ([...vocab].some((w) => w === st || (st.length >= 4 && w.startsWith(st)))) return [t];
     const fixed = correctWord(t, vocab);
     if (fixed) {
       corrections[t] = fixed;
       return [fixed];
     }
-    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t)) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
+    // Every word of 3+ letters that names nothing is reported, so "mysore pak" or "sev puri" never quietly
+    // becomes "mysore" or "puri".
+    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t) || (t.length === 3 && /^[a-z]+$/.test(t) && !SHORT_FILLER.has(t))) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
     return [];
   });
+  // A word that only names a restaurant ("dragon" in "dragon chicken", from a "Dragon …" kitchen) isn't a
+  // dish word: next to a real dish word, it's part of a dish name no menu has.
+  {
+    const dishWords0 = dishNameWords(cat);
+    const cuisineWords = new Set([...cat.restaurants.values()].flatMap((r) => tokens(r.cuisine).map(stem)));
+    if (qTokens.some((q) => dishWords0.has(stem(q))))
+      for (const q of qTokens) if (!dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
+  }
   // "Chicken 65": a number after a dish word is part of a dish's name. If no menu has that name, say so,
   // instead of counting every chicken dish as what was asked for.
   for (const m of (query ?? "").toLowerCase().matchAll(/\b([a-z]{3,})\s+(\d{2,3})\b(?!\s*(?:rs|rupees?|₹|min|mins|minutes|km|people|log|plates?|pieces?))/g)) {

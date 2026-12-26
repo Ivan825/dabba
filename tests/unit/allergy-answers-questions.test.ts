@@ -44,3 +44,15 @@ describe("what lifts an unnamed-allergy hold (the regex Genie uses)", () => {
   it.each(["no allergies", "none", "koi allergy nahi", "I'm not allergic to anything", "false alarm"])("%s lifts it", (t) => expect(CLEARS_ALLERGY_HOLD.test(t)).toBe(true));
   it.each(["none of these look good", "sorry, no idea which one", "not allergic to peanuts, it's something else", "no wait"])("%s doesn't", (t) => expect(CLEARS_ALLERGY_HOLD.test(t)).toBe(false));
 });
+
+describe("more list shapes keep every allergen", () => {
+  it.each([
+    ["anda nahi, doodh nahi", ["dairy", "egg"]], ["egg nahi, milk nahi", ["dairy", "egg"]], ["मूंगफली नहीं, दूध नहीं", ["dairy", "peanut"]], ["moongfali ka tel aur doodh mat daalna", ["dairy", "peanut"]],
+    ["no milk powder", ["dairy"]], ["neither milk nor egg", ["dairy", "egg"]], ["dairy is fine, gluten isn't", ["gluten"]], ["egg-free and soy-free please", ["egg", "soy"]],
+    ["I can't eat: peanuts", ["peanut"]], ["Allergic to tree-nuts", ["tree_nut"]], ["egg allergy hai mujhe aur soya se bhi", ["egg", "soy"]],
+  ] as const)("%s → %j", (t, want) => expect([...(limitsFromMessage(t).avoidAllergens ?? [])].sort()).toEqual([...want].sort()));
+  it("'allergic to neither peanuts nor dairy' is still a denial", () => expect(limitsFromMessage("allergic to neither peanuts nor dairy").avoidAllergens ?? []).toEqual([]));
+  it.each([["milk powder", ["dairy"]], ["dudh", ["dairy"]], ["dudh aur anda", ["dairy", "egg"]], ["egg n soy", ["egg", "soy"]], ["egg. soy.", ["egg", "soy"]]] as const)("'%s' as an allergy answer → %j", (t, want) => {
+    expect([...(limitsFromTurn(t, "Any food allergies I should know about?").avoidAllergens ?? [])].sort()).toEqual([...want].sort());
+  });
+});

@@ -49,3 +49,16 @@ describe("a dish number no menu has", () => {
     expect(r.not_on_any_menu).toContain("chicken 65");
   });
 });
+
+describe("a dish name with a word no menu has is reported, never shortened", () => {
+  it.each([["mysore pak", "Bengaluru", "pak"], ["sev puri", "Mumbai", "sev"], ["jam roll", "Delhi", "jam"], ["dragon chicken", "Delhi", "dragon"], ["chaas", "Bengaluru", "chaas"], ["tikki", "Delhi", "tikki"], ["soya chaap", "Delhi", "chaap"], ["aam panna", "Delhi", "panna"], ["hot dog", "Delhi", "dog"]] as const)("%s", async (q, city, missing) => {
+    const r = await search(q, city);
+    expect(r.exact_matches).toBe(0);
+    expect(r.not_on_any_menu).toContain(missing);
+  });
+  it.each([["pav bhaji", "Mumbai"], ["south indian masala dosa", "Bengaluru"], ["egg fried rice", "Delhi"], ["veg hakka noodles", "Delhi"], ["butter chicken", "Delhi"]] as const)("a real dish still counts: %s", async (q, city) => {
+    const r = await search(q, city);
+    expect(r.exact_matches as number).toBeGreaterThan(0);
+    expect(r.not_on_any_menu ?? []).toEqual([]);
+  });
+});

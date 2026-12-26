@@ -111,6 +111,8 @@ export const ALLERGEN_ALIASES: Record<string, string[]> = {
   jhinga: ["shellfish"],
   // Hindi words (Devanagari is mapped to these first, see src/lib/hindi.ts)
   doodh: ["dairy"],
+  dudh: ["dairy"],
+  doodhh: ["dairy"],
   dahi: ["dairy"],
   ghee: ["dairy"],
   makhan: ["dairy"],

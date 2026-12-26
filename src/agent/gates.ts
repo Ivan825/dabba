@@ -148,9 +148,9 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   residue = residue.replace(/\btree\s+nuts?\b/g, "peanut").replace(/\bsea\s+food\b/g, "seafood");
   const words = residue.split(/[\s,]+/).filter(Boolean);
   const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
-  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff)$/.test(w) || isAllergenWord(w))) return [];
+  if (!words.every((w) => /^(?:and|or|aur|ya|&|to|se|allergy|allergic|also|bhi|plus|nuts?|only|nothing|else|that'?s|thats|it|all|bas|too|as|well|products?|items?|anything|with|whites?|yolks?|food|foods|based|stuff|n|powder|oil|ka|ki|tel)$/.test(w.replace(/[.]+$/, "")) || isAllergenWord(w.replace(/[.]+$/, "")))) return [];
   // Only allergens are read from a bare answer: "masala dosa" in reply is an order, not an allergy.
-  return (limitsFromMessage(`allergic to ${cleaned.replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  return (limitsFromMessage(`allergic to ${cleaned.replace(/^(?:anything|stuff|food)\s+(?:with|containing|that\s+has)\s+/i, "").replace(/\.\s*/g, ", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 }
 
 /** "I have an allergy", "mujhe allergy hai", "my son has allergies": an allergy admitted, food unnamed. */

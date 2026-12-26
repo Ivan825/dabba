@@ -38,6 +38,19 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Some allergy lists still lost an allergen.** Every item is now kept in:
+  - "anda nahi, doodh nahi", "egg nahi, milk nahi" and "मूंगफली नहीं, दूध नहीं";
+  - "moongfali ka tel aur doodh mat daalna", "no milk powder", "neither milk nor egg", "dairy is fine, gluten isn't";
+  - "egg-free and soy-free", "I can't eat: peanuts", "allergic to tree-nuts", "egg allergy hai mujhe aur soya se bhi";
+  - as bare answers: "dudh", "dudh aur anda", "egg n soy", "egg. soy.", "milk powder".
+
+  "Allergic to neither peanuts nor dairy" is still a denial. The model reader now also runs when a known allergen sits next to a negation.
+- **Search dropped a short word from a dish name.** "Mysore pak" counted Mysore Masala Dosa as exact, "sev puri" any puri, "jam roll" and "kat roll" any roll, and "dragon chicken" any chicken.
+  - Every 3+ letter word that names nothing is now reported in `not_on_any_menu`, with 0 exact matches.
+  - So is a word that only names a restaurant, when it sits next to a dish word.
+- **The last-letter typo rule caused new swaps** ("tikki" became tikka, "chaap" chaat, "chaas" chaat, "bajji" bhaji, "aam panna" pani). It's removed, and these foods (plus kheer, falooda, ladoo, jalebi, momo and more) are never corrected or prefix-matched. The typo eval holds at 97.8% top-1, 24/24 variants.
+- **A typo-eval run on 27 Dec found nothing new.** The vitals e2e now names the elements that shift when CLS is high (the live Linux runner measured 0.37 on the home page; being investigated).
+- 31 new tests. 4,340 tests pass; conversation eval 3,000 / 0; phrase sets 100%; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Regression fixed: search told Genie that dishes on the menu weren't available.** The stricter short-word rule (01:00) stopped "pav bahji", "dsoa", "dosha" and "dahl" from being corrected, and "chikan biryani", "dosai", "vadai" and "aloo prantha" were never read.
   - A short word is again corrected for one swapped pair, one extra or missing letter, or a wrong last letter, but still never for a letter changed mid-word ("katli" stays uncorrected).
   - Regional spellings are now aliases, reported in `read_as`: dosai/thosai, vadai, chikan/chikn, prantha/parantha, "vada pao", "pao bhaji".

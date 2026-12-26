@@ -330,7 +330,9 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 | /login | 0.86 s | 0.000 | 67 ms |
 | /evals | 1.18 s | 0.000 | 1 ms |
 
-All are inside Google's "good" range (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms). Every page also passes axe WCAG 2.1 AA, and has no sideways scroll at 320px, including with wider text.
+All are inside Google's "good" range (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms).
+- *On GitHub's Linux runner* (the live e2e job, same throttling): LCP 1.1–1.4 s and CLS 0.000 on every page, but blocking time 87–385 ms, because a shared CI CPU slowed 4× is slower than a phone. The budget there is LCP and CLS "good", and blocking out of "poor" (< 600 ms).
+- *A fix it found:* that run first measured CLS 0.37 on the home page. A web-font swap reflowed the page on Linux and Android (no Arial to size the fallback against). The brand fonts now load with `display: optional`. Every page also passes axe WCAG 2.1 AA, and has no sideways scroll at 320px, including with wider text.
 
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 

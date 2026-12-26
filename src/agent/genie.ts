@@ -1112,6 +1112,13 @@ function correction(c: Contradiction): string {
       return `Note: ${c.dish} takes about ${c.actual} min to reach you, not ${c.said}.`;
     case "kitchen_promise":
       return "Correction: Twiggy can't pass cooking instructions to the restaurant, so the dish comes as listed. If that doesn't work for you, ask Genie for a dish that already fits.";
+    case "unknown_fact":
+      return {
+        freshness: "Note: Twiggy's data doesn't say how or when a dish is prepared, so \"freshly made\" or \"arrives hot\" isn't something dabba can confirm.",
+        hygiene: "Note: Twiggy's data has no hygiene ratings or certificates for restaurants, so dabba can't vouch for a kitchen's hygiene.",
+        refund_timing: "Note: in this demo a cancelled UPI order shows as \"refunded (simulated)\"; dabba can't promise a refund amount or timeline beyond that.",
+        rider_position: "Note: dabba shows the order's status and expected time, not where the rider is.",
+      }[c.topic];
   }
 }
 

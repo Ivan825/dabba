@@ -365,7 +365,29 @@ export type Contradiction =
   | { kind: "total"; said: number; actual: number }
   | { kind: "invented_dish"; name: string }
   | { kind: "kitchen_promise" }
+  | { kind: "unknown_fact"; topic: UnknownFact }
   | { kind: "eta"; dish: string; said: number; actual: number };
+
+/**
+ * Facts no tool result carries: how fresh a dish is, a kitchen's hygiene, a refund timeline, where
+ * the rider is. A reply that states them as fact gets a note; asking, or hedging, is fine.
+ */
+export type UnknownFact = "freshness" | "hygiene" | "refund_timing" | "rider_position";
+const UNKNOWN_FACTS: [UnknownFact, RegExp][] = [
+  ["freshness", /\b(?:freshly\s+(?:made|prepared|cooked|baked|ground)|(?:made|cooked|prepared)\s+(?:fresh|to\s+order)|fresh\s+(?:off|from|out\s+of)\s+the\s+(?:tawa|tandoor|oven|kitchen|pan)|piping\s+hot\s+(?:when|on\s+arrival)|arrives?\s+(?:piping\s+)?hot)\b/],
+  ["hygiene", /\b(?:hygienic(?:ally)?|fssai|hygiene\s+(?:rating|certified|certificate|standards?|score)|(?:spotless|clean)\s+kitchen|sanitis(?:ed|ing)|sanitiz(?:ed|ing))\b/],
+  ["refund_timing", /\b(?:refund(?:ed)?|money\s+back)\b[^.!?]{0,50}\b(?:within|in)\s+\d+(?:\s*(?:-|–|to)\s*\d+)?\s*(?:hours?|hrs?|days?|working\s+days?|business\s+days?|mins?|minutes)\b|\b(?:full|100%|complete|instant|immediate)\s+refund\b/],
+  ["rider_position", /\brider\b[^.!?]{0,40}?\b\d+(?:\.\d+)?\s*(?:km|kms|kilomet(?:er|re)s?|metres?|meters?)\s+(?:away|from\s+(?:you|your))\b|\brider\s+is\s+(?:just\s+)?(?:around\s+the\s+corner|nearby|close\s+by|at\s+your\s+(?:gate|door|building|doorstep)|downstairs)\b/],
+];
+export function inventedFacts(reply: string): UnknownFact[] {
+  const out = new Set<UnknownFact>();
+  for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
+    const s = raw.toLowerCase();
+    if (/\?\s*$/.test(raw) || HEDGED.test(s) || /\b(?:can.?t|cannot|don.?t|doesn.?t|no way to|not able to)\s+(?:confirm|say|know|tell|see|track|promise|guarantee)\b|\b(?:doesn.?t|does not|don.?t)\s+(?:record|show|include|have)\b/.test(s)) continue;
+    for (const [topic, re] of UNKNOWN_FACTS) if (re.test(s)) out.add(topic);
+  }
+  return [...out];
+}
 
 /** Words that end a dish name: the last words of every dish on Twiggy's menus, and common ones that aren't on any. */
 const FOOD_WORDS = new Set(
@@ -457,6 +479,7 @@ export function replyContradictions(
 ): Contradiction[] {
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
   if (facts.prepAsked && promisesKitchenChange(reply)) out.push({ kind: "kitchen_promise" });
+  out.push(...inventedFacts(reply).map((topic) => ({ kind: "unknown_fact" as const, topic })));
   if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));
   const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
   let prev = "";

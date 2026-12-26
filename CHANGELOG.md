@@ -9,6 +9,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Invented facts passed the reply checks.** Genie replies that state things no tool result carries now get a note under the reply:
+  - "freshly prepared", "made to order", "arrives piping hot";
+  - "FSSAI certified", "strict hygiene standards";
+  - "full refund", "refunded within 5–7 days";
+  - "your rider is 2 km away", "just around the corner".
+
+  Asking, or hedging ("I can't confirm…"), is fine. 16 tests.
 - **Over-blocking found by the new conversation eval** (0 unsafe dishes, but 246 rule mismatches on its first run):
   - "allergic to peanuts: dosa" or a line break stored "dosa" as a food to avoid. Separators now end the sentence.
   - "allergic to eggs, butter chicken" and "no soy please, paneer" added dairy. A dish after a comma, or anything after "please" or "allergy", is the order.

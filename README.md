@@ -267,10 +267,10 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
   - talk that must add nothing (waiting, laughter, questions about allergies or prices, a part-of-group diet, "veg biryani", "no rush").
 - *What is checked after every message:*
   - the conversation's rules must equal the expected ones exactly, with nothing dropped and nothing added;
-  - every dish the search shows is checked against the raw dataset labels.
+  - every dish the search shows is checked against the raw dataset labels. The search goes through `searchArgsFor`, the same function Genie uses to rewrite its search calls (rules forced on, the budget as what's left of it), with the rules as dabba read them, so a rule it misread shows up as an unsafe dish.
 - *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
 - *Also checked:* every yes or not-yes message is read correctly, and every dish shown is within the stated budget.
-- *Now:* **3,000 conversations, 13,462 messages, 208,660 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,550 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials and their exceptions ("no allergies, just peanuts"), "nobody eats meat", and part of a group.
+- *Now:* **3,000 conversations, 13,518 messages, 208,149 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,648 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials and their exceptions ("no allergies, just peanuts"), "nobody eats meat", and part of a group.
 
 **Labels that go missing** ([`tests/unit/label-drop.test.ts`](tests/unit/label-drop.test.ts)): every allergen of every dish is dropped in turn (3,133 drops), and the check is whether that dish is still refused for someone avoiding it.
 - Dish-name rules alone catch **39.9%**.

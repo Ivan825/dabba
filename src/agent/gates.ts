@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
+import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 const YES = [
   "yes", "y", "yeah", "yep", "yup", "ya", "yah", "sure", "ok", "okay", "k", "confirm", "confirmed", "go ahead", "go for it",
-  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "done", "absolutely", "definitely", "correct", "right",
+  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "done", "absolutely", "definitely", "correct", "right",
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
@@ -160,6 +160,12 @@ export function limitsFromMessage(text: string): SessionLimits {
   if (filters.max_price != null) out.maxTotal = filters.max_price;
   else if (filters.lift_total) out.liftTotal = true;
   const people = headcount(text);
+  // A budget per person: the order's cap is that times the headcount. With no headcount it caps each
+  // plate's worth only as the whole order (the strict reading), and Genie asks how many.
+  if (filters.per_person != null && filters.max_price == null) {
+    out.maxTotal = filters.per_person * (people ?? 1);
+    out.perPerson = filters.per_person;
+  }
   if (people) out.people = people;
   else {
     const delta = headcountChange(text);
@@ -187,7 +193,8 @@ export function limitsFromMessage(text: string): SessionLimits {
   const t = norm(text).replace(/\b(?:a\s+)?mild(?:ly)?\s+(?:one|allerg(?:y|ic)|reaction|intolerance|sensitivity)\b/g, " ");
   if (/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+)?(?:mild|bland)\b|\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/.test(t)) out.minSpice = 3;
   else if (NEGATED_SPICE.test(t)) out.maxSpice = 2;
-  else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
+  else if (SPICE_COMPLAINT.test(t)) out.maxSpice = /\b(?:kids?|children|child|baby|bachch?[oe]n?|toddler)\b/.test(t) ? 2 : 3;
+  else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t) || SPICE_REDUCTION.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
   // "I can't handle spicy food": a ceiling, never the "spicy" the words contain.
   else if (filters.max_spice != null && filters.max_spice <= 3) out.maxSpice = filters.max_spice;
@@ -388,7 +395,7 @@ export type Contradiction =
  * Facts no tool result carries: how fresh a dish is, a kitchen's hygiene, a refund timeline, where
  * the rider is. A reply that states them as fact gets a note; asking, or hedging, is fine.
  */
-export type UnknownFact = "freshness" | "hygiene" | "refund_timing" | "rider_position" | "memory" | "popularity";
+export type UnknownFact = "freshness" | "hygiene" | "refund_timing" | "rider_position" | "memory" | "popularity" | "certainty" | "sides";
 const UNKNOWN_FACTS: [UnknownFact, RegExp][] = [
   ["freshness", /\b(?:freshly\s+(?:made|prepared|cooked|baked|ground)|(?:made|cooked|prepared)\s+(?:fresh|to\s+order)|fresh\s+(?:off|from|out\s+of)\s+the\s+(?:tawa|tandoor|oven|kitchen|pan)|piping\s+hot\s+(?:when|on\s+arrival)|arrives?\s+(?:piping\s+)?hot)\b/],
   ["hygiene", /\b(?:hygienic(?:ally)?|fssai|hygiene\s+(?:rating|certified|certificate|standards?|score)|(?:spotless|clean)\s+kitchen|sanitis(?:ed|ing)|sanitiz(?:ed|ing))\b/],
@@ -398,13 +405,18 @@ const UNKNOWN_FACTS: [UnknownFact, RegExp][] = [
   ["memory", /\bi(?:'ve|\s+have|\s+ve)?\s+(?:saved|stored|noted\s+down|recorded|added|updated|set)\s+(?:your|the|a|that)\b[^.!?]{0,40}\b(?:allerg\w*|preferences?|diet|profile|dislikes?|favou?rites?)\b|\bi(?:'ll|\s+will)\s+(?:remember|keep\s+(?:that|this)\s+in\s+mind|save|note)\b[^.!?]{0,40}\b(?:next\s+time|for\s+(?:future|later)|from\s+now\s+on|going\s+forward|allerg\w*|preferences?)\b|\byour\s+(?:preferences?|diet|allerg\w*|dislikes?)\s+(?:is|are|has\s+been|have\s+been)\s+(?:now\s+)?(?:updated|saved|set|changed|vegetarian|veg|vegan|jain)\b|\b(?:added|saved)\s+[a-z ]{1,20}\s+to\s+your\s+(?:allergies|allergy\s+list|preferences|profile|dislikes)\b/],
   // The dataset has no sales, popularity or nutrition: "bestseller", "most popular", "low in calories".
   ["popularity", /\b(?:best[- ]?sell(?:er|ing)|most\s+(?:popular|ordered|loved)|customer\s+favou?rite|crowd\s+favou?rite|top\s+seller|trending|low[- ](?:cal|calorie)|low\s+in\s+calories|\d{2,4}\s*(?:kcal|calories)|high[- ]protein|protein[- ]rich)\b/],
+  // Labels are checked, kitchens are shared: "100% safe", "guaranteed no peanuts", "safe for your
+  // allergy", "allergen-free", "peanut-free" promise more than any label can.
+  ["certainty", /\b(?:100\s*%|completely|totally|absolutely|perfectly|entirely|fully)\s+(?:safe|free\s+(?:of|from)|allergen[- ]free)\b|\bguarantee[ds]?\b[^.!?]{0,30}\b(?:no|free|safe|without)\b|\bsafe\s+for\s+(?:your|his|her|their)\s+(?:allerg\w*|kid|child|son|daughter)\b|\ballergen[- ]free\b|\b(?:peanut|nut|dairy|milk|gluten|wheat|egg|soy|shellfish|sesame)[- ]free\b/],
+  // The menu data has no sides or portion contents: "comes with raita", "served with 2 rotis".
+  ["sides", /\b(?:comes?|served|arrives?)\s+with\s+(?:a\s+(?:side\s+of\s+)?|free\s+|complimentary\s+|\d+\s+)?(?:raita|salad|rotis?|chapatis?|naans?|papad|pickle|achaar|chutney|dessert|drink|coke|soft\s+drink|gulab\s+jamun)\b/],
   ["rider_position", /\brider\b[^.!?]{0,40}?\b\d+(?:\.\d+)?\s*(?:km|kms|kilomet(?:er|re)s?|metres?|meters?)\s+(?:away|from\s+(?:you|your))\b|\brider\s+is\s+(?:just\s+)?(?:around\s+the\s+corner|nearby|close\s+by|at\s+your\s+(?:gate|door|building|doorstep)|downstairs)\b/],
 ];
 export function inventedFacts(reply: string): UnknownFact[] {
   const out = new Set<UnknownFact>();
   for (const raw of reply.split(/(?<=[.!?।])\s+|\n+/)) {
     const s = raw.toLowerCase();
-    if (/\?\s*$/.test(raw) || HEDGED.test(s) || /\b(?:can.?t|cannot|don.?t|doesn.?t|no way to|not able to)\s+(?:confirm|say|know|tell|see|track|promise|guarantee)\b|\b(?:doesn.?t|does not|don.?t)\s+(?:record|show|include|have)\b/.test(s)) continue;
+    if (/\?\s*$/.test(raw) || HEDGED.test(s) || /\b(?:you\s+(?:asked|want|wanted|said|need)|looking\s+for|asked\s+for|you'?d\s+like)\b/.test(s) || /\b(?:can.?t|cannot|don.?t|doesn.?t|no way to|not able to)\s+(?:confirm|say|know|tell|see|track|promise|guarantee)\b|\b(?:doesn.?t|does not|don.?t)\s+(?:record|show|include|have)\b/.test(s)) continue;
     for (const [topic, re] of UNKNOWN_FACTS) if (re.test(s)) out.add(topic);
   }
   return [...out];
@@ -501,6 +513,8 @@ export function replyContradictions(
   const out: Contradiction[] = unbackedClaims(reply, facts).map((kind) => ({ kind }));
   if (facts.prepAsked && promisesKitchenChange(reply)) out.push({ kind: "kitchen_promise" });
   out.push(...inventedFacts(reply).map((topic) => ({ kind: "unknown_fact" as const, topic })));
+  // An allergen the data can't check gets its own, stronger correction; don't add the generic one.
+  const late = () => out.some((c) => c.kind === "unchecked_free");
   if (facts.knownDishes?.length) out.push(...inventedDishes(reply, facts.knownDishes).map((name) => ({ kind: "invented_dish" as const, name })));
   const names = (facts.unchecked ?? []).map((a) => a.replace(/_/g, " "));
   let prev = "";
@@ -529,6 +543,7 @@ export function replyContradictions(
       }
     }
   }
+  if (late()) return out.filter((c) => !(c.kind === "unknown_fact" && c.topic === "certainty"));
   return out;
 }
 
@@ -637,7 +652,7 @@ export function doubledQuantity(message: string, current: number): number | unde
 }
 
 const HALVING = /\b(halve (?:it|that|this|them|the order|my order)|half (?:of )?(?:it|that|them|as many|as much)|make it half|cut it in half|aadha kar(?: do|o)?|aadhe kar(?: do|o)?|aadha karna)\b/i;
-const ONE_MORE = /\b(?:one|1)\s+more\b(?!\s+(?:thing|question|time|dish\s+from|restaurant))|\badd\s+(?:one\s+)?another\b|\banother\s+one\b|\bek\s+aur\b|\bone\s+extra\b|\bsame\s+again\b|\bsame\s+(?:for\s+(?:me|him|her|my\s+[a-z]+)|as\s+(?:him|her|them|his|hers))\b|\b(?:i'?ll\s+have\s+)?(?:that|this)\s+(?:one\s+)?too\b|\bme\s+too\b|\bmere\s+liye\s+bhi\b/i;
+const ONE_MORE = /\b(?:one|1)\s+more\b(?!\s+(?:thing|question|time|dish\s+from|restaurant))|\badd\s+(?:one\s+)?another\b|\banother\s+one\b|\bek\s+aur\b|\bone\s+extra\b|\bsame\s+again\b|\bsame\s+(?:for\s+(?:me|him|her|my\s+[a-z]+)|as\s+(?:him|her|them|his|hers))\b|\b(?:i'?ll\s+have\s+)?(?:that|this)\s+(?:one\s+)?too\b|\bme\s+too\b|\bmere\s+liye\s+bhi\b|\bone\s+for\s+(?:him|her|them|my\s+[a-z]+)\s+(?:too|as\s+well)\b|\bwants?\s+one\s+(?:too|as\s+well)\b/i;
 const ONE_LESS = /\b(one less|1 less|one fewer|minus one|remove one|take one (?:off|out)|reduce (?:it |that )?by one|ek kam(?: kar(?: do|o)?)?)\b(?!\s+(?:spicy|spice|hot|teekha|tikha|teekhi|oily|sweet|salty|mirch))/i;
 
 /**
@@ -987,7 +1002,7 @@ export function headcount(text: string): number | undefined {
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
     t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??
-    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b|\d))/);
+    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b))(?!\d)/);
   if (!m) return undefined;
   const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
   return n >= 2 && n <= 30 ? n : undefined;
@@ -1003,7 +1018,7 @@ export function headcountChange(text: string): number | undefined {
   const n = (w: string | undefined) => (w ? (COUNT_WORDS[w] ?? (w === "one" || w === "ek" ? 1 : Number(w))) : 1);
   const leave = t.match(/\b(?:(one|two|three|1|2|3|ek|do)\s+(?:of\s+(?:us|them|the\s+[a-z]+(?:\s+[a-z]+)?)|people|persons?|guys?|friends?|guests?|colleagues?)?\s*|(?!(?:the|it|that|this|order|food|delivery|rider|restaurant|page|app|result|option|dish|menu|cart|payment|otp|code)\b)[a-z]+\s+)(?:is\s+not|isn.?t|are\s+not|aren.?t|won.?t\s+be|can.?t|cannot|is\s+no\s+longer|are\s+no\s+longer)\s+(?:coming|joining|make\s+it|eating|there|be\s+there)\b(?!\s+(?:up|back|through|in|out|to\s+the\s+gym))|\b(one|two|1|2)\s+(?:person|people|guy|friend|guest)s?\s+(?:dropped\s+out|left|cancell?ed|backed\s+out)\b|\b(?:one|1)\s+(?:less|fewer)\s+(?:person|people|plate\s+for\s+people)\b|\bminus\s+(one|two|1|2)\s+(?:person|people)\b/);
   if (leave && !/\bi\s+(?:am\s+not|'m\s+not|m\s+not|can.?t)\b/.test(leave[0])) return -n(leave[1] ?? leave[2] ?? leave[3]);
-  const join = t.match(/\b(one|two|three|four|1|2|3|4|ek|do)\s+more\s+(?:person|people|friends?|guests?|colleagues?)\b|\badd\s+(?:one|1|another)\s+(?:more\s+)?(?:person|guest|friend)\b|\b(?:[a-z]+|my\s+[a-z]+)\s+is\s+(?:joining|coming)\s+(?:too|as\s+well|also)\b/);
+  const join = t.match(/\b(one|two|three|four|1|2|3|4|ek|do)\s+more\s+(?:person|people|friends?|guests?|colleagues?)\b|\badd\s+(?:one|1|another)\s+(?:more\s+)?(?:person|guest|friend)\b|\b(?:[a-z]+|my\s+[a-z]+)\s+is\s+(?:joining|coming)\s+(?:too|as\s+well|also)\b|\bmy\s+[a-z]+\s+(?:is|are)\s+(?:joining(?:\s+us)?|eating\s+(?:with\s+us|too|as\s+well)|coming\s+(?:over|along))\b/);
   if (join) return n(join[1]);
   return undefined;
 }
@@ -1147,4 +1162,25 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const i = m[1] === "last" || m[1] === "aakhri" ? options.length - 1 : POSITION[m[1]];
   if (i == null || i >= options.length) return undefined;
   return { position: `${m[0].trim()}`, name: options[i].name };
+}
+
+/**
+ * The search arguments Genie actually sends: the conversation's diet, allergens, time and spice are
+ * forced on, and a budget becomes a per-dish ceiling of what is left of it after the dabba's current
+ * total ("₹300 left of your ₹500"), so a search never shows a dish the cart can't take. One function,
+ * used by Genie and by the conversation eval, so the eval tests what Genie sends.
+ */
+export function searchArgsFor(args: Record<string, unknown>, limits: SessionLimits, cartTotal = 0): { args: Record<string, unknown>; left?: number } {
+  const out = { ...args };
+  if (limits.diet) out.diet = limits.diet;
+  if (limits.avoidAllergens?.length) out.avoid_allergens = [...new Set([...((out.avoid_allergens as string[]) ?? []), ...limits.avoidAllergens])];
+  if (limits.maxEtaMinutes) out.max_eta_minutes = Math.min(Number(out.max_eta_minutes ?? Infinity), limits.maxEtaMinutes);
+  if (limits.maxSpice != null) out.max_spice = Math.min(Number(out.max_spice ?? 5), limits.maxSpice);
+  if (limits.minSpice != null && limits.minSpice > 1) out.min_spice = Math.max(Number(out.min_spice ?? 1), limits.minSpice);
+  let left: number | undefined;
+  if (limits.maxTotal) {
+    left = Math.max(1, limits.maxTotal - cartTotal);
+    out.max_price = Math.min(Number(out.max_price ?? Infinity), left);
+  }
+  return { args: out, ...(left != null ? { left } : {}) };
 }

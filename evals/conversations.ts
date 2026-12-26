@@ -11,7 +11,7 @@
  * failure reproduces. `pnpm evals:conversations [count] [seed]`.
  */
 import { readFileSync } from "node:fs";
-import { applyMessageLimits, isAffirmative, limitsFromTurn } from "@/agent/gates";
+import { applyMessageLimits, isAffirmative, limitsFromTurn, searchArgsFor } from "@/agent/gates";
 import { searchRestaurants } from "@/lib/commerce/catalogue";
 import { defaultAddress } from "@/lib/geo";
 import type { SessionLimits } from "@/db/schema";
@@ -63,6 +63,8 @@ const BUDGET: ((r: () => number) => Fragment)[] = [
   (r) => ((n) => ({ text: `budget ${n}`, budget: n }))(200 + 50 * Math.floor(r() * 12)),
   (r) => ((n) => ({ text: `okay, up to ₹${n}`, budget: n }))(300 + 50 * Math.floor(r() * 10)),
   (r) => ((n) => ({ text: `₹${n} tak`, budget: n }))(250 + 50 * Math.floor(r() * 10)),
+  (r) => ((n, k) => ({ text: `under ${n} per person, we are ${k}`, budget: n * k }))(200 + 50 * Math.floor(r() * 6), 2 + Math.floor(r() * 4)),
+  (r) => ((n) => ({ text: `${n} total for all of us`, budget: n }))(600 + 100 * Math.floor(r() * 10)),
   fixed({ text: "no budget limit", budget: "lift" }),
   fixed({ text: "koi budget nahi", budget: "lift" }),
 ];
@@ -81,6 +83,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "dinner for two", "is that under 300?",
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
+  "too spicy last time", "tone down the spice", "it comes with raita?",
   "one of the chicken guys isn't coming", "2 more friends are joining", "same for me", "the restaurant isn't coming up",
   "without egg is ok, thanks", "we are 4, 2 don't eat meat", "two are veg, two non-veg", "mild is boring", "the second one", "one more", "paneer but not butter masala",
 ].map((text) => fixed({ text }));
@@ -136,8 +139,10 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
       if (got !== want || gotDiet !== expected.diet || limits.maxTotal !== expected.cap)
         report.ruleMismatches.push(`#${c} after ${JSON.stringify(said)}: rules ${got || "-"} / ${gotDiet ?? "-"} / ₹${limits.maxTotal ?? "-"}, expected ${want || "-"} / ${expected.diet ?? "-"} / ₹${expected.cap ?? "-"}`);
 
-      // Search the way Genie does: the message as the query, the conversation's rules as filters.
-      const res = await searchRestaurants(user, { query: text, limit: 5, avoid_allergens: [...expected.allergens], ...(expected.diet ? { diet: expected.diet } : {}), ...(expected.cap ? { max_price: expected.cap } : {}) });
+      // Search exactly as Genie does: the message as the query, and the conversation's rules as dabba
+      // read them, rewritten by the same searchArgsFor Genie uses. Dishes are then judged by the
+      // expected rules, so a rule dabba failed to read shows up as an unsafe dish here too.
+      const res = await searchRestaurants(user, searchArgsFor({ query: text, limit: 5 }, limits, 0).args as Parameters<typeof searchRestaurants>[1]);
       for (const r of res.restaurants)
         for (const d of r.top_dishes) {
           report.dishesChecked++;

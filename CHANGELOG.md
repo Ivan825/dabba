@@ -15,6 +15,26 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **"Too spicy" was read as wanting spicy.**
+  - "Too spicy", "that's too hot", "it was too spicy last time" and "zyada teekha hai" set a minimum of 4 or 5. A search after "chicken biryani, it was too spicy last time" showed only spice 4–5.
+  - A complaint about heat now means at most medium (mild for "too hot for my kids") and clears an earlier "spicy".
+  - "Less spice", "reduce / tone down the spice", "less chilli", "mirchi kam", "spice kam karo" and "teekha kam" clear an earlier minimum, so a milder dish is no longer refused as "milder than they asked for".
+  - "Bahut teekha" alone still asks for very spicy.
+- **The budget never reached searches, and the prompt claimed it did.**
+  - After "under ₹300", a later search still showed dishes over ₹300. Searches now carry the budget as what's left of it after the dabba's current total, through `searchArgsFor`, one function shared by Genie and the conversation eval.
+  - The eval now searches exactly as Genie does, with the rules as dabba read them. Before, it passed the expected cap itself, which hid this.
+  - The prompt now says precisely what code applies where.
+- **A per-person budget capped the whole order.** "Under 300 per person, we are 4" and "for 4 people, max 300 each" allowed ₹300 for four plates. "300 each for 3 people", "dinner for 4, 250 each", "per head 400, 3 of us" and "1200 total for 4" set nothing.
+  - Now the cap is the per-person amount times the headcount, and Genie states the total once. With no headcount, Genie asks how many.
+- **Over-sure allergen claims passed the reply checks.**
+  - "Peanut-free", "safe for your allergy", "100% safe", "guaranteed no peanuts" and "allergen-free" now get a note: labels are checked, but kitchens are shared. Invented sides ("comes with raita", "2 rotis") get one too.
+  - Search and preview results now tell outside assistants the same: say "no peanut listed", never "peanut-free" or "guaranteed".
+- **Smaller:**
+  - Headcount reads "dinner for 5, 2 of them are veg" and "order for 4, 1 veg 3 non veg".
+  - "My brother is joining" and "my mom is eating too" add one person.
+  - "Order one for him too" and "my colleague wants one as well" add one.
+  - "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me" and "of course" are a yes.
+- 59 new tests; the conversation eval now includes per-person budgets and spice complaints. 4,004 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **People joining or leaving a group order changed nothing.**
   - "One of the chicken guys isn't coming", "Rahul can't make it", "two of them aren't coming" and "one less person" now lower the headcount already set. "2 more friends are joining", "add one more person" and "my sister is joining too" raise it.
   - Genie is told the new count. When someone leaves, it takes out their plate (asking first if it isn't clear which). When someone joins, it asks what they'd like and about allergies before adding.

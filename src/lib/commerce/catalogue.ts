@@ -134,6 +134,8 @@ export type SearchFilters = {
   lift_total?: boolean;
   /** Several amounts with a correction between them: the last one was taken. */
   price_corrected?: boolean;
+  /** "250 each", "under 300 per person": a budget for each plate; the order's cap is this times the headcount. */
+  per_person?: number;
   /** "No rush", "koi jaldi nahi": a time limit set earlier is lifted. */
   lift_eta?: boolean;
   /** Diets said about part of a group ("my wife is veg", "two veg two non veg"): one plate's rule, not the chat's. */
@@ -479,6 +481,10 @@ export function normaliseAmounts(input: string): string {
     .replace(/\b(\d{2,5})\s+(?:budget|limit)\b(?!\s+(?:is|hai|of))/gi, " budget $1 ");
 }
 
+// "Too spicy" is always a complaint; "bahut / zyada teekha" only with "hai/tha", "for me", "last time"
+// or "it was" ("bahut teekha" alone asks for very spicy).
+export const SPICE_COMPLAINT = /\b(?:(?:it|that|this|that'?s|it'?s|thats|its|was|is|were|are|way|much|bit|little)\s+)*too\s+(?:spicy|hot|teekha|tikha|teekhi|fiery|chilli|mirchi(?:\s+wala)?)\b(?:\s+(?:hai|tha|thi|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time))*|\b(?:zyada|jyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi|mirchi)\s+(?:hai|tha|thi|ho\s+gaya|lag(?:a|ta)|for\s+(?:me|him|her|us|my\s+[a-z]+(?:\s+[a-z]+)?)|last\s+time)\b|\b(?:it|that)\s+(?:was|is)\s+(?:zyada|bahut|bohot|kaafi)\s+(?:spicy|teekha|tikha|teekhi)\b/;
+export const SPICE_REDUCTION = /\b(?:less|lower|reduce(?:\s+the)?|tone\s+down(?:\s+the)?|cut(?:\s+down)?(?:\s+on)?(?:\s+the)?|go\s+easy\s+on(?:\s+the)?|easy\s+on(?:\s+the)?)\s+(?:spice|spices|spiciness|heat|chilli|chili|mirchi)\b|\b(?:spice|teekha|mirchi|mirch)\s+(?:kam|thoda\s+kam)(?:\s+(?:karo|kar\s+do|kardo|rakhna|please))?\b|\b(?:kam|thoda\s+kam)\s+(?:teekha|mirchi|spice)\b/;
 export const NEGATED_SPICE = /\b(?:spicy|spice|hot|teekha)\s+(?:food\s+)?(?:doesn.?t|does\s+not|don.?t|do\s+not)\s+suit\b|\bnot\s+(?:really\s+)?into\s+(?:spicy|spice|hot|teekha)\b|\b(?:spicy|spice|hot\s+food|teekha)\s+(?:food\s+)?(?:is\s+not|isn.?t|is\s+never|s\s+not)\s+(?:really\s+)?(?:my\s+thing|for\s+me|my\s+cup\s+of\s+tea)\b|\bnot\s+(?:a|much\s+of\s+a)\s+(?:spicy|spice|chilli)\s+(?:food\s+)?(?:person|guy|girl|eater|fan|lover)\b|\b(?:no|easy\s+on\s+the|go\s+easy\s+on\s+the|without|bina)\s+(?:chilli|chili|chillies|chilies|mirchi|mirch)\b|\b(?:i\s+)?(?:hate|hates|dislike|dislikes|detest|avoid|avoids|don.?t\s+(?:like|enjoy|want|prefer|do|eat)|do\s+not\s+(?:like|enjoy|want|eat)|doesn.?t\s+(?:like|enjoy|want|eat|do|handle|take)|does\s+not\s+(?:like|enjoy|want|eat)|won.?t\s+eat|(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|likes?|wants?|can\s+handle)|not\s+(?:a\s+)?(?:big\s+|huge\s+|great\s+)?fan\s+of|can.?t\s+stand)\s+(?:it\s+)?(?:too\s+|very\s+|that\s+|much\s+)?(?:spicy|spice|hot|teekha|tikha|chilli|chili|mirchi)\b|\b(?:teekha|tikha|spicy|mirchi)\s+(?:pasand\s+nahi|nahi\s+pasand|accha\s+nahi\s+lagta|nahi\s+khata|nahi\s+khati)\b|\b(?:nothing|not|no|never|don.?t\s+make\s+it|dont\s+make\s+it|do\s+not\s+make\s+it|make\s+sure\s+it.?s\s+not)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+|super\s+)?(?:spicy|hot|teekha|tikha|teekhi|fiery)\b|\b(?:zyada|jyada|bahut|itna)\s+(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat|na)\b|\b(?:teekha|tikha|teekhi|spicy|mirchi)\s+(?:nahi|nahin|mat)\b|\bcan.?t\s+(?:handle|take|do|stand|tolerate)\s+(?:the\s+|much\s+|any\s+)?(?:heat|spice|spicy|chilli|mirchi)\b/;
 
 // ─── Price caps ──────────────────────────────────────────────────────────────
@@ -625,6 +631,14 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
     filters.cuisine ??= m[1].replace(/\b\w/g, (c) => c.toUpperCase());
   });
+  // "Under 300 per person", "250 each", "per head 400": a budget for each plate. The order's cap is
+  // that times the headcount (worked out by the caller, who knows the count). "1200 total for 4": the cap.
+  take(/\b(?:under|below|max(?:imum)?|up\s*to|upto|within|budget(?:\s+of)?|around|about)?\s*(?:₹|rs\.?|inr)?\s*(\d{2,5})\s*(?:rs|rupees?|bucks)?\s*(?:per\s+(?:person|head|plate|banda|pax)|each|a\s+head|har\s+(?:ek|banda)(?:\s+ka)?)\b|\bper\s+(?:person|head|plate)\s*(?:budget\s*)?(?:of\s+|is\s+)?(?:₹|rs\.?)?\s*(\d{2,5})\b/, (m) => {
+    filters.per_person ??= Number(m[1] ?? m[2]);
+  });
+  take(/\b(?:₹|rs\.?|inr)?\s*(\d{3,5})\s*(?:rs|rupees?)?\s+(?:in\s+)?total\b|\btotal\s+(?:of\s+|budget\s+(?:of\s+)?|is\s+)?(?:₹|rs\.?|inr)?\s*(\d{3,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1] ?? m[2]);
+  });
   const cap = readPriceCap(text);
   if (cap) {
     text = cap.text;
@@ -645,6 +659,13 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+)?(?:mild|bland)\b/, () => {
     filters.min_spice ??= 3;
   });
+  // A complaint about heat ("too spicy", "that's too hot", "it was too spicy last time", "zyada teekha
+  // hai") wants milder, never spicier: at most medium, mild for children. "Less spice", "tone down the
+  // spice", "mirchi kam" ask for milder than the dish on screen, so they set no floor.
+  take(SPICE_COMPLAINT, (m) => {
+    filters.max_spice ??= /\b(?:kids?|children|child|baby|bachch?[oe]n?|toddler)\b/.test(m[0]) ? 2 : 3;
+  });
+  take(SPICE_REDUCTION, () => {});
   take(NEGATED_SPICE, () => {
     filters.max_spice ??= 2;
   });
@@ -1443,6 +1464,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       })),
     })),
     hidden_by_your_rules: excluded,
+    ...(avoid.length ? { how_to_say_it: `These dishes list no ${avoid.map((a) => a.replace(/_/g, " ")).join(", ")} (label and name checked). Say "no ${avoid[0].replace(/_/g, " ")} listed"; never "${avoid[0].replace(/_/g, " ")}-free", "100% safe" or "guaranteed": kitchens are shared.` } : {}),
     ...(results.length === 0 && closedMatches.length
       ? {
           closed_matches: closedMatches.slice(0, 5),

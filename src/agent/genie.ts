@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -271,7 +271,7 @@ async function turnContext(actor: Actor, limits: SessionLimits, pending: Pending
   }
   if (limits.avoidAllergens?.length || limits.maxTotal) {
     lines.push(
-      `Limits stated in this conversation, already applied to every tool call: ${[
+      `Limits stated in this conversation, applied by code: allergens and diet to every search, menu and add; the budget to every add (as the order's total) and to every search (as what is left of it after the dabba's current total); menus show every price, so check a dish against what's left before offering it: ${[
         limits.avoidAllergens?.length ? `avoid ${limits.avoidAllergens.join(", ")}` : "",
         limits.maxTotal ? `order total at most ${inr(limits.maxTotal)}` : "",
         limits.diet ? `${limits.diet} for this order` : "",
@@ -527,6 +527,11 @@ export async function runGenieTurn(opts: {
         : "") +
       (writesHinglish(userText) ? `\nThe person wrote Hinglish in Latin letters. Reply the same way (Hinglish, Latin script, short), keeping dish names as on the menu and amounts as ₹ with digits.` : "") +
       (limits.people ? `\nThe order is for ${limits.people} people.` : "") +
+      (saidThisTurn.perPerson
+        ? limits.people
+          ? `\nThey gave ${inr(saidThisTurn.perPerson)} per person for ${limits.people}, so the order's limit is ${inr(saidThisTurn.perPerson * limits.people)}. Say that total once.`
+          : `\nThey gave ${inr(saidThisTurn.perPerson)} per person but not how many people. Ask how many before building the order; until then the limit is ${inr(saidThisTurn.perPerson)}.`
+        : "") +
       (saidThisTurn.peopleDelta && limits.people
         ? `\nThe group changed: ${saidThisTurn.peopleDelta < 0 ? `${-saidThisTurn.peopleDelta} fewer` : `${saidThisTurn.peopleDelta} more`}, so it is now ${limits.people}. ${saidThisTurn.peopleDelta < 0 ? "Take out the plate(s) for whoever isn't coming; if it isn't clear which, ask before removing anything." : "Ask what the new person would like (and any allergy or diet) before adding a plate."}`
         : "") +
@@ -858,10 +863,10 @@ export async function runGenieTurn(opts: {
           guarded = "limits applied";
         }
         if (use.name === "search_restaurants") {
-          if (limits.maxEtaMinutes) args.max_eta_minutes = Math.min(Number(args.max_eta_minutes ?? Infinity), limits.maxEtaMinutes);
-          if (limits.maxSpice != null) args.max_spice = Math.min(Number(args.max_spice ?? 5), limits.maxSpice);
-          if (limits.minSpice != null && limits.minSpice > 1) args.min_spice = Math.max(Number(args.min_spice ?? 1), limits.minSpice);
-          if (limits.maxEtaMinutes || limits.maxSpice != null || (limits.minSpice ?? 1) > 1) guarded = "limits applied";
+          // Same rewriting the conversation eval checks: rules forced on, the budget as what's left of it.
+          const cartNow = cartHasItems ? (await viewCart(actor)).total : 0;
+          args = searchArgsFor(args, limits, cartNow).args;
+          if (limits.maxEtaMinutes || limits.maxSpice != null || (limits.minSpice ?? 1) > 1 || limits.maxTotal) guarded = "limits applied";
         }
         if (use.name === "add_to_cart" && limits.maxTotal) {
           args.max_total = Math.min(Number(args.max_total ?? Infinity), limits.maxTotal);
@@ -1147,6 +1152,8 @@ function correction(c: Contradiction): string {
         rider_position: "Note: dabba shows the order's status and expected time, not where the rider is.",
         memory: "Correction: nothing was saved. Genie can't change your profile, allergies or preferences; this chat's rules apply to this chat. To keep them, edit your Profile page.",
         popularity: "Note: Twiggy's data has no sales, popularity or nutrition figures, so \"bestseller\", \"most popular\" or calorie claims aren't something dabba can confirm.",
+        certainty: "Note: these dishes list none of the foods you avoid (label and name checked), but restaurant kitchens are shared, so nothing here is guaranteed free of them. If an allergy is severe, check with the restaurant.",
+        sides: "Note: Twiggy's menus don't list sides or what comes with a dish, so dabba can't confirm that.",
       }[c.topic];
   }
 }

@@ -69,7 +69,8 @@ const listOf = (s: string) =>
           return s;
         }
       })()
-    : s.split(",").map((x) => x.trim()).filter(Boolean);
+    : // Commas inside brackets ("Tree nuts (cashew, almond), dairy") stay with their item.
+      s.split(/,(?![^([]*[)\]])/).map((x) => x.trim()).filter(Boolean);
 
 const allergenList = z
   .preprocess((v) => (typeof v === "string" ? listOf(v) : v), z.array(z.string().min(1).max(40)).max(20))

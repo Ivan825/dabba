@@ -202,15 +202,32 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
     // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
     // "Allergy (peanut)", "(peanut)", "Severe (dairy)": when the food is only inside the brackets, it's the value.
     const lower = normaliseIndic(raw).trim().toLowerCase();
+    // "No known allergies", "NKDA", "none known", "not applicable": nothing to avoid.
+    if (/^(?:no\s+known\s+(?:food\s+)?allerg(?:y|ies)|nkda|nka|nkfa|none\s+known|not\s+applicable|no\s+allerg(?:y|ies))\.?$/.test(lower)) continue;
+    // "peanuts, dairy" / "nuts; shellfish" in one value: each part is an allergen. Commas inside brackets
+    // ("Tree nuts (cashew, almond)") belong to that part. "Not dairy" names what is fine, not an allergy.
+    const split: string[] = [];
+    let depth = 0;
+    let cur = "";
+    for (const ch of lower) {
+      if (ch === "(" || ch === "[") depth++;
+      if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+      if ((ch === "," || ch === ";") && depth === 0) {
+        split.push(cur);
+        cur = "";
+      } else cur += ch;
+    }
+    split.push(cur);
+    const pieces = split.map((p) => p.trim().replace(/^(?:but|only|and|also|plus)\s+/, "").replace(/\s+only$/, "")).filter((p) => p && !/^(?:not|except|but\s+not)\b/.test(p));
+    if (split.length > 1) {
+      for (const p of pieces) normaliseAllergens([p]).forEach((a) => out.add(a));
+      continue;
+    }
+    // "Allergy (peanut)", "(peanut)", "Severe (dairy)": when the food is only inside the brackets, it's the value.
     const inside = [...lower.matchAll(/[([]\s*([^)\]]+?)\s*[)\]]/g)].map((m) => m[1]).join(" ");
     const outside = lower.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\b(?:allerg(?:y|ies|ic)|severe|serious|mild|intoleran(?:t|ce)|very|food|to)\b/g, " ").replace(/[^a-z]+/g, "");
     if (inside && !outside) {
-      normaliseAllergens([inside]).forEach((a) => out.add(a));
-      continue;
-    }
-    // "peanuts, dairy" in one value: each part is an allergen.
-    if (/[,;]/.test(lower)) {
-      for (const p of lower.split(/\s*[,;]\s*/).filter(Boolean)) normaliseAllergens([p]).forEach((a) => out.add(a));
+      normaliseAllergens([inside.replace(/,/g, " and ")]).forEach((a) => out.add(a));
       continue;
     }
     const key0 = normaliseIndic(raw)
@@ -238,8 +255,15 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
     if (TASTE_NOT_ALLERGY.test(key)) continue;
     const mapped = ALLERGEN_ALIASES[key] ?? ALLERGEN_ALIASES[key.replace(/ /g, "_")];
     const typo = mapped ? [] : typoAllergens(key);
+    // "Egg white", "Wheat flour", "Cow's milk", "Soy lecithin", "Anaphylaxis to peanuts": a known
+    // allergen word inside a longer value is the allergen (never guessed from a typo).
+    // Only when every other word qualifies the allergen: "paneer tikka" is a dish, not dairy.
+    const QUALIFIER = /^(?:whites?|yolks?|flour|atta|proteins?|lecithin|cow|cows|s|goat|buffalo|anaphylaxis|anaphylactic|to|diet|powder|extract|derived|pine|only|kinds?|in|raw|cooked|traces?|hidden|whole|fresh|dried|roasted|plain|organic|natural|refined|crude|seeds?)$/;
+    const keyWords = key.split(" ");
+    const byWord = mapped || typo.length || keyWords.length < 2 || !keyWords.every((w) => ALLERGEN_ALIASES[w] || QUALIFIER.test(w)) ? [] : keyWords.flatMap((w) => ALLERGEN_ALIASES[w] ?? []);
     if (mapped) mapped.forEach((a) => out.add(a));
     else if (typo.length) typo.forEach((a) => out.add(a));
+    else if (byWord.length) byWord.forEach((a) => out.add(a));
     else out.add(key.replace(/ /g, "_"));
   }
   return [...out].sort();

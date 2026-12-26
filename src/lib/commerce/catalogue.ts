@@ -231,10 +231,13 @@ export function allergySyntax(input: string): string {
     // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.
     .replace(/(allerg(?:y|ies|ic))\s*(?:\(\s*|\[\s*|,\s*)(?:very\s+)?(?:severe|serious|mild|bad|life[- ]threatening|anaphylactic)(?:\s+allergy)?\s*(?:\)|\]|,)?/g, "$1")
     .replace(/\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]](?=\s*(?:and|\+|&|aur|plus)\s+(?!no\b|without\b|zero\b))/g, " allergy ")
-    .replace(/\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]]/g, ", allergy ")
+    .replace(/\b(no|without|zero)\s+([a-z]+(?:\s+[a-z]+)?)\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]]/g, "$1 $2, allergy ")
+    .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), " $1 allergy ")
+    // "Peanut allergy, dairy (and eggs)": the allergens after the comma are part of the list.
+    .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)\s*,\s*(${A})(?!\s+(?:${DISH_AFTER_WORDS})\b)(?=\s*(?:$|[,.;!?]|allerg|intoleran|too\b|also\b|bhi\b))`, "g"), " allergic to $1 and $2 ")
     // A second allergen added on: "peanut allergy and also dairy", "peanut allergy and dairy too",
     // "allergic to peanuts, and dairy as well", "peanut allergy + dairy", "peanut allergy hai aur dairy bhi".
-    .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)(?:\s+(?:hai|h|he))?\s*,?\s*(?:and|plus|\+|&|aur)\s+(?:also\s+|to\s+)?(${A})(?:\s+(?:too|as\s+well|also|bhi|allerg(?:y|ies)))?\b`, "g"), " allergic to $1 and $2 ")
+    .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)(?:\s+(?:hai|h|he))?\s*,?\s*(?:and|plus|\+|&|aur)\s+(?:also\s+|to\s+)?(${A})(?!\s+(?:${DISH_AFTER_WORDS})\b)(?:\s+(?:too|as\s+well|also|bhi|allerg(?:y|ies)))?\b`, "g"), " allergic to $1 and $2 ")
     .replace(new RegExp(String.raw`\b(allergic\s+to\s+(?:${A}))\s*,?\s*(?:and\s+|plus\s+|\+\s*)?(?:also\s+)?(${A})\s+(?:too|as\s+well|also|bhi)\b`, "g"), " $1 and $2 ")
     // More list shapes: "anda nahi, doodh nahi" (each item carries its own "nahi"), "moongfali ka tel",
     // "milk powder", "neither milk nor egg", "dairy is fine, gluten isn't", "egg-free and soy-free",
@@ -1174,7 +1177,7 @@ const LOCALITY_WORDS = new Set(Object.values(LOCALITIES).flatMap((ls) => ls.flat
  * "crispy corn", "mix veg"). Left out quietly only when the rest of the request is a whole dish name
  * on the menus ("crispy vada pav", "punjabi butter chicken"); otherwise reported as on no menu.
  */
-const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi indo double protein classic sunday super real".split(" "));
+const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi indo double protein sunday".split(" "));
 
 /** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
 /** Words that, right after an allergen word, make it part of a dish name ("egg fried rice", "peanut chikki"). */
@@ -1186,7 +1189,7 @@ const SHORT_FILLER = new Set(
     "there here most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
     "kitne kitna kitni kaun kaunsa konsa hai hain mil milega milegi jayega jaayega kahan kaha log logon liye sabse sasta sasti mehenga teen char paanch plate nos qty pcs chahiye wala wali waala chaiye mangwa mangwao bhejo dikhao batao abhi jaldi turant ka ki ke se me mein par " +
     "mumbai bombay bengaluru bangalore delhi hyderabad chennai madras pune city area locality nearby side road street sector colony nagar " +
-    "mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper quality urgent urgently soon later birthday anniversary party celebration monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice offer offers discount discounts maybe actually original movie craving crave really very little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple light filling heavy " +
+    "classic super real mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper quality urgent urgently soon later birthday anniversary party celebration monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice offer offers discount discounts maybe actually original movie craving crave really very little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple light filling heavy " +
     "have has had feel like having hey hi hello genie could would should love gimme wanna wants kid ghar pe chalega aaj kal parso khane khana mann karta oil oily ok okay please pls thanks").split(" "),
 );
 
@@ -1201,7 +1204,7 @@ const HINGLISH_DISH_MAP: Record<string, string> = {
   vadapav: "vada pav", pavbhaji: "pav bhaji", gulabjamun: "gulab jamun", bhelpuri: "bhel puri", panipuri: "pani puri", golgappe: "pani puri", golgappa: "pani puri", gol: "pani", puchka: "pani puri", phuchka: "pani puri",
   chowmein: "hakka noodles", "chow mein": "hakka noodles", szechuan: "schezwan", sichuan: "schezwan", frankie: "kathi roll", kekda: "crab", uppittu: "upma", chitranna: "lemon rice",
   shrimp: "prawn", shrimps: "prawn", "chicken makhani": "butter chicken", "fried fish": "fish fry", roganjosh: "rogan josh",
-  sweets: "dessert", mithai: "dessert", "something sweet": "dessert", "gol gappe": "pani puri", "gol gappa": "pani puri", "pani poori": "pani puri",
+  sweets: "dessert", mithai: "dessert", "something sweet": "dessert", "gol gappe": "pani puri", "indo chinese": "chinese", "gol gappa": "pani puri", "pani poori": "pani puri",
 };
 const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
 
@@ -1499,7 +1502,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     const cuisineWords = new Set([...cat.restaurants.values()].flatMap((r) => tokens(r.cuisine).map(stem)));
     qTokens.forEach((q, i) => {
       const next = qTokens[i + 1];
-      if (next && dishWords0.has(stem(next)) && !dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && !SHORT_FILLER.has(q) && !/^\d+$/.test(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
+      if (next && dishWords0.has(stem(next)) && !DESCRIPTOR_WORDS.has(q) && !dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && !SHORT_FILLER.has(q) && !/^\d+$/.test(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
     });
   }
   {
@@ -1764,13 +1767,13 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // "Pav bhaji and gulab jamun", "masala dosa and filter coffee": several items asked for. A dish that
   // matches one item in full counts; an item with a word no menu has is reported on its own and
   // doesn't make the others "unavailable".
-  const rawPhrases = (queryEn ?? query ?? "").toLowerCase().split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
+  const COMPOUND = /\b(fish|chicken|mac(?:aroni)?|bread|rice|bangers)\s+(?:and|n|&)\s+(chips|waffles|cheese|butter|beans|mash)\b/gi;
+  const rawPhrases = (queryEn ?? query ?? "").toLowerCase().replace(COMPOUND, "$1 $2").split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
   const phraseInfo = rawPhrases.map((p) => ({
     want: mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)),
     missing: notOnAnyMenu.some((w) => w.split(/\s+/).every((x) => tokens(p).includes(x))),
   }));
-  const compound = /\b(?:fish\s+(?:and|n|&)\s+chips|chicken\s+(?:and|n|&)\s+waffles|mac(?:aroni)?\s+(?:and|n|&)\s+cheese|bread\s+(?:and|n|&)\s+butter|rice\s+(?:and|n|&)\s+beans|bangers\s+(?:and|n|&)\s+mash)\b/i.test(queryEn ?? query ?? "");
-  const multi = !compound && phraseInfo.filter((p) => p.want.length || p.missing).length > 1;
+  const multi = phraseInfo.filter((p) => p.want.length || p.missing).length > 1;
   const groups = multi ? phraseInfo.filter((p) => !p.missing && p.want.length).map((p) => p.want) : [mustHave];
   const exactMatches =
     notOnAnyMenu.length && !(multi && groups.length)

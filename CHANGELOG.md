@@ -40,6 +40,26 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Third regression hunt (about 2,400 inputs compared across three revisions). Every regression is fixed:**
+  - **Structured allergens with commas inside brackets were lost (safety).** `["Tree nuts (cashew, almond)"]` and `["dairy (lactose intolerant, not allergic)"]` became junk codes, and 20 dairy dishes were shown. The MCP string form had the same problem.
+    - Commas are now split only outside brackets, in both places.
+    - "Not dairy" names what's fine, not an allergy.
+    - "No known allergies", "NKDA" and "None known" mean none.
+    - "Egg white", "Wheat flour", "Cow's milk", "Soy lecithin" and "Anaphylaxis to peanuts" map to their allergen. This only applies when every other word qualifies the allergen, so "paneer tikka" is never dairy.
+  - **Allergy answers lost allergens (safety).**
+    - "milk, tree nuts" kept only tree nuts.
+    - "peanuts and eggs, also biryani" kept nothing.
+    - "peanuts (severe), eggs" kept only peanuts.
+    - In a mixed answer, a part now counts as allergies if it says "allergy", names something that can't be an order, or lists two allergens. A lone "paneer" next to a dish is still an order.
+  - **Bare severity notes in chat were never read (an older bug).** "peanuts (severe)", "eggs (anaphylactic)" and "allergic to peanuts (severe), dairy and eggs" are now read in full. "peanut allergy, dairy" keeps both.
+  - **A dish after an allergy became an allergy.** "peanut allergy and paneer tikka" added dairy and hid the paneer tikka.
+  - **Other fixes:**
+    - "Anything else I should know?" after adding a dish is no longer an allergy question, unless the reply is about allergies.
+    - "desi butter chicken" is found.
+    - "dosa and fish and chips" finds the dosa and names chips as missing.
+    - "real", "super" and "classic" are filler; "indo chinese" means Chinese.
+    - "not the first", "except the first" and "the first one was too expensive" pick nothing.
+- 56 new tests. 4,813 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Second regression hunt on tonight's changes. Every regression is fixed:**
   - **Severity notes cost an allergen (safety).**
     - "peanut allergy (severe) and dairy" kept only one of the two, because the bracket rewrite ran after the "X allergy and Y" reader. So did "[severe]", ", severe," and "(serious)". Dairy dishes were shown.

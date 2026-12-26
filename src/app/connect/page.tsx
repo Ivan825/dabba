@@ -44,7 +44,7 @@ export default async function Connect() {
               automatically, and the server holds the rules.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <code className="sticker bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
+              <code className="sticker max-w-full break-all bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
             </div>
           </div>
           <GenieMascot mood="party" size={190} />

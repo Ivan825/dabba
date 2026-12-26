@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Fixed
+- **The live end-to-end check failed on /connect at 320px** (6px sideways scroll, intermittent). The MCP URL is one unbreakable line, and before the web font loads the fallback font is wider. Inline `<code>` (URLs, tokens, tool names) may now break anywhere, so no font can push a phone sideways; code blocks still scroll. The e2e check also waits for fonts before measuring. 127/127 pass locally.
 - **"I'm allergic to peanut butter" set dairy, not peanut.** "Butter" was read before "peanut butter". Allergens named inside a food are now read first, the longest phrase winning: peanut butter or oil → peanut, soy sauce or milk → soy, almond or cashew milk → tree nut, sesame oil → sesame. This applies in chat and in profile entries. "Lemon rice, I'm allergic to peanut butter" showed 10 peanut dishes as safe.
 - **The second allergen was dropped in many list shapes, and some plain sentences set nothing.** Now read:
   - "allergic to peanuts and (also) to dairy", "as well as dairy", "a peanut and a dairy allergy", "any peanuts or any dairy", "peanut/dairy free", "Peanut and dairy free";

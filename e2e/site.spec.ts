@@ -19,6 +19,8 @@ async function check(page: Page, path: string) {
   const res = await page.goto(path, { waitUntil: "networkidle" });
   expect(res?.status(), `${path} status`).toBeLessThan(400);
   await expect(page.locator("main").first()).toBeVisible();
+  // Measure what people see: after the web fonts have loaded (a fallback font is wider).
+  await page.evaluate(() => document.fonts.ready);
   // Nothing wider than the screen (no sideways scrolling on a phone).
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${path} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);

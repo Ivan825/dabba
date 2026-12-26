@@ -187,6 +187,12 @@
   }
 }
 
+/* Inline code (URLs, tokens, tool names) may break anywhere, so a long one never pushes a phone
+   screen sideways, whichever font has loaded. Code blocks keep white-space: pre and scroll. */
+:where(code) {
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

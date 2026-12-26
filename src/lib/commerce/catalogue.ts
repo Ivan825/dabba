@@ -227,6 +227,11 @@ export function allergySyntax(input: string): string {
   const ONLY = String.raw`(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|tree\s+nuts?|shellfish|sesame|mustard|wheat|moong\s?(?:ph|f)al[ie]e?)`;
   const ADDON_ONLY = String.raw`${ONLY}(?:\s*(?:,|and|or|&|aur)\s*${ONLY})*`;
   return input
+    // A severity note after "allergy" ("peanut allergy (severe) and dairy", "[serious]", ", severe,") is
+    // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.
+    .replace(/(allerg(?:y|ies|ic))\s*(?:\(\s*|\[\s*|,\s*)(?:very\s+)?(?:severe|serious|mild|bad|life[- ]threatening|anaphylactic)(?:\s+allergy)?\s*(?:\)|\]|,)?/g, "$1")
+    .replace(/\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]](?=\s*(?:and|\+|&|aur|plus)\s+(?!no\b|without\b|zero\b))/g, " allergy ")
+    .replace(/\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]]/g, ", allergy ")
     // A second allergen added on: "peanut allergy and also dairy", "peanut allergy and dairy too",
     // "allergic to peanuts, and dairy as well", "peanut allergy + dairy", "peanut allergy hai aur dairy bhi".
     .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)(?:\s+(?:hai|h|he))?\s*,?\s*(?:and|plus|\+|&|aur)\s+(?:also\s+|to\s+)?(${A})(?:\s+(?:too|as\s+well|also|bhi|allerg(?:y|ies)))?\b`, "g"), " allergic to $1 and $2 ")
@@ -277,7 +282,7 @@ export function allergySyntax(input: string): string {
     // "I'm allergic to eggs, my wife to dairy", "my son: peanuts. my daughter: dairy."
     .replace(/\b(?:avoid|no|skip)\s+anything\s+(?:with|containing|that\s+has)\s+([a-z ]{3,20}?)\s+(?:in\s+it|inside)\b/g, " no $1 ")
     .replace(/\ballergic\s+2\s+/g, "allergic to ")
-    .replace(/\s*\(\s*(?:allergy|allergic|allergies|severe|severe\s+allergy)\s*\)/g, ", allergy ")
+
     .replace(new RegExp(String.raw`,\s*(?:and\s+)?(?:my|his|her)\s+[a-z]+\s+(?:is\s+)?(?:allergic\s+)?to\s+(${A})\b`, "g"), " and $1")
     .replace(new RegExp(String.raw`\b(?:my|our|his|her)\s+[a-z]+\s*:\s*(${A})\b`, "g"), " . allergic to $1 . ")
     .replace(/\b(i\s+)?(?:cant|can'?t|cannot)\s+have\s+([a-z ]{3,20}?)\s*,?\s+(?:it'?s|its|thats|that'?s)\s+an?\s+allergy\b/g, " allergic to $2 ")
@@ -1164,9 +1169,16 @@ const NOT_ON_TWIGGY = new Set(
 /** Every delivery locality's words ("koramangala", "indiranagar"): places, never dishes. */
 const LOCALITY_WORDS = new Set(Object.values(LOCALITIES).flatMap((ls) => ls.flatMap((l) => l.name.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 3))));
 
+/**
+ * Words that describe a dish but can also be part of a dish's name ("plain dosa", "mughlai paratha",
+ * "crispy corn", "mix veg"). Left out quietly only when the rest of the request is a whole dish name
+ * on the menus ("crispy vada pav", "punjabi butter chicken"); otherwise reported as on no menu.
+ */
+const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi indo double protein classic sunday super real".split(" "));
+
 /** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
 /** Words that, right after an allergen word, make it part of a dish name ("egg fried rice", "peanut chikki"). */
-const DISH_AFTER_WORDS = "biryani|curry|fry|fried|masala|tikka|roll|rolls|rice|noodles|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd|omelette|omelet|maggi|puff|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|wrap|salad|soup|bowl|bun|toast|vada|tikki|kebab|cutlet|pakora|bajji|manchurian|chilli|65|gravy|kurma|korma|bites";
+const DISH_AFTER_WORDS = "biryani|curry|fry|fried|masala|tikka|roll|rolls|rice|noodles|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd|omelette|omelet|maggi|puff|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|wrap|salad|soup|bowl|bun|toast|vada|tikki|kebab|cutlet|pakora|bajji|manchurian|chilli|65|gravy|kurma|korma|bites|brownie|brownies|dessert|desserts|sweet|sweets|ice|icecream|kulfi|pastry|cookie|cookies|muffin|laddoo|ladoo|barfi|mithai|biscuit|biscuits|bread";
 
 const SHORT_FILLER = new Set(
   ("the deal deals for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
@@ -1174,7 +1186,7 @@ const SHORT_FILLER = new Set(
     "there here most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
     "kitne kitna kitni kaun kaunsa konsa hai hain mil milega milegi jayega jaayega kahan kaha log logon liye sabse sasta sasti mehenga teen char paanch plate nos qty pcs chahiye wala wali waala chaiye mangwa mangwao bhejo dikhao batao abhi jaldi turant ka ki ke se me mein par " +
     "mumbai bombay bengaluru bangalore delhi hyderabad chennai madras pune city area locality nearby side road street sector colony nagar " +
-    "mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper real quality urgent urgently soon later birthday anniversary party celebration sunday monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice double offer offers discount discounts maybe actually classic original crispy crunchy desi mughlai punjabi indo movie mix protein craving crave really very super little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple plain light filling heavy " +
+    "mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper quality urgent urgently soon later birthday anniversary party celebration monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice offer offers discount discounts maybe actually original movie craving crave really very little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple light filling heavy " +
     "have has had feel like having hey hi hello genie could would should love gimme wanna wants kid ghar pe chalega aaj kal parso khane khana mann karta oil oily ok okay please pls thanks").split(" "),
 );
 
@@ -1189,7 +1201,7 @@ const HINGLISH_DISH_MAP: Record<string, string> = {
   vadapav: "vada pav", pavbhaji: "pav bhaji", gulabjamun: "gulab jamun", bhelpuri: "bhel puri", panipuri: "pani puri", golgappe: "pani puri", golgappa: "pani puri", gol: "pani", puchka: "pani puri", phuchka: "pani puri",
   chowmein: "hakka noodles", "chow mein": "hakka noodles", szechuan: "schezwan", sichuan: "schezwan", frankie: "kathi roll", kekda: "crab", uppittu: "upma", chitranna: "lemon rice",
   shrimp: "prawn", shrimps: "prawn", "chicken makhani": "butter chicken", "fried fish": "fish fry", roganjosh: "rogan josh",
-  sweets: "dessert", mithai: "dessert", "something sweet": "dessert",
+  sweets: "dessert", mithai: "dessert", "something sweet": "dessert", "gol gappe": "pani puri", "gol gappa": "pani puri", "pani poori": "pani puri",
 };
 const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DISH_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/ /g, "\\s+")).join("|")})\b`, "gi");
 
@@ -1496,7 +1508,12 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     // Every word that names nothing on any menu is reported ("fish burger", "mutton mandi", "misal
     // pav"): saying a dish is missing when it isn't costs a question; hiding that it's missing costs the
     // order. Everyday words around a dish ("starving", "crispy", "birthday") are filler, never reported.
-    for (const w of unknownWords) notOnAnyMenu.push(w);
+    const qs = new Set(qTokens.map(stem));
+    const wholeDishNamed = [...new Set([...cat.dishes.values()].map((d) => d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase()))].some((n) => {
+      const ws = tokens(n).map(stem);
+      return ws.length > 0 && ws.every((w) => qs.has(w));
+    });
+    for (const w of unknownWords) if (!(DESCRIPTOR_WORDS.has(w) && wholeDishNamed)) notOnAnyMenu.push(w);
   }
   // "Chicken 65": a number after a dish word is part of a dish's name. If no menu has that name, say so,
   // instead of counting every chicken dish as what was asked for.
@@ -1654,7 +1671,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       const sold = onlyNameMatches ? dishes.some((d) => hits(qTokens, tokens(d.name).map(stem))) : dishes.some((d) => !(excluding.length && excludes(d)) && matchScore(qTokens, d, r) > 0);
       // Sold in this city but hidden by the person's diet, allergies, spice or Jain rules: not "only elsewhere".
       if (r.city === city) {
-        if (sold && isOpen(r)) soldHere = true;
+        if (isOpen(r) && dishes.some((d) => !(excluding.length && excludes(d)) && hits(qTokens, tokens(d.name).map(stem)))) soldHere = true;
         continue;
       }
       if (sold) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
@@ -1752,7 +1769,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     want: mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)),
     missing: notOnAnyMenu.some((w) => w.split(/\s+/).every((x) => tokens(p).includes(x))),
   }));
-  const multi = phraseInfo.filter((p) => p.want.length || p.missing).length > 1;
+  const compound = /\b(?:fish\s+(?:and|n|&)\s+chips|chicken\s+(?:and|n|&)\s+waffles|mac(?:aroni)?\s+(?:and|n|&)\s+cheese|bread\s+(?:and|n|&)\s+butter|rice\s+(?:and|n|&)\s+beans|bangers\s+(?:and|n|&)\s+mash)\b/i.test(queryEn ?? query ?? "");
+  const multi = !compound && phraseInfo.filter((p) => p.want.length || p.missing).length > 1;
   const groups = multi ? phraseInfo.filter((p) => !p.missing && p.want.length).map((p) => p.want) : [mustHave];
   const exactMatches =
     notOnAnyMenu.length && !(multi && groups.length)

@@ -128,7 +128,7 @@ export function budgetRaise(text: string, lastReply: string | undefined): number
 }
 
 /** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
-const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid|ingredients? (?:you'?d|you would|to) (?:like (?:me )?to )?avoid|anything to keep out)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
+const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid|ingredients? (?:you'?d|you would|to) (?:like (?:me )?to )?avoid|anything to keep out|anything else (?:i|we) should know)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
 const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
 
 /**
@@ -147,6 +147,7 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     .replace(/^(?:nope|nah|no|yes+|yeah|yep|jee|ji|haan)[\s,!.:-]+(?=[a-z])/i, "")
     .replace(/^(?:my\s+)?(?:husband|wife|son|daughter|kid|mom|dad|brother|sister|partner|friend)\s*[:,-]\s*/i, "")
     .replace(/\s*[,.;-]?\s*\b(?:very\s+severe|severe|mild|serious|all\s+kinds|lol|haha|thanks|thank\s+you)\b[.!]*/gi, " ")
+    .replace(/\bbut\s+also\b/gi, ", ")
     .replace(/,?\s*\b(?:though|but|except)\b.*$/i, "")
     .trim()
     .replace(/^(?:ya|yaa|hmm+|um+|uh+|actually|well|so|ok(?:ay)?)[\s,.:-]+/i, "")
@@ -167,12 +168,17 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   if (parts.length > 1) {
     const onlyAllergens = (x: string) => {
       const ws = norm(x).replace(/\btree\s+nuts?\b/g, "peanut").split(/\s+/).filter(Boolean);
-      return ws.length > 0 && ws.length <= 3 && ws.every((w) => /^(?:and|or|aur|&|allergy|allergic|just|only|nuts?)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) && !ws.some((w, i) => i > 0 && new RegExp(`^(?:${DISH_AFTER})$`).test(w));
+      // When a dish is in the same answer, only words that can't be an order count ("paneer, butter naan"
+      // and "egg, chicken roll" are orders); "allergy" next to the food makes any allergen count.
+      const saysAllergy = ws.some((w) => /^allerg/.test(w));
+      return ws.length > 0 && ws.length <= 3 && ws.every((w) => /^(?:and|or|aur|&|allergy|allergic|just|only|nuts?)$/.test(w) || ((saysAllergy || /^(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|tree|shellfish|sesame|mustard|wheat|soy|soya|cashews?|almonds?|walnuts?|pistachios?|hazelnuts?|kaju|badam|moong(?:ph|f)al[ie]e?)$/.test(w)) && normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)))) && !ws.some((w, i) => i > 0 && new RegExp(`^(?:${DISH_AFTER})$`).test(w));
     };
     const pure = parts.filter(onlyAllergens);
-    if (pure.length && pure.length < parts.length) return (limitsFromMessage(`allergic to ${pure.join(", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+    // Every part an allergen of some kind ("peanuts, dairy, eggs"): a plain list, read below.
+    const allAllergens = parts.every((x) => norm(x).split(/\s+/).every((w) => /^(?:and|or|aur|&|allergy|allergic|just|only)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))));
+    if (!allAllergens && pure.length && pure.length < parts.length) return (limitsFromMessage(`allergic to ${pure.join(", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
   }
-  if (cleaned.split(/\s+/).length > 8) return [];
+  if (cleaned.split(/\s+/).length > 24) return [];
   // Only a list of allergens counts as an answer; anything naming a dish ("paneer tikka please") is an order.
   // Multi-word names ("tree nuts", "sesame seeds", "soy sauce") are one allergen; the filler around a
   // list ("only", "nothing else", "that's it") is allowed.
@@ -1310,7 +1316,8 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:were|was|are|is|looked|look|seem|sucked|tasted|days?|times?|weeks?|orders?|nahi|nahin|mat)\b/.test(t.slice((m.index ?? 0) + m[0].length)));
   const pair0 = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
   const firstN0 = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
-  const pair = notPick(pair0) ? null : pair0;
+  if (notPick(pair0)) return undefined;
+  const pair = pair0;
   const firstN = notPick(firstN0) ? null : firstN0;
   const nums = message.toLowerCase().match(/(?:^|\s)(?:options?|numbers?|no\.?|#)\s*([1-4])\s*(?:and|&|,|aur|\+)\s*#?\s*([1-4])\b/);
   // "first time", "the first restaurant", "at first": not a pick among the dishes offered; try the next position word.

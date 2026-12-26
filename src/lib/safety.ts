@@ -200,6 +200,19 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
   for (const raw of input ?? []) {
     // Filler around the food ("peanut allergy", "no peanuts", "peanut-free", "lactose intolerance",
     // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
+    // "Allergy (peanut)", "(peanut)", "Severe (dairy)": when the food is only inside the brackets, it's the value.
+    const lower = normaliseIndic(raw).trim().toLowerCase();
+    const inside = [...lower.matchAll(/[([]\s*([^)\]]+?)\s*[)\]]/g)].map((m) => m[1]).join(" ");
+    const outside = lower.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\b(?:allerg(?:y|ies|ic)|severe|serious|mild|intoleran(?:t|ce)|very|food|to)\b/g, " ").replace(/[^a-z]+/g, "");
+    if (inside && !outside) {
+      normaliseAllergens([inside]).forEach((a) => out.add(a));
+      continue;
+    }
+    // "peanuts, dairy" in one value: each part is an allergen.
+    if (/[,;]/.test(lower)) {
+      for (const p of lower.split(/\s*[,;]\s*/).filter(Boolean)) normaliseAllergens([p]).forEach((a) => out.add(a));
+      continue;
+    }
     const key0 = normaliseIndic(raw)
       .trim()
       .toLowerCase()

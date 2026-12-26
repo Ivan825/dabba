@@ -40,6 +40,25 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Second regression hunt on tonight's changes. Every regression is fixed:**
+  - **Severity notes cost an allergen (safety).**
+    - "peanut allergy (severe) and dairy" kept only one of the two, because the bracket rewrite ran after the "X allergy and Y" reader. So did "[severe]", ", severe," and "(serious)". Dairy dishes were shown.
+    - Severity notes are now cleaned first. A bare food keeps its meaning: "peanuts (severe) and dairy", "no peanuts (allergy) and no dairy (allergy)".
+  - **Structured values with the food only in brackets were dropped with no warning (safety).** Examples: `["Allergy (peanut)"]`, `["(peanut)"]`, `["Severe (peanuts)"]`. The bracketed food is now the value, and `["peanuts, dairy"]` is split.
+  - **Descriptor words hid missing dishes.**
+    - "plain dosa", "mughlai paratha", "crispy chicken", "veg mix" and "chocolate sunday" quietly matched other dishes.
+    - Words like these (plain, mughlai, crispy, mix, punjabi, protein…) are now dropped only when the rest of the request is a whole dish name on the menus ("crispy vada pav", "punjabi butter chicken").
+    - "Fish and chips" and "chicken and waffles" are each one dish, not two items.
+  - **Smaller fixes:**
+    - A dessert kitchen named "Biryani Express" no longer stops search saying where biryani is sold.
+    - "paneer, butter naan" answering the allergy question is an order, not a dairy allergy.
+    - "peanuts but also dairy" keeps both.
+    - Long allergy lists (9 items) are read.
+    - "eggs too" after "anything else I should know?" counts.
+    - "no egg no dairy brownie" keeps both.
+    - "gol gappe" is understood.
+    - "not the first and second" picks nothing.
+- 37 new tests. 4,757 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Regressions from the previous two commits, found by a regression hunt and fixed before anyone relied on them.**
   - **A missing dish passed off as found (the worst one).** A word counted as "naming a dish" whenever 3 or fewer of the 46 dish names had it. So "fish burger", "mutton mandi", "misal pav", "egg sandwich" and "butter chicken and momos" quietly matched Fish Fry, Mutton Biryani and so on, with `not_on_any_menu` empty (199 of 359 such searches).
     - Every word that names nothing on any menu is reported again.

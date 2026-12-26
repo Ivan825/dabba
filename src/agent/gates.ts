@@ -19,7 +19,7 @@ const norm = (s: string) =>
 
 const YES = [
   "yes", "y", "yeah", "yep", "yup", "ya", "yah", "sure", "ok", "okay", "k", "confirm", "confirmed", "go ahead", "go for it",
-  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "cool", "cool place it", "done", "absolutely", "definitely", "correct", "right",
+  "place it", "place the order", "place order", "order it", "do it", "i'll take it", "ill take it", "i will take it", "take it", "i'll have it", "send it", "order", "yahi bhej do", "yea", "yess", "yesss", "yeh bhej do", "bhej de", "kar de", "de do", "send", "alright do it", "that works", "works for me", "of course", "ofcourse", "cool", "cool place it", "fine", "that's fine", "thats fine", "alright", "sure thing", "kk", "okk", "okie", "okayy", "okkk", "yaa", "yaaa", "ya ya", "done", "absolutely", "definitely", "correct", "right",
   "sounds good", "looks good", "perfect", "great", "please do", "proceed", "book it", "lets go", "let's go",
   // Hinglish
   "haan", "han", "ha", "haa", "haanji", "haan ji", "ji", "ji haan", "theek hai", "thik hai", "theek h", "thik h", "kar do", "karo",
@@ -52,6 +52,8 @@ const ASKS =
 const GOODBYE = /^(ok|okay|k|kk|cool|great|nice|alright|fine|sure)?\s*(thanks|thank you|thx|ty|shukriya|dhanyavaad)( (so much|a lot|bhai|yaar|ji))?$/;
 
 export function isAffirmative(text: string): boolean {
+  // A thumbs-up on its own is a yes.
+  if (/^\s*👍[\u{1F3FB}-\u{1F3FF}]?\s*$/u.test(text)) return true;
   if (/[?？]/.test(text)) return false;
   // "No changes", "nothing else", "that's all", "bas itna": closing the order, not a no.
   const t = norm(text).replace(/\b(?:no (?:changes?|edits?|more changes)|nothing else|that'?s all|that is all|bas itna(?: hi)?|aur kuch nahi)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -97,7 +99,7 @@ const ASKED_BUDGET = /\b(?:budget|how much (?:do|would|can) you (?:want|like|wis
  */
 export function budgetAnswer(text: string, lastReply: string | undefined): number | undefined {
   if (!lastReply || !ASKED_BUDGET.test(lastReply)) return undefined;
-  const m = norm(normaliseAmounts(text)).match(/^(?:around |about |max |under |upto |up to )?(?:rs\.? ?|₹ ?|inr )?(\d{2,5})(?: ?(?:rs|rupees?|rupaye|bucks|tak|max|only|hi|tops))?$/);
+  const m = norm(normaliseAmounts(text)).match(/^(?:around |about |max |under |upto |up to |roughly |approx |maybe )?(?:rs\.? ?|₹ ?|inr )?(\d{2,5})(?: ?(?:rs|rupees?|rupaye|bucks|tak|max|only|hi|tops|please|pls|ish|or so|approx))*$/);
   return m ? Number(m[1]) : undefined;
 }
 
@@ -112,7 +114,7 @@ export function budgetRaise(text: string, lastReply: string | undefined): number
   if (verb && Number(verb[1]) >= 50) return Number(verb[1]);
   if (!lastReply || !/\b(?:budget|limit|cap|₹|rs\.?|under|over|price|costs?|total)\b/i.test(lastReply)) return undefined;
   const short =
-    t.match(/^(?:ok(?:ay)?|fine|sure|theek\s+hai|chalo|alright|yes|haan)?\s*,?\s*(?:make\s+it|set\s+it\s+to|go\s+(?:up\s+)?to|let'?s\s+(?:do|say|go\s+with))?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:rs|rupees?)?\s*(?:is\s+(?:fine|ok|okay)|chalega|works|ok|okay|then|max|tak)?\s*[.!]*$/) ??
+    t.match(/^(?:ok(?:ay)?|fine|sure|theek\s+hai|chalo|alright|yes|haan|actually|no|nah|wait|sorry)?\s*,?\s*(?:make\s+it|set\s+it\s+to|go\s+(?:up\s+)?to|let'?s\s+(?:do|say|go\s+with))?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\s*(?:rs|rupees?)?\s*(?:is\s+(?:fine|ok|okay)|chalega|works|ok|okay|then|max|tak)?\s*[.!]*$/) ??
     t.match(/^(?:make\s+it|let'?s\s+do)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/) ??
     t.match(/\b(?:i\s+)?can\s+(?:go|do|stretch|spend|pay)\s+(?:up\s+)?(?:to|till|until|tak)?\s*(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/) ??
     t.match(/^(?:rs\.?\s*|₹\s*)?(\d{2,5})\s+(?:works|is\s+ok|is\s+okay|chalega)(?:\s+for\s+me)?\b/) ??
@@ -134,6 +136,9 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     .trim()
     .replace(/^(?:oh\s+)?(?:and\s+|also\s+|plus\s+)*(?:yes|yeah|yep|haan|han|ha|ji|ji haan|haan ji|i do|i am|i'm|only|just|sirf|bas|it'?s|it is|its|the allergy is|allergy is|my allergy is|maybe|i think|probably|mainly|mostly|mostly to)?\b[\s,.:-]*/i, "")
     .replace(/^(?:oh\s+)?(?:and|also|plus)\s+/i, "")
+    .replace(/\s+for\s+(?:my|our|the)\s+[a-z]+$/i, "")
+    .replace(/^(?:only\s+|just\s+)?(?:my|our|the)\s+[a-z]+\s*[,:-]\s*/i, "")
+    .replace(/\s*\((?:mild|severe|slight|bad|very\s+bad|serious)\)/i, "")
     .replace(/\s+(?:only|hai|h|bas|i think|mostly|mainly|se|too|as well|also|bhi)\s*$/i, "")
     .replace(/^(?:only|just|sirf)\s+/i, "")
     .replace(/^to\s+/i, "")
@@ -683,7 +688,9 @@ export function statedQuantity(message: string, dishName: string): number | unde
     .replace(/\ba\s+(?:couple|pair)\s+of\b/gi, " 2 ")
     .replace(/\b(\d{1,2})\s*[x×]\b/gi, " $1 ")
     .replace(/\b([a-z][a-z ]{2,40}?)\s*[x×]\s*(\d{1,2})\b/gi, " $2 $1 ")
-    .replace(/\b([a-z][a-z ]{2,40}?),\s*(\d{1,2})\s+(?:plates?|pieces?|servings?|portions?|nos?)\b/gi, " $2 $1 ");
+    .replace(/\b([a-z][a-z ]{2,40}?),?\s+(\d{1,2})\s+(?:plates?|pieces?|servings?|portions?|nos?|pcs)\b/gi, " $2 $1 ")
+    .replace(/\b([a-z][a-z ]{2,40}?)\s*\((\d{1,2})\)/gi, " $2 $1 ")
+    .replace(/\b([a-z][a-z ]{2,40}?),?\s+qty\s*[:=]?\s*(\d{1,2})\b/gi, " $2 $1 ");
   const fromDozen = counted !== message;
   const words = counted.split(/(?=[,.;!?])|\s+/).filter(Boolean);
   let best: { n: number; score: number } | undefined;
@@ -1111,7 +1118,7 @@ export function headcount(text: string): number | undefined {
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
     t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??
-    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks|thali|thalis|pizza|combo|platter|curry)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b))(?!\d)/);
+    t.match(/\b(?:dinner|lunch|breakfast|food|meal|order|biryani|snacks|thali|thalis|pizza|combo|platter|curry|dosa|dosas|idli|idlis|noodles|rice|paneer|chicken|naan|roti|paratha|parathas|kebab|kebabs|momos|rolls?|dal|chole|bhature|sandwich|burger|pasta)\s+for\s+(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\b(?!\s*(?:min|mins|minutes|rs|rupees|hundred|thousand|k\b))(?!\d)/);
   if (!m) return undefined;
   const n = COUNT_WORDS[m[1]] ?? Number(m[1]);
   return n >= 2 && n <= 30 ? n : undefined;

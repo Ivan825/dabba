@@ -38,6 +38,25 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Everyday wording around a dish was reported as dishes no menu has.** A regression hunt (about 9,500 checks) found these:
+  - Hindi price words after an amount ("pav bhaji 300 tak / ke andar / se kam / budget / only", "200-300") made "bhaji 300" a missing dish. Each is now a price cap.
+  - Places ("biryani in hyderabad", "dosa in indiranagar"), requests ("looking for", "where can i get", "right now", "options", "for my parents"), descriptions ("most popular", "less oily", "restaurant style", "dhaba"), Hinglish ("kitne ka hai", "kahan milega", "sabse sasta") and "restaurants near me" were reported as missing dishes. "Price" was corrected to rice and "friends" to fried.
+  - Fixes: a large filler list plus every delivery locality's name; filler words are never spelling-corrected; a restaurant-only word counts only right before a dish word; dish numbers are two digits ("Chicken 65", never "300"); "masala dosa 2" is a quantity, not a restaurant.
+- **"<dish>, <allergen> allergy" lost the dish, and "veg only, peanut allergy" lost the diet.** The allergy-list reader now takes only the allergens and puts the rest back: "pav bhaji, peanut allergy", "butter chicken nut allergy", "chicken biryani lactose intolerant", "jain food, egg allergy", "main shakahari hoon, egg allergy".
+- **"No peanuts dosa" set no allergy** (it excluded "peanuts" and "dosa"). "No <allergen> <dish>" is now the allergy plus the dish searched for: "no dairy paneer tikka", "no gluten pizza please", "without dairy dal makhani".
+- **Answers and amounts with filler:**
+  - "peanuts for my son", "only my daughter, eggs" and "peanut (mild)" as allergy answers;
+  - "300 please" and "500ish" as budget answers;
+  - "actually 250" after a price list;
+  - "biryani for 2 under 300 each" (₹600, it capped ₹300);
+  - "500 for both" (₹500 for 2).
+- **Plain yeses:** "fine", "that's fine", "alright", "sure thing", "kk", "okk", "okie", "okayy", "yaa" and 👍.
+- **Minor:**
+  - "Veg thali" no longer sets the chat's diet.
+  - "Dosa / idli / noodles for 2" set the headcount.
+  - "<dish> and gulab jamun" counts exact matches for either dish.
+  - "Masala dosa 2 plates", "qty 3" and "(2)" set the quantity.
+- 76 new tests, including an everyday-wording search grid. 4,457 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24 of 24; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Regression fixed: a price or filler in the search text made a real dish "unavailable".** "Masala dosa under 300", "dinner under 400" and every "<dish> under 500" in three cities reported "under 300" as a dish word no menu has, and Genie was told to say the dish wasn't available.
   - Amounts and their lead words are never part of a dish name, and neither are filler words (half plate, authentic, famous, delivered…).
   - The "Chicken 65" rule only applies right after a dish word.

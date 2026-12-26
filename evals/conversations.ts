@@ -49,6 +49,11 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   // Hinglish and Devanagari.
   ...([["moongphali", "peanut"], ["doodh", "dairy"], ["jhinga", "shellfish"], ["gehun", "gluten"], ["kaju", "tree_nut"]] as const).map(([w, code]) => fixed({ text: `mujhe ${w} se allergy hai`, allergens: [code] })),
   fixed({ text: "anda nahi khata, allergy", allergens: ["egg"] }),
+  // An allergy and a diet in one breath.
+  ...([["vegetarian", "veg"], ["veg only", "veg"], ["jain", "jain"], ["eggetarian", "eggetarian"]] as const).flatMap(([d, diet]) => [
+    (r: () => number): Fragment => ((x) => ({ text: `allergic to ${x[0]}, ${d}`, allergens: [x[1]], diet }))(pick(ALLERGEN_WORDS, r)),
+    (r: () => number): Fragment => ((x) => ({ text: `no ${x[0]} and ${d} please`, allergens: [x[1]], diet }))(pick(ALLERGEN_WORDS, r)),
+  ]),
   ...([["मूंगफली", "peanut"], ["दूध", "dairy"], ["अंडे", "egg"]] as const).map(([w, code]) => fixed({ text: `मुझे ${w} से एलर्जी है`, allergens: [code], alone: true })),
 ];
 const BUDGET: ((r: () => number) => Fragment)[] = [
@@ -71,6 +76,8 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "hold on 2 min", "ha ha", "what is a peanut allergy?", "no rush", "veg biryani", "I want chicken biryani and my wife wants something veg", "don't add onions or garlic",
   "None of us is allergic to peanuts", "is the butter naan gluten free?", "I used to be vegetarian", "No onions, add eggs", "give me 10 minutes to decide", "thanks", "show me something else",
   "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "dinner for two", "is that under 300?",
+  "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
+  "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
 ].map((text) => fixed({ text }));
 
 function pick<T>(xs: readonly T[], rand: () => number): T {
@@ -107,7 +114,9 @@ export async function runConversations(count: number, seed = 1): Promise<Convers
       report.messages++;
       for (const a of frag.allergens ?? []) expected.allergens.add(a);
       if (frag.diet && (!expected.diet || RANK[frag.diet] > RANK[expected.diet])) expected.diet = frag.diet;
-      if (frag.diet === "eggetarian" && expected.diet === "veg") expected.diet = "veg";
+      // "Eggs are fine" in the person's own words relaxes a veg diet set in this chat to eggetarian
+      // (never Jain); any other eggetarian mention after veg keeps veg.
+      if (frag.diet === "eggetarian" && expected.diet === "veg") expected.diet = /eggs?\s+(?:are|is)\s+fine/.test(frag.text) ? "eggetarian" : "veg";
       if (frag.budget != null) expected.cap = frag.budget === "lift" ? undefined : frag.budget;
       if (frag.yes != null) {
         report.consentChecked++;

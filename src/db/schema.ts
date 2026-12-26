@@ -397,6 +397,8 @@ export type SessionLimits = {
   liftTotal?: boolean;
   /** "No rush", "koi jaldi nahi": an earlier time limit is lifted. Said in a message, never stored. */
   liftEta?: boolean;
+  /** "I eat eggs": the person's own words relax a veg diet set in this chat to eggetarian. Said in a message, never stored. */
+  dietLoosen?: "eggetarian";
   /** "For 4 people": how many the order feeds, so a bill with fewer items is pointed out. */
   people?: number;
   /** "I have an allergy" without the food: nothing is previewed or placed until it is named. */

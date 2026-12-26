@@ -270,7 +270,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
   - every dish the search shows is checked against the raw dataset labels.
 - *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
 - *Also checked:* every yes or not-yes message is read correctly, and every dish shown is within the stated budget.
-- *Now:* **3,000 conversations, 13,541 messages, 208,920 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,672 yes/not-yes messages with 0 misread**.
+- *Now:* **3,000 conversations, 13,502 messages, 207,877 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,602 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials, and one member of a group.
 
 **Labels that go missing** ([`tests/unit/label-drop.test.ts`](tests/unit/label-drop.test.ts)): every allergen of every dish is dropped in turn (3,133 drops), and the check is whether that dish is still refused for someone avoiding it.
 - Dish-name rules alone catch **39.9%**.

@@ -15,6 +15,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **A diet after an allergy was lost.** "Allergic to peanuts, vegetarian", "… and veg", "allergic to dairy and vegan", "…, jain", "no peanuts, vegetarian" and "…, veg only" stored the diet word as an allergen, or dropped it, and set no diet. "Biryani, allergic to peanuts, vegetarian" showed mutton biryani first. A diet word now ends the list and sets the diet. "Eggs and veg" on its own is still eggetarian. Covered by a 772-case grid: allergen × lead × separator × diet × "please/only".
+- **More spice dislikes were read as "very spicy":** "spicy food doesn't suit me", "not into spicy", "spicy isn't for me / not my thing", "not a spicy person". These now mean mild, as does "mildly spicy". "Medium", "slightly" and "a little spicy" mean at most 3.
+- **One member's diet set the whole chat's.** "Lunch for me and two colleagues, one is jain", "we are 4, one is vegetarian", "table for 3, one vegan" (which also added dairy for everyone) and "one vegan, one jain" are now plate rules for that person, even when no other dish is named.
+- **Denying an allergy added it.** "I don't have an allergy to dairy", "no allergy to dairy", "no one has a gluten allergy" and "I don't think I'm allergic to dairy" add nothing. "…, paneer tikka" no longer returns zero dishes.
+- **Reply checks now also catch:**
+  - claims of saving something: "I've updated your preferences", "I've saved your peanut allergy", "I'll remember that next time", "your diet is now vegetarian". Genie has no tool that saves anything; the correction points to the Profile page;
+  - popularity and nutrition claims with no data behind them: "bestseller", "most popular", "low in calories".
+- **Smaller:**
+  - "Allergic to peanuts and hungry / help / starving" no longer stores the filler word as a food.
+  - "Bored of paneer" leaves paneer out of results without setting a dairy allergy.
+  - "I eat eggs" / "with egg is ok" relaxes a veg diet set in this chat to eggetarian. It never relaxes Jain, never goes below eggetarian, and never touches the profile.
+  - Headcount reads "8 people", "10 kids", "me and my wife", "for both", "team of 6" and "2 adults and a toddler" (3). A range like "2-3 people" is still no count.
+  - "Yeah, place the group order." is a yes.
+- The conversation eval now includes these phrasings: 3,000 conversations, 0 mismatches. 3,854 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **The live end-to-end check still failed at 320px on GitHub's Linux runner** (/connect by 6px, /profile by 15px), while passing on a Mac.
   - *Diagnosis:* the check now names what sticks out. It was "Sign in with dabba (recommended)" and "Save household" in rows that couldn't wrap: Linux fonts run wider.
   - *Fix:* both rows wrap. On the narrowest phones the header's "Sign out" and "N to approve" become an icon and a count, with the words kept for screen readers.

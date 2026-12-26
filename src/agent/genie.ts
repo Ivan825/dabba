@@ -1129,6 +1129,8 @@ function correction(c: Contradiction): string {
         hygiene: "Note: Twiggy's data has no hygiene ratings or certificates for restaurants, so dabba can't vouch for a kitchen's hygiene.",
         refund_timing: "Note: in this demo a cancelled UPI order shows as \"refunded (simulated)\"; dabba can't promise a refund amount or timeline beyond that.",
         rider_position: "Note: dabba shows the order's status and expected time, not where the rider is.",
+        memory: "Correction: nothing was saved. Genie can't change your profile, allergies or preferences; this chat's rules apply to this chat. To keep them, edit your Profile page.",
+        popularity: "Note: Twiggy's data has no sales, popularity or nutrition figures, so \"bestseller\", \"most popular\" or calorie claims aren't something dabba can confirm.",
       }[c.topic];
   }
 }

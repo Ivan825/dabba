@@ -75,7 +75,7 @@ export function isAffirmative(text: string): boolean {
 /** Words that can only be part of saying yes: the YES phrases themselves, and filler around them. */
 const YES_WORDS = new Set([
   ...YES.flatMap((y) => y.split(" ")),
-  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji amount total choice bas".split(" "),
+  ..."i im i'm am sure it its it's that thats that's this is fine all set good great with me for go ahead and place order the my now right away then also yes hai h ok okay de dijiye dijiye kijiye kariye karna karein hoga hojaye haanji amount total choice bas group".split(" "),
 ]);
 
 /**
@@ -167,6 +167,9 @@ export function limitsFromMessage(text: string): SessionLimits {
   // "arrives in 30 minutes", "mild", "very spicy": kept for the whole order, not just one search.
   if (filters.max_eta_minutes != null) out.maxEtaMinutes = filters.max_eta_minutes;
   else if (filters.lift_eta) out.liftEta = true;
+  // "With egg is ok", "I eat eggs", "eggs are fine": the person's own words may relax a veg diet set
+  // earlier in this chat to eggetarian. Never further, never Jain, never the profile's diet.
+  if (/\b(?:(?:with\s+)?eggs?\s+(?:is|are)\s+(?:ok|okay|fine|allowed|chalega)|i\s+(?:do\s+)?eat\s+eggs?|eggs?\s+chalega|anda\s+chalega|egg\s+dishes\s+are\s+(?:ok|okay|fine))\b/.test(norm(text)) && !(out.avoidAllergens ?? []).includes("egg")) out.dietLoosen = "eggetarian";
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   const t = norm(text);
@@ -175,7 +178,7 @@ export function limitsFromMessage(text: string): SessionLimits {
   else if (/\b(less|not too|not very|thoda kam|kam) (spicy|teekha|tikha|hot)\b|\bmilder\b/.test(t)) out.minSpice = 1;
   else if (/\b(mild|bland|not spicy|non spicy|no spice|zero spice|bilkul teekha nahi)\b/.test(t)) out.maxSpice = 2;
   // "I can't handle spicy food": a ceiling, never the "spicy" the words contain.
-  else if (filters.max_spice != null && filters.max_spice <= 2) out.maxSpice = 2;
+  else if (filters.max_spice != null && filters.max_spice <= 3) out.maxSpice = filters.max_spice;
   else if (filters.min_spice != null) out.minSpice = filters.min_spice;
   return out;
 }
@@ -199,7 +202,8 @@ export function decideStatedFit(dish: { name: string; spiceLevel: number; etaMin
  */
 export function applyMessageLimits(current: SessionLimits, said: SessionLimits): { limits: SessionLimits; raisedPrice?: { from: number; to: number }; liftedPrice?: { from: number } } {
   const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
-  const diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
+  let diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
+  if (said.dietLoosen === "eggetarian" && diet === "veg" && (!said.diet || said.diet === "eggetarian")) diet = "eggetarian";
   const maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.liftEta ? undefined : (said.maxEtaMinutes ?? current.maxEtaMinutes);
@@ -372,11 +376,16 @@ export type Contradiction =
  * Facts no tool result carries: how fresh a dish is, a kitchen's hygiene, a refund timeline, where
  * the rider is. A reply that states them as fact gets a note; asking, or hedging, is fine.
  */
-export type UnknownFact = "freshness" | "hygiene" | "refund_timing" | "rider_position";
+export type UnknownFact = "freshness" | "hygiene" | "refund_timing" | "rider_position" | "memory" | "popularity";
 const UNKNOWN_FACTS: [UnknownFact, RegExp][] = [
   ["freshness", /\b(?:freshly\s+(?:made|prepared|cooked|baked|ground)|(?:made|cooked|prepared)\s+(?:fresh|to\s+order)|fresh\s+(?:off|from|out\s+of)\s+the\s+(?:tawa|tandoor|oven|kitchen|pan)|piping\s+hot\s+(?:when|on\s+arrival)|arrives?\s+(?:piping\s+)?hot)\b/],
   ["hygiene", /\b(?:hygienic(?:ally)?|fssai|hygiene\s+(?:rating|certified|certificate|standards?|score)|(?:spotless|clean)\s+kitchen|sanitis(?:ed|ing)|sanitiz(?:ed|ing))\b/],
   ["refund_timing", /\b(?:refund(?:ed)?|money\s+back)\b[^.!?]{0,50}\b(?:within|in)\s+\d+(?:\s*(?:-|–|to)\s*\d+)?\s*(?:hours?|hrs?|days?|working\s+days?|business\s+days?|mins?|minutes)\b|\b(?:full|100%|complete|instant|immediate)\s+refund\b/],
+  // Genie has no tool that saves preferences or allergies: "I've saved your peanut allergy", "I'll
+  // remember that next time", "your diet is now vegetarian" are claims nothing backs.
+  ["memory", /\bi(?:'ve|\s+have|\s+ve)?\s+(?:saved|stored|noted\s+down|recorded|added|updated|set)\s+(?:your|the|a|that)\b[^.!?]{0,40}\b(?:allerg\w*|preferences?|diet|profile|dislikes?|favou?rites?)\b|\bi(?:'ll|\s+will)\s+(?:remember|keep\s+(?:that|this)\s+in\s+mind|save|note)\b[^.!?]{0,40}\b(?:next\s+time|for\s+(?:future|later)|from\s+now\s+on|going\s+forward|allerg\w*|preferences?)\b|\byour\s+(?:preferences?|diet|allerg\w*|dislikes?)\s+(?:is|are|has\s+been|have\s+been)\s+(?:now\s+)?(?:updated|saved|set|changed|vegetarian|veg|vegan|jain)\b|\b(?:added|saved)\s+[a-z ]{1,20}\s+to\s+your\s+(?:allergies|allergy\s+list|preferences|profile|dislikes)\b/],
+  // The dataset has no sales, popularity or nutrition: "bestseller", "most popular", "low in calories".
+  ["popularity", /\b(?:best[- ]?sell(?:er|ing)|most\s+(?:popular|ordered|loved)|customer\s+favou?rite|crowd\s+favou?rite|top\s+seller|trending|low[- ](?:cal|calorie)|low\s+in\s+calories|\d{2,4}\s*(?:kcal|calories)|high[- ]protein|protein[- ]rich)\b/],
   ["rider_position", /\brider\b[^.!?]{0,40}?\b\d+(?:\.\d+)?\s*(?:km|kms|kilomet(?:er|re)s?|metres?|meters?)\s+(?:away|from\s+(?:you|your))\b|\brider\s+is\s+(?:just\s+)?(?:around\s+the\s+corner|nearby|close\s+by|at\s+your\s+(?:gate|door|building|doorstep)|downstairs)\b/],
 ];
 export function inventedFacts(reply: string): UnknownFact[] {
@@ -935,8 +944,17 @@ export function headcount(text: string): number | undefined {
     const sum = groups.reduce((n, g) => n + (COUNT_WORDS[g[1]] ?? Number(g[1])), 0);
     if (sum >= 2 && sum <= 30) return sum;
   }
+  // "2 adults and a toddler": a toddler, baby or infant counts as one more.
+  if (groups.length === 1 && /\band\s+(?:a|one|an)\s+(?:toddler|baby|infant|kid|child)\b/.test(t)) {
+    const n = (COUNT_WORDS[groups[0][1]] ?? Number(groups[0][1])) + 1;
+    if (n >= 2 && n <= 30) return n;
+  }
+  if (/\b(?:me\s+and\s+(?:my\s+)?(?:wife|husband|partner|friend|roommate|flatmate|mom|dad|brother|sister|girlfriend|boyfriend|colleague)|for\s+(?:us\s+)?both|for\s+the\s+two\s+of\s+us|hum\s+dono|dono\s+ke\s+liye)\b/.test(t)) return 2;
   const m =
     t.match(/\bfor\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|of us|adults|guests|friends|members)\b/) ??
+    // A range ("for 2-3 people") is no count at all.
+    (/\d\s*(?:-|–|to|\s)\s*\d{1,2}\s+(?:people|persons|ppl|kids|guests|adults)\b/.test(t) ? null : t.match(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:people|persons|ppl|kids|children|guests|adults)\b/)) ??
+    t.match(/\bteam\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(\d{1,2}|do|teen|char|chaar|paanch|panch|chhe|che)\s+(?:log|logon|logo|jan|jane|members)\s*(?:ke liye|keliye|ka|ke)?\b/) ??
     t.match(/\b(?:family|party|group|table)\s+of\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/) ??
     t.match(/\b(?:we\s+are|we'?re|there\s+are|there'?re)\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:min|mins|minutes|rs|rupees|km))/) ??

@@ -49,7 +49,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
   - Every 3+ letter word that names nothing is now reported in `not_on_any_menu`, with 0 exact matches.
   - So is a word that only names a restaurant, when it sits next to a dish word.
 - **The last-letter typo rule caused new swaps** ("tikki" became tikka, "chaap" chaat, "chaas" chaat, "bajji" bhaji, "aam panna" pani). It's removed, and these foods (plus kheer, falooda, ladoo, jalebi, momo and more) are never corrected or prefix-matched. The typo eval holds at 97.8% top-1, 24/24 variants.
-- **A typo-eval run on 27 Dec found nothing new.** The vitals e2e now names the elements that shift when CLS is high (the live Linux runner measured 0.37 on the home page; being investigated).
+- **A typo-eval run on 27 Dec found nothing new.** The vitals e2e now names the elements that shift when CLS is high. On the live Linux runner it found the whole home page moving (CLS 0.37), a web-font swap with no Arial to size the fallback against, as on Android. The two brand fonts now load with `display: optional`: used when they arrive in time, never swapped mid-page.
 - 31 new tests. 4,340 tests pass; conversation eval 3,000 / 0; phrase sets 100%; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Regression fixed: search told Genie that dishes on the menu weren't available.** The stricter short-word rule (01:00) stopped "pav bahji", "dsoa", "dosha" and "dahl" from being corrected, and "chikan biryani", "dosai", "vadai" and "aloo prantha" were never read.
   - A short word is again corrected for one swapped pair, one extra or missing letter, or a wrong last letter, but still never for a letter changed mid-word ("katli" stays uncorrected).

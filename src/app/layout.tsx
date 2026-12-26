@@ -9,8 +9,11 @@ import { LangProvider } from "@/components/i18n";
 import { dictionaryFor, isRtl, type Lang } from "@/lib/i18n/dictionary";
 import { currentLang } from "@/lib/i18n/server";
 
-const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["400", "600", "700", "800"] });
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
+// "optional": the brand fonts are preloaded and used when they arrive in time; otherwise the page keeps
+// its fallback for that view instead of reflowing. On Linux and Android (no Arial to size the fallback
+// against) a late swap moved the whole home page (CLS 0.37 measured on the live site).
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"], weight: ["400", "600", "700", "800"], display: "optional" });
+const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], display: "optional" });
 const spaceMono = Space_Mono({ variable: "--font-space-mono", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {

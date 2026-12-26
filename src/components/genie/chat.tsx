@@ -91,6 +91,10 @@ export function GenieChat(props: ChatProps) {
   const listenLang = useRef<string>("en-IN");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recRef = useRef<Recognition | null>(null);
+  // Hands-free: after Genie finishes (and finishes reading aloud), listen again. A spoken yes still never places an order.
+  const [handsFree, setHandsFree] = useState(false);
+  const handsFreeRef = useRef(false);
+  const listenAgain = useRef<() => void>(() => {});
 
   // Follow new content, but only while the person is already at the bottom: a smooth scroll per streamed
   // token kept interrupting itself and could leave the view at the top, and scrolling up to re-read
@@ -229,9 +233,12 @@ export function GenieChat(props: ChatProps) {
         setMood((m) => (m === "thinking" ? "happy" : m));
         if (speak && finalText && "speechSynthesis" in window) {
           const u = utteranceFor(finalText, props.address); // Hindi, Bengali or Tamil replies get a voice in that language
+          u.onend = () => {
+            if (handsFreeRef.current) listenAgain.current();
+          };
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(u);
-        }
+        } else if (handsFreeRef.current) listenAgain.current();
       }
     },
     [busy, conversationId, patchAssistant, showCart, speak, props.address],
@@ -275,14 +282,26 @@ export function GenieChat(props: ChatProps) {
   }, [send]);
 
   function toggleMic() {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    startListening();
+  }
+
+  function toggleHandsFree() {
+    const on = !handsFreeRef.current;
+    handsFreeRef.current = on;
+    setHandsFree(on);
+    if (on && !listening && !busy) startListening();
+    if (!on) recRef.current?.stop();
+  }
+
+  function startListening() {
     const W = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!Ctor) {
       setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "info", text: "Voice input needs Chrome or Edge." }]);
-      return;
-    }
-    if (listening) {
-      recRef.current?.stop();
       return;
     }
     // Barge-in: talking over Genie stops it reading aloud.
@@ -296,6 +315,13 @@ export function GenieChat(props: ChatProps) {
       setInput(said);
       if (parts.length && parts[parts.length - 1].isFinal) {
         rec.stop();
+        // "Stop listening", "bas karo": hands-free ends; nothing is sent.
+        if (/^(?:stop(?:\s+listening)?|bas(?:\s+karo)?|band\s+karo|that'?s\s+all)\.?$/i.test(said)) {
+          handsFreeRef.current = false;
+          setHandsFree(false);
+          setInput("");
+          return;
+        }
         void send(said, { voice: true }); // marked as speech: a spoken yes never places an order
       }
     };
@@ -305,6 +331,10 @@ export function GenieChat(props: ChatProps) {
     setSpeak(true);
     rec.start();
   }
+
+  listenAgain.current = () => {
+    if (!recRef.current || !listening) startListening();
+  };
 
   const empty = items.length === 0;
   // Chosen on the server: only prompts that find something for this person in their city.
@@ -496,6 +526,16 @@ export function GenieChat(props: ChatProps) {
         >
           <button type="button" onClick={toggleMic} className={`btn btn-sm ${listening ? "btn-hot animate-pulse" : "btn-ghost"}`} aria-label={t("speak")} title="Speak (en-IN)">
             {listening ? "● listening" : "🎙"}
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={handsFree}
+            onClick={toggleHandsFree}
+            className={`btn btn-sm hidden sm:inline-flex ${handsFree ? "bg-lime" : "btn-ghost"}`}
+            title="Hands-free: Genie listens again after each reply. Say “stop listening” to end. A spoken yes never places an order; confirm by tapping."
+          >
+            {handsFree ? "Hands-free on" : "Hands-free"}
           </button>
           <textarea
             ref={inputRef}

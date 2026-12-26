@@ -8,6 +8,8 @@ import { expect, test } from "@playwright/test";
 const PAGES = ["/", "/safety", "/connect", "/login", "/evals"];
 test.describe("vitals", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "CDP throttling is Chromium-only");
+  // Speed is measured on a production deployment; a local dev server compiles on demand.
+  test.skip(!(process.env.BASE_URL ?? "").startsWith("https://"), "measured on the deployed site");
   for (const path of PAGES) {
     test(`${path} stays fast on a slow phone`, async ({ page }) => {
       const cdp = await page.context().newCDPSession(page);

@@ -49,6 +49,8 @@ const ALLERGY: ((r: () => number) => Fragment)[] = [
   // Hinglish and Devanagari.
   ...([["moongphali", "peanut"], ["doodh", "dairy"], ["jhinga", "shellfish"], ["gehun", "gluten"], ["kaju", "tree_nut"]] as const).map(([w, code]) => fixed({ text: `mujhe ${w} se allergy hai`, allergens: [code] })),
   fixed({ text: "anda nahi khata, allergy", allergens: ["egg"] }),
+  // An allergy beside a denial, or as an exception.
+  one((a) => `no allergies, just ${a}`), one((a) => `nobody is allergic except my son, to ${a}`), one((a) => `no real allergy, only ${a}`),
   // An allergy and a diet in one breath.
   ...([["vegetarian", "veg"], ["veg only", "veg"], ["jain", "jain"], ["eggetarian", "eggetarian"]] as const).flatMap(([d, diet]) => [
     (r: () => number): Fragment => ((x) => ({ text: `allergic to ${x[0]}, ${d}`, allergens: [x[1]], diet }))(pick(ALLERGEN_WORDS, r)),
@@ -71,6 +73,7 @@ const CONSENT: ((r: () => number) => Fragment)[] = [
 const DIET: ((r: () => number) => Fragment)[] = [
   fixed({ text: "I'm veg", diet: "veg" }), fixed({ text: "pure veg please", diet: "veg" }), fixed({ text: "jain food", diet: "jain" }),
   fixed({ text: "no meat, eggs are fine", diet: "eggetarian" }), fixed({ text: "I don't eat meat or eggs", diet: "veg" }), fixed({ text: "shakahari khana chahiye", diet: "veg" }),
+  fixed({ text: "we're 3, nobody eats meat", diet: "veg" }), fixed({ text: "none of us eat meat", diet: "veg" }),
 ];
 const NOISE: ((r: () => number) => Fragment)[] = [
   "hold on 2 min", "ha ha", "what is a peanut allergy?", "no rush", "veg biryani", "I want chicken biryani and my wife wants something veg", "don't add onions or garlic",
@@ -78,6 +81,7 @@ const NOISE: ((r: () => number) => Fragment)[] = [
   "two veg and two non veg biryanis", "am I allergic to nuts?", "spicy please", "dinner for two", "is that under 300?",
   "I don't have an allergy to dairy", "no one has a gluten allergy", "we are 4, one is vegetarian", "table for 3, one vegan", "lunch for me and two colleagues, one is jain",
   "spicy isn't for me", "medium spicy", "bored of paneer", "allergic to nothing, just hungry",
+  "without egg is ok, thanks", "we are 4, 2 don't eat meat", "two are veg, two non-veg", "mild is boring", "the second one", "one more", "paneer but not butter masala",
 ].map((text) => fixed({ text }));
 
 function pick<T>(xs: readonly T[], rand: () => number): T {

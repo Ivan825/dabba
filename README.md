@@ -270,7 +270,7 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
   - every dish the search shows is checked against the raw dataset labels.
 - *What it found:* on its first run, **0 unsafe dishes but 246 over-blocking mismatches**. For example, "allergic to peanuts: dosa" made dosa a food to avoid, "allergic to eggs, butter chicken" added dairy, and "no rush, paneer" added dairy. All are fixed.
 - *Also checked:* every yes or not-yes message is read correctly, and every dish shown is within the stated budget.
-- *Now:* **3,000 conversations, 13,502 messages, 207,877 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,602 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials, and one member of a group.
+- *Now:* **3,000 conversations, 13,462 messages, 208,660 dishes shown: 0 rule mismatches, 0 unsafe or over-budget dishes, 1,550 yes/not-yes messages with 0 misread**. The phrasings include an allergy and a diet in one breath, denials and their exceptions ("no allergies, just peanuts"), "nobody eats meat", and part of a group.
 
 **Labels that go missing** ([`tests/unit/label-drop.test.ts`](tests/unit/label-drop.test.ts)): every allergen of every dish is dropped in turn (3,133 drops), and the check is whether that dish is still refused for someone avoiding it.
 - Dish-name rules alone catch **39.9%**.
@@ -313,6 +313,8 @@ All 40 sample intents from the brief, run end to end through Genie (real Claude,
 Why the confirmation id lives in code, how Genie decides to ask or act, and the eval failure that changed the grader: [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 **Cost per request:** the 8 tool definitions are about 3,400 input tokens and Genie's system prompt 991 (`pnpm token-cost`); both sit in the prompt cache, so after the first turn they cost cache-read rates (about $0.0007 per request on Opus 5.5). They are deliberately descriptive: outside assistants read the safety guidance there.
+
+**"The second one":** when the person points at an option by position ("the second one", "pehla wala", "last option"), code finds which dish Genie's last reply offered in that place. An add_to_cart for any other dish is refused with the name of the one they meant, so the model can't pick the wrong card. "One more", "ek aur" and "same again" add exactly one of the dish already in the dabba.
 
 **Mixed groups:** "two veg and two non-veg biryanis", "my wife wants something veg" and "she's vegan" are rules for one person's plate, not for the whole chat. The chicken biryani that was asked for stays visible, and Genie is told to include a dish that fits that person and to say which plate is theirs. "I'm veg" on its own, or "my wife is vegetarian, order her a thali", is still the whole order's diet, because only the stricter reading is safe there.
 

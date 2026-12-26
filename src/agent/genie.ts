@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -727,6 +727,19 @@ export async function runGenieTurn(opts: {
             results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
             toolCalls.push({ name: use.name, input: args, ok: false, result });
             emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "asks first" });
+            continue;
+          }
+        }
+        if (use.name === "add_to_cart" && Number(args.quantity ?? 1) > 0) {
+          // "The second one": the dish added must be the one in that place in the last reply.
+          const ref = referencedOption(userText, lastReply, [...(await loadCatalogue()).dishes.values()].map((d) => d.name));
+          const d = ref ? await getDish(String(args.dish_id ?? "")).catch(() => null) : null;
+          if (ref && d && d.name.replace(/\s*\([^)]*\)\s*/g, " ").trim().toLowerCase() !== ref.name.toLowerCase()) {
+            await guard(actor.id, "GENIE_REFERENCE_MISMATCH", "add_to_cart", { dish_id: args.dish_id, said: ref.position, meant: ref.name });
+            const result = { error: "NEEDS_PERSON_CHOICE", message: `Not added: they said "${ref.position}", and in your last reply that was ${ref.name}, not ${d.name}. Add ${ref.name} (from the restaurant you offered it from), or ask which one they meant.` };
+            results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: JSON.stringify(result) });
+            toolCalls.push({ name: use.name, input: args, ok: false, result });
+            emit({ type: "tool_result", id: use.id, name: use.name, ok: false, result, ms: Date.now() - t0, guarded: "the one they meant" });
             continue;
           }
         }

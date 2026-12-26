@@ -221,9 +221,8 @@ const LABEL_QUESTION = new RegExp(
  * forms ("allergic to peanuts and dairy", "no peanuts"), so every reader below applies.
  */
 export function allergySyntax(input: string): string {
+  const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&)\s*(?:${ALLERGEN_WORDS}))*`;
   return input
-    // An allergy, then the order, split by a line break, colon or bracket ("allergic to peanuts: lemon
-    // rice", "allergic to eggs (2 butter chicken)"): the break ends the allergy list.
     .replace(/\s*\n+\s*/g, ". ")
     // "allergic to peanuts, vegetarian", "no peanuts and veg only": a diet after a list is a diet, not
     // one more food to avoid. "Eggs and veg" on its own is eggetarian and stays as it is; after
@@ -238,6 +237,18 @@ export function allergySyntax(input: string): string {
     // or a word that only names dishes; a single food ("allergic to eggs, chicken") stays in the list.
     .replace(/\b(please|pls|plz|allerg(?:y|ies))\s*,\s*/g, "$1. ")
     .replace(/,\s*(?=(?:(?:[a-z]+\s+){1,3}(?:chicken|mutton|paneer|tikka|masala|curry|rice|biryani|naan|roti|paratha|dal|kebab|kabab|korma|roll|noodles|momos?)|biryani|dosa|dosas|idli|thali|noodles|pizza|burger|sandwich|dessert|momos|pulao|meal|combo|lemon\s+rice|fried\s+rice)\b)/g, ". ")
+    // An allergy said beside a denial or as an exception: "nobody is allergic except my son, to
+    // peanuts", "no allergy to dairy, but peanuts yes", "I'm not allergic to dairy but I am to
+    // peanuts", "no real allergies, just peanuts", "no allergy except a mild one to peanuts",
+    // "dairy is fine, peanuts are not". The denial covers its own clause; what follows is an allergy.
+    .replace(new RegExp(String.raw`\b(?:except|apart\s+from|other\s+than|only|just|but)\s+(?:for\s+)?(?:my\s+[a-z]+\s*,?\s*)?(?:a\s+(?:mild|small|slight|bad|severe)\s+one\s+)?(?:to\s+)?(${A})(?:\s+(?:yes|though|tho|haan))?\b`, "g"), (m: string, list: string, at: number, whole: string) =>
+      /\b(?:no|not|nobody|no\s+one|none|don.?t|doesn.?t)\b[^.!?]{0,40}\ballerg/.test(whole.slice(Math.max(0, at - 60), at)) ? ` . allergic to ${list} . ` : m,
+    )
+    .replace(new RegExp(String.raw`\bbut\s+(?:i\s+am|i'?m|he\s+is|she\s+is|we\s+are)\s+(?:allergic\s+)?to\s+(${A})\b`, "g"), " . allergic to $1 . ")
+    .replace(new RegExp(String.raw`\b(${A})\s+(?:is|are|s)\s+(?:not|a\s+no)(?:\s+(?:ok|okay|fine|allowed|safe))?\s*(?=[,.;!?]|$)`, "g"), " no $1 . ")
+    .replace(new RegExp(String.raw`\bno\s+allerg(?:y|ies)\s*[.,;]\s*no\s+(${A})\s+(?:though|tho)\b`, "g"), " . no $1 . ")
+    // An allergy, then the order, split by a line break, colon or bracket ("allergic to peanuts: lemon
+    // rice", "allergic to eggs (2 butter chicken)"): the break ends the allergy list.
     .replace(/(allerg\w*\s+to\s+[a-z][a-z ,/&+]*?)\s*[:(]\s*/g, "$1. ")
     // Indirect ways of ruling a food out: "keep milk away from me", "stay off dairy", "I'm off dairy",
     // "gluten is not good for me", "doodh hazam nahi hota", "moongfali khate hi khujli", "badam wali
@@ -628,6 +639,9 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // "Nothing too spicy", "not hot please", "don't make it too hot", "zyada teekha nahi", "can't handle
   // heat": mild, read before the word "spicy" can be taken as a wish for heat. "Nothing too mild": medium up.
   take(/\b(?:don.?t|do not)\s+mind\s+(?:it\s+)?(?:a\s+bit\s+)?(?:spicy|hot|teekha|spice)\b|\bspicy\s+is\s+(?:fine|ok|okay)\b/, () => {});
+  take(/\b(?:mild|bland)\s+(?:food\s+)?(?:is|s)\s+(?:boring|bad|not\s+for\s+me|not\s+my\s+thing)\b|\b(?:hate|hates|dislike|not\s+(?:a\s+)?(?:big\s+)?fan\s+of|don.?t\s+like|bored\s+of|tired\s+of)\s+(?:mild|bland)\b|\btoo\s+(?:mild|bland)\b|\bmore\s+(?:spice|spicy|heat|teekha)\b|\bspicier\b/, () => {
+    filters.min_spice ??= 3;
+  });
   take(/\b(?:nothing|not|no|never)\s+(?:too\s+|very\s+|that\s+|so\s+|overly\s+)?(?:mild|bland)\b/, () => {
     filters.min_spice ??= 3;
   });
@@ -660,7 +674,12 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
     const NONVEG_WORD = /\b(?:chicken|mutton|fish|prawns?|keema|kebab|kabab|meat|non[- ]?veg|lamb|egg)\b/;
     const parts: string[] = [];
     const dietOf = (w: string) => (/vegan/.test(w) ? "vegan" : /jain/.test(w) ? "jain" : "veg");
-    const counts = new RegExp(String.raw`\b${COUNT}\s+(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+non[- ]?veg(?:etarian)?\b|\b${COUNT}\s+non[- ]?veg(?:etarian)?\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b`, "g");
+    // "2 of them don't eat meat", "we are 4, 2 don't eat meat": a plate rule for those two.
+    text = text.replace(new RegExp(String.raw`\b${COUNT}\s+(?:of\s+(?:us|them)\s+)?(?:don.?t|do\s+not|doesn.?t|does\s+not|won.?t)\s+eat\s+(?:any\s+)?(?:meat|non[- ]?veg)\b`, "g"), () => {
+      parts.push("veg");
+      return " ";
+    });
+    const counts = new RegExp(String.raw`\b${COUNT}\s+(?:(?:are|is)\s+)?(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+(?:(?:are|is)\s+)?non[- ]?veg(?:etarian)?\b|\b${COUNT}\s+(?:(?:are|is)\s+)?non[- ]?veg(?:etarian)?\b(?:\s*(?:and|,|aur|&|\+)\s*|\s+)${COUNT}\s+(?:pure\s+)?(veg(?:etarian)?|jain|vegan)\b`, "g");
     text = text.replace(counts, (_m, a?: string, b?: string) => {
       parts.push(dietOf(a ?? b ?? "veg"));
       return " ";
@@ -725,6 +744,11 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
       }
     }
   }
+  // "We're 3, nobody eats meat", "none of us eat meat", "nothing non veg", "no chicken no mutton no
+  // fish": the whole order is vegetarian.
+  take(/\b(?:nobody|no\s+one|none\s+of\s+us)\s+(?:here\s+)?(?:eats?|wants?|has|have)\s+(?:any\s+)?(?:meat|non[- ]?veg)\b|\bnothing\s+non[- ]?veg\b|\bno\s+chicken[, ]+(?:and\s+)?no\s+mutton[, ]+(?:and\s+|or\s+)?no\s+fish\b/, () => {
+    filters.veg_only ??= true;
+  });
   take(/\b(?:shakahari|shaakahari|shakahaari)\b/, () => {
     filters.veg_only ??= true;
   });
@@ -760,9 +784,12 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   });
   // "anything but biryani", "except dosa", "not chicken": dishes to leave out, not to look for.
   const exclude: string[] = [];
-  text = text.replace(/\b(?:anything but|anything except|except|apart from|other than|not)\s+(?!(?:eat|have|take|tolerate|digest|consume|handle|want|put|add|include|use|give|send|like|need|too|very|that|this)\b)([a-z]{3,20})\b/g, (_m, word: string) => {
-    if (normaliseAllergens([word]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) return _m;
-    exclude.push(word);
+  // A dish named in more than one word ("paneer but not butter masala", "dosa except masala dosa") is
+  // left out as a phrase, so "masala" alone doesn't take every masala dish with it.
+  text = text.replace(/\b(?:anything but|anything except|except|apart from|other than|but not|not)\s+(?!(?:eat|have|take|tolerate|digest|consume|handle|want|put|add|include|use|give|send|like|need|too|very|that|this|a|an|the|any)\b)([a-z]{3,20}(?:\s+(?!(?:under|for|in|please|and|or|with|from|near|today|tonight|but|only|below|within|spicy|too)\b)[a-z]{3,20}){0,2})\b/g, (_m, phrase: string) => {
+    const words = phrase.split(/\s+/);
+    if (words.some((w) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))) && words.length === 1) return _m;
+    exclude.push(phrase);
     return " ";
   });
   exclude.push(...listed.exclude);
@@ -1084,9 +1111,20 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // What the person's diet or allergies hid, to find safe dishes of the same kind if nothing fits.
   const blocked: { cuisine: string; dessert: boolean; veg: boolean }[] = [];
   // Only exclusions that name food count ("no rush" excludes nothing).
-  const excluding = [...new Set(parsed.exclude.filter((w) => foodWords(cat).has(stem(w))))];
+  const excluding = [...new Set(parsed.exclude.filter((w) => w.split(/\s+/).every((x) => foodWords(cat).has(stem(x)))))];
+  // A phrase ("butter masala") leaves out dishes whose name has those words in a row; one word, any dish with it.
+  const excludes = (d: Dish) => {
+    const words = tokens(d.name).map(stem);
+    return excluding.some((e) => {
+      const ws = e.split(/\s+/).map(stem);
+      if (ws.length === 1) return hits(ws, words);
+      return words.some((_, i) => ws.every((w, j) => words[i + j] === w || (w.length >= 4 && words[i + j]?.startsWith(w))));
+    });
+  };
   const soldOut = await soldOutIds(sandboxViewer(user as { email?: string }));
-  const isExcluded = (d: Dish) => soldOut.has(d.id) || (excluding.length > 0 && hits(excluding, tokens(d.name).map(stem)));
+  const isExcluded = (d: Dish) => soldOut.has(d.id) || (excluding.length > 0 && excludes(d));
+  // How many dishes that matched the request the person's own exclusion left out, for an honest note.
+  let leftOutByExclusion = 0;
   // Words that name nothing on Twiggy ("I", "am", "office") are noise, not requirements.
   const vocab = vocabulary(cat);
   // Each word is matched as typed, by prefix, or by its closest catalogue spelling ("panner" → paneer).
@@ -1142,7 +1180,10 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     const travel = travelMinutes(r, user.address);
     const matches: (DishView & { _score: number })[] = [];
     for (const d of cat.dishesByRestaurant.get(r.id) ?? []) {
-      if (isExcluded(d)) continue;
+      if (isExcluded(d)) {
+        if (!soldOut.has(d.id) && matchScore(qTokens, d, r) > 0) leftOutByExclusion++;
+        continue;
+      }
       const base = matchScore(qTokens, d, r);
       if (base === 0) continue;
       // Within the person's usual budget ranks a little higher when no price was asked for: less
@@ -1240,7 +1281,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     for (const r of cat.restaurants.values()) {
       if (r.city === city) continue;
       const dishes = cat.dishesByRestaurant.get(r.id) ?? [];
-      const sold = onlyNameMatches ? dishes.some((d) => hits(qTokens, tokens(d.name).map(stem))) : dishes.some((d) => matchScore(qTokens, d, r) > 0);
+      const sold = onlyNameMatches ? dishes.some((d) => hits(qTokens, tokens(d.name).map(stem))) : dishes.some((d) => !(excluding.length && excludes(d)) && matchScore(qTokens, d, r) > 0);
       if (sold) counts.set(r.city, (counts.get(r.city) ?? 0) + 1);
     }
     if (counts.size) elsewhere = [...counts.entries()].map(([c, n]) => ({ city: c, restaurants: n }));
@@ -1413,7 +1454,9 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
       : {}),
     note:
       results.length === 0 && !hiddenNameOnly
-        ? elsewhere && Object.values(excluded).every((n) => n === 0)
+        ? leftOutByExclusion > 0 && Object.values(excluded).every((n) => n === 0)
+          ? `All ${leftOutByExclusion} matching dish(es) in ${city} have ${excluding.map((e) => `"${e}"`).join(" or ")} in their name, which they asked to leave out. Say so plainly, and ask whether one of those is fine or they'd like something else.`
+          : elsewhere && Object.values(excluded).every((n) => n === 0)
           ? `Nothing like that is sold in ${city}; it is only on menus in ${elsewhere.map((e) => e.city).join(", ")}. Twiggy delivers within a city, so suggest something similar that is sold in ${city}.`
           : explainEmpty(excluded, diet, avoid) + (safeInstead?.length ? " safe_instead lists dishes of the same kind that do fit; offer those by name." : "")
         : onlyNameMatches

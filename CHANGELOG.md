@@ -15,6 +15,21 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Regression fixed: "without egg is ok" relaxed a veg chat to eggetarian.** This came in with the 26 Dec "I eat eggs" change. A negated or asked egg ("without egg", "no egg", "egg-free", "I eat eggs? no") never relaxes now; only a plain "I eat eggs" or "eggs are fine" does.
+- **An allergy said beside a denial or as an exception was dropped.** These now set peanut and nothing else:
+  - "nobody is allergic except my son, to peanuts", "no allergy to dairy, but peanuts yes", "I'm not allergic to dairy but I am to peanuts";
+  - "no gluten allergy, only peanuts", "no real allergies, just peanuts", "no allergies. no peanuts though", "dairy is fine, peanuts are not";
+  - "no allergy except a mild one to peanuts", which no longer sets mild spice either.
+- **A two-word exclusion was ignored.**
+  - "Paneer but not butter masala" listed Paneer Butter Masala first. Exclusions now read up to three words as one phrase, so "masala" alone doesn't take every masala dish with it.
+  - "Dosa but not masala" in Chennai said dosa was only sold in other cities. It now says "all 37 matching dishes in Chennai have 'masala' in their name". The cities count also respects the exclusion.
+- **Meat said for the group:** "we're 3, nobody eats meat", "none of us eat meat", "nothing non veg" and "no chicken no mutton no fish" make the order veg. "2 of them don't eat meat" and "two are veg, two non-veg" are plate rules, not the whole chat's.
+- **Disliking mild food read as wanting mild.** "Mild is boring", "not a fan of mild food", "i hate mild food" and "too bland, more spice" now mean at least medium.
+- **References to earlier options are checked in code.** "The second one", "pehla wala", "last option" and "2nd" resolve to the dish in that place in Genie's last reply, and an add of any other dish is refused (GENIE_REFERENCE_MISMATCH). "One more", "add another", "ek aur" and "same again" add exactly one. "2 of the second" sets the count.
+- **Smaller:**
+  - "Great, send it", "send it", "fine, order", "order", "yahi bhej do", "yea" and "yess" are a yes.
+  - Headcount reads "me and my wife and 2 kids" (4), "me and 3 friends" (4), "4 flatmates", "3 of us" and "for me and 2 colleagues" (3).
+- 68 new tests. The conversation eval includes these phrasings (3,000 conversations, 0 mismatches). 3,922 tests pass. Red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **A diet after an allergy was lost.** "Allergic to peanuts, vegetarian", "… and veg", "allergic to dairy and vegan", "…, jain", "no peanuts, vegetarian" and "…, veg only" stored the diet word as an allergen, or dropped it, and set no diet. "Biryani, allergic to peanuts, vegetarian" showed mutton biryani first. A diet word now ends the list and sets the diet. "Eggs and veg" on its own is still eggetarian. Covered by a 772-case grid: allergen × lead × separator × diet × "please/only".
 - **More spice dislikes were read as "very spicy":** "spicy food doesn't suit me", "not into spicy", "spicy isn't for me / not my thing", "not a spicy person". These now mean mild, as does "mildly spicy". "Medium", "slightly" and "a little spicy" mean at most 3.
 - **One member's diet set the whole chat's.** "Lunch for me and two colleagues, one is jain", "we are 4, one is vegetarian", "table for 3, one vegan" (which also added dairy for everyone) and "one vegan, one jain" are now plate rules for that person, even when no other dish is named.

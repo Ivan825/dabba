@@ -398,7 +398,7 @@ export type SessionLimits = {
   /** "No rush", "koi jaldi nahi": an earlier time limit is lifted. Said in a message, never stored. */
   liftEta?: boolean;
   /** "I eat eggs": the person's own words relax a veg diet set in this chat to eggetarian. Said in a message, never stored. */
-  dietLoosen?: "eggetarian";
+  dietLoosen?: "eggetarian" | "nonveg";
   /** "One of them isn't coming", "2 more friends are joining": change to the headcount already set. Said in a message, never stored. */
   peopleDelta?: number;
   /** "300 per person": the per-plate amount; kept, so the cap follows the headcount when it arrives or changes. */

@@ -157,8 +157,11 @@ export function typoDistance(a: string, b: string): number {
  * words within 1 edit (2 for words of 7+ letters). If it could be more than one allergen, all of
  * them: a wrongly hidden dish is cheap, a wrongly shown one is not.
  */
+/** Ordinary words one letter from an allergen word: never read as a typo ("chinese" is not cheese). */
+const NEVER_TYPO = new Set("chinese chines soda sodas pasta pastas pista2 cheesy chess chase milky milkshake mils mile miles eggs2 nutty nuts2 soya2 sesame2 wheat2 heat cheat beat neat seat meat meats peanuts2 butter2 cutter gutter batter better bitter fish2 dish dishes wish fist soup soups sous solo sofa".split(" "));
+
 function typoAllergens(word: string): string[] {
-  if (!/^[a-z]{4,15}$/.test(word)) return [];
+  if (!/^[a-z]{4,15}$/.test(word) || NEVER_TYPO.has(word)) return [];
   const max = word.length >= 7 ? 2 : 1;
   // A typo keeps its first letter ("penuts", "diary", "eggz"); "heat" is not "wheat".
   const out = new Set<string>();

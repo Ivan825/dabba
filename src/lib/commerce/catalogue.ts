@@ -670,6 +670,16 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // plain cap before floors are stripped, so neither the limit nor stray words ("spend") are lost.
   text = text.replace(NEGATED_CAP, (_m, n: string) => ` under ${n} `);
   text = text.replace(/\b(?:not less than|no less than|at least|minimum(?: of)?|min\.?|(?<!\b(?:not|no)\s)(?:more than|above|over))\s*(?:rs\.?\s*|₹\s*)?\d{2,5}\b/g, " ");
+  // "Reduce / set / change / drop / cut the budget to 300": a new cap, not a lift.
+  take(/\b(?:reduce|lower|decrease|set|change|drop|cut|bring)\s+(?:down\s+)?(?:the\s+|my\s+)?(?:budget|limit|cap)\s+(?:down\s+)?(?:to|at)\s+(?:rs\.?\s*|₹\s*)?(\d{2,5})\b/, (m) => {
+    filters.max_price ??= Number(m[1]);
+    filters.price_corrected = true;
+  });
+  // "Don't forget my budget", "please don't remove the limit", "never ignore the budget": keep it.
+  take(/\b(?:don.?t|do\s+not|never|please\s+don.?t)\s+(?:remove|drop|forget|ignore|lift|scrap|cancel|go\s+over|exceed|cross)\s+(?:the\s+|my\s+)?(?:limit|cap|budget)\b/, () => {});
+  take(/\b(?:money\s+is\s+no\s+(?:object|issue|problem)|(?:don.?t|do\s+not)\s+(?:worry|care)\s+about\s+(?:the\s+)?(?:budget|price|cost|money)|unlimited\s+budget|any\s+price(?:\s+is\s+(?:fine|ok|okay))?|price\s+(?:is\s+no\s+(?:bar|issue)|doesn.?t\s+matter))\b/, () => {
+    filters.lift_total = true;
+  });
   take(/\b(?:no need to (?:stay|keep(?: it)?|be) (?:under|below|within)|(?:remove|drop|forget|ignore|lift|scrap|cancel)\s+(?:the\s+|my\s+)?(?:rs\.?\s*|₹\s*)?(?:\d{2,5}\s*)?(?:rupee\s+)?(?:limit|cap|budget)|no (?:budget|price|spending) (?:limit|cap)|budget (?:doesn.?t|does not|won.?t) matter|any budget|koi budget nahi|budget ki chinta mat)\b(?:\s*(?:of\s+)?(?:rs\.?\s*|₹\s*)?\d{2,5})?/, () => {
     filters.lift_total = true;
   });
@@ -732,6 +742,14 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   // "ETA under 30", "delivery under 30", "fast, under 30": minutes, not ₹30.
   take(/\b(?:eta|delivery|deliver(?:ed)?|arrival|arrive|reach(?:es)?|delivery\s+time)\s+(?:time\s+)?(?:under|within|in|below|less\s+than|<)\s*(\d{1,3})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))|\b(?:fast|quick|jaldi)\W{1,3}(?:under|within|below)\s*(\d{2})\b(?!\s*(?:rs|rupees?|₹|bucks|inr))/, (m) => {
     filters.max_eta_minutes ??= Number(m[1] ?? m[2]);
+  });
+  // "Anything but south indian", "not in the mood for north indian", "no chinese": not that cuisine.
+  take(/\b(?:anything\s+but|anything\s+except|except|other\s+than|apart\s+from|not\s+in\s+the\s+mood\s+for|bored\s+of|no|not|nahi)\s+(south\s+indian|north\s+indian|chinese|italian|street\s+food|mughlai|continental|bengali|punjabi|gujarati|kerala|chettinad|hyderabadi)\b/, (m) => {
+    forNow.push(...m[1].split(/\s+/));
+  });
+  // "Biryani nahi chahiye, kuch aur": something else this time (allergens were read above).
+  take(new RegExp(String.raw`\b(?!(?:${ALLERGEN_WORDS})\b)([a-z]{4,15})\s+(?:nahi|nahin)\s+chahiye\b`), (m) => {
+    forNow.push(m[1]);
   });
   // A two-word cuisine is one thing: "south indian" must not match North Indian on "indian".
   take(/\b(south indian|north indian|street food)\b/i, (m) => {
@@ -913,7 +931,10 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\bpure\s+veg(?:etarian)?\b/, () => {
     filters.veg_only ??= true;
   });
-  take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?! *biryani| *thali| *manchurian| *pulao| *roll| *burger| *sandwich| *momos?| *noodles| *fried rice)/, () => {
+  // "Veg" is the person's diet when it stands alone or before words like food/only/please ("I'm veg",
+  // "veg food under 300", "veg only"); before a dish name ("veg dum biryani", "veg hakka noodles",
+  // "veg cutlet") it names that dish, and the search filters to veg for that one request.
+  take(/\b(?:pure )?(?:veg|vegetarian|veggie)\b(?=\s*(?:$|[,.;!?]|\s(?:food|foods|khana|only|please|pls|plz|options?|dishes|items|stuff|meals?|for|and|aur|under|below|within|upto|around|in|near|today|tonight|hai|hoon|hu|hain|chahiye|thali|place|restaurant|restaurants|dinner|lunch|breakfast|snacks?|order|menu|party|diet|person|people|family|guests?|something|anything|without|with|no|but)\b))/, () => {
     filters.veg_only ??= true;
   });
   // "Satvik" food leaves out onion and garlic; Jain is the stricter reading, so it is the safe one.
@@ -1069,8 +1090,11 @@ const NOT_ON_TWIGGY = new Set(
   "tikki tikkis chaap chaas bajji bajjis panna sev pak pho kheer falooda ladoo laddu laddoo jalebi barfi burfi halwa kulcha momo dimsum sushi coffee cofee kaapi tea chai cake cakes pastry pastries naan nan naans roti rotis chapati chapathi chapatti phulka phulkas soup soups juice juices shake shakes milkshake smoothie cookie cookies donut donuts doughnut icecream waffle waffles pancake pancakes sushi pasta bagel croissant muffin muffins brownie tart pie steak bacon ham pork beef wine beer whisky vodka soda coke pepsi water".split(" "),
 );
 
-/** Three-letter words that aren't food, so a missing short dish word ("sev", "pak") can be reported. */
-const SHORT_FILLER = new Set("the for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via get got may use bit".split(" "));
+/** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
+const SHORT_FILLER = new Set(
+  ("the for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
+    "under below within upto around about budget less than more max min maximum minimum rupees rupee inr only just near nearby plate plates half full portion portions serving servings piece pieces pack packs family authentic famous another other delivered delivery deliver order ordering please something anything someone best good nice tasty yummy great cheap cheapest quick fast fastest home office today tonight tomorrow lunch dinner breakfast snack snacks meal meals people persons person each extra large small medium regular size quantity couple some little lots much many want need give send bring make also with without style homemade fresh hot cold warm").split(" "),
+);
 
 const HINGLISH_DISH_MAP: Record<string, string> = {
   "murgh makhani": "butter chicken", "murg makhani": "butter chicken", "ras malai": "rasmalai", "gulab jaman": "gulab jamun",
@@ -1085,7 +1109,12 @@ const HINGLISH_DISH_WORDS = new RegExp(String.raw`\b(?:${Object.keys(HINGLISH_DI
 export function correctWord(token: string, vocab: Set<string>): string | null {
   const t = stem(token);
   if (vocab.has(t)) return t;
-  if (t.length < 4 || NOT_ON_TWIGGY.has(token.toLowerCase()) || NOT_ON_TWIGGY.has(t)) return null;
+  if (NOT_ON_TWIGGY.has(token.toLowerCase()) || NOT_ON_TWIGGY.has(t) || t.length < 3) return null;
+  // Three letters: only a single missing letter of a menu word ("vda" → vada), checked in order.
+  if (t.length === 3) {
+    const hit = [...vocab].filter((w) => w.length === 4 && w[0] === t[0] && (() => { let i = 0; for (const c of w) if (c === t[i]) i++; return i === 3; })());
+    return hit.length === 1 ? hit[0] : null;
+  }
   const sk = skeleton(t);
   let best: string | null = null;
   let bestD = 99;
@@ -1349,7 +1378,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     }
     // Every word of 3+ letters that names nothing is reported, so "mysore pak" or "sev puri" never quietly
     // becomes "mysore" or "puri".
-    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t) || (t.length === 3 && /^[a-z]+$/.test(t) && !SHORT_FILLER.has(t))) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
+    if ((t.length >= 4 || NOT_ON_TWIGGY.has(t) || (t.length === 3 && /^[a-z]+$/.test(t))) && !SHORT_FILLER.has(t) && !REQUEST_WORDS.has(t)) notOnAnyMenu.push(t);
     return [];
   });
   // A word that only names a restaurant ("dragon" in "dragon chicken", from a "Dragon …" kitchen) isn't a
@@ -1358,11 +1387,13 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
     const dishWords0 = dishNameWords(cat);
     const cuisineWords = new Set([...cat.restaurants.values()].flatMap((r) => tokens(r.cuisine).map(stem)));
     if (qTokens.some((q) => dishWords0.has(stem(q))))
-      for (const q of qTokens) if (!dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
+      for (const q of qTokens) if (!dishWords0.has(stem(q)) && !cuisineWords.has(stem(q)) && !REQUEST_WORDS.has(q) && !SHORT_FILLER.has(q) && !/^\d+$/.test(q) && q.length >= 3 && !notOnAnyMenu.includes(q)) notOnAnyMenu.push(q);
   }
   // "Chicken 65": a number after a dish word is part of a dish's name. If no menu has that name, say so,
   // instead of counting every chicken dish as what was asked for.
   for (const m of (query ?? "").toLowerCase().matchAll(/\b([a-z]{3,})\s+(\d{2,3})\b(?!\s*(?:rs|rupees?|₹|min|mins|minutes|km|people|log|plates?|pieces?))/g)) {
+    // Only right after a dish word ("chicken 65"); "under 300", "for 2", "budget 400" are amounts.
+    if (!dishNameWords(cat).has(stem(m[1])) || SHORT_FILLER.has(m[1])) continue;
     const named = `${m[1]} ${m[2]}`;
     if (![...cat.dishes.values()].some((d) => d.name.toLowerCase().includes(named))) notOnAnyMenu.push(named);
   }

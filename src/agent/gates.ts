@@ -237,6 +237,9 @@ export function limitsFromMessage(text: string): SessionLimits {
     !(out.avoidAllergens ?? []).includes("egg")
   )
     out.dietLoosen = "eggetarian";
+  // "Non veg is fine", "I eat meat", "everyone eats chicken now": the person's own words lift a veg diet
+  // set in this chat (never the profile's, never an allergy).
+  if (/\b(?:non[- ]?veg(?:etarian)?\s+(?:is\s+)?(?:fine|ok|okay|chalega|allowed)|i\s+(?:do\s+)?eat\s+(?:meat|chicken|non[- ]?veg)|(?:everyone|everybody|all\s+of\s+us)\s+eats?\s+(?:meat|chicken|non[- ]?veg|everything)|i'?m\s+not\s+(?:a\s+)?veg(?:etarian)?(?:\s+any\s*more)?)\b/.test(norm(text)) && !out.diet) out.dietLoosen = "nonveg";
   // Spice: only absolute words become a limit. "Less spicy" / "milder" is relative to the dish on
   // screen, so it sets no ceiling; it only drops an earlier "spicy" minimum (minSpice 1 = none).
   // "A mild one" / "a mild allergy" describes an allergy, not the spice wanted.
@@ -311,6 +314,7 @@ export function applyMessageLimits(current: SessionLimits, said: SessionLimits):
   const avoid = normaliseAllergens([...(current.avoidAllergens ?? []), ...(said.avoidAllergens ?? [])]);
   let diet = current.diet || said.diet ? stricterDiet((current.diet as Diet) ?? "nonveg", said.diet as Diet | undefined) : undefined;
   if (said.dietLoosen === "eggetarian" && diet === "veg" && (!said.diet || said.diet === "eggetarian")) diet = "eggetarian";
+  if (said.dietLoosen === "nonveg" && !said.diet && diet !== "jain") diet = undefined;
   let maxTotal = said.liftTotal ? undefined : (said.maxTotal ?? current.maxTotal);
   // Time and spice follow the person's latest words, like a price ("okay, 45 minutes is fine").
   const maxEtaMinutes = said.liftEta ? undefined : (said.maxEtaMinutes ?? current.maxEtaMinutes);

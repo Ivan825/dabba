@@ -426,12 +426,13 @@ describe("'do' as two is a quantity, not a yes", () => {
   it.each(["haan kar do", "haan ji kar do", "kar do", "haan de do", "theek hai kar do"])("%s is still a yes", (t) => expect(isAffirmative(t)).toBe(true));
 });
 
+it("'I'm not vegetarian' sets no diet; it lifts a veg diet set earlier in the chat", () => expect(limitsFromMessage("I'm not vegetarian")).toEqual({ dietLoosen: "nonveg" }));
+
 describe("words that look like a rule but aren't", () => {
   it.each([
     "non veg food please",
     "nonveg thali",
     "non-veg biryani",
-    "I'm not vegetarian",
     "veg nahi hoon",
     "something within 300 metres",
     "a restaurant within 2 km",

@@ -38,6 +38,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Regression fixed: a price or filler in the search text made a real dish "unavailable".** "Masala dosa under 300", "dinner under 400" and every "<dish> under 500" in three cities reported "under 300" as a dish word no menu has, and Genie was told to say the dish wasn't available.
+  - Amounts and their lead words are never part of a dish name, and neither are filler words (half plate, authentic, famous, delivered…).
+  - The "Chicken 65" rule only applies right after a dish word.
+  - **New CI guard** (`tests/integration/every-dish-findable.test.ts`): every dish name on an open menu, with five common phrasings ("under 500", "for 2", "2 … please", "half plate"), must be found as itself. 230 searches, 0 misses.
+  - The typo eval holds at 97.8% top-1 (a 3-letter typo like "vda" is corrected for one missing letter).
+- **Budget wording:**
+  - "Don't forget my budget", "please don't remove the limit" and "never ignore the budget" removed the cap; they keep it now.
+  - "Drop / reduce / set / change / cut the budget to 300" is a new cap ("drop" used to remove it).
+  - "Money is no object", "don't worry about the budget", "unlimited budget" and "…, any price" lift it.
+- **"Veg <dish>" locked the whole chat to veg.** "Veg dum biryani", "veg hakka noodles", "veg cutlet" and mixed orders ("1 veg hakka noodles, 1 chilli chicken") name a dish, and the search filters to veg for that request. "I'm veg", "veg food under 300", "pure veg", "veg only" and "a vegetarian dinner" are still the diet. "Non veg is fine", "I eat meat" and "everyone eats chicken now" lift a chat veg diet, but never a Jain one or the profile's.
+- **"No chinese" became a dairy allergy** ("chinese" read as a typo of cheese; "soda" as soy, "pasta" as pista). Ordinary words are never allergen typos now.
+- **A refused cuisine became the filter.** "Anything but south indian" showed South Indian and "not in the mood for north indian" North Indian; they're left out now. "Biryani nahi chahiye, kuch aur" leaves biryani out, and an allergen in that form is still an allergy.
+- **Live e2e green again on the Linux runner:** CLS 0.000 on every page after the font fix. The blocking-time budget there is under 600 ms (CI CPU); README gives both machines' numbers.
+- 40 + 1 new tests. 4,381 tests pass; conversation eval 3,000 / 0; phrase sets 100%; red team 60/60 with 3/3 legitimate flows; search eval unchanged; oracle 0 mismatches.
 - **Some allergy lists still lost an allergen.** Every item is now kept in:
   - "anda nahi, doodh nahi", "egg nahi, milk nahi" and "मूंगफली नहीं, दूध नहीं";
   - "moongfali ka tel aur doodh mat daalna", "no milk powder", "neither milk nor egg", "dairy is fine, gluten isn't";

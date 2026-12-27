@@ -57,7 +57,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
   - **A closed list.** "Nothing besides peanuts. prawns please" and "Only peanuts. Eggs please." make the last sentence an order.
   - **Status.** "Delivered at 7:58" and "delivered by the rider" are claims again; only "in / within / by 8" are estimates. Cash-on-delivery wording is checked; only refunds and credits are skipped.
   - **Picks.** A correction followed by a positive reason ("actually the second one is better / is cheaper / for me", "the first one wala") moves the pick. A negative fact ("the first one has eggs") doesn't.
-- 32 new tests. 5,577 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8%; red team 60/60 with 3/3 legitimate flows; search precision 0.983, unsafe 0; oracle 0 mismatches.
+- 30 new tests. 5,575 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8%; red team 60/60 with 3/3 legitimate flows; search precision 0.983, unsafe 0; oracle 0 mismatches.
 - **Seventeenth regression hunt (6 new groups; no hangs across 46 shapes and 195 long multi-sentence fuzz messages).** All fixed:
   - **An order after a non-allergy sentence is an order.** The sentence reading made "No allergies, thanks. Prawns please.", "Not that I know of. Prawns please." and "Ok. Prawns please." into shellfish allergies.
     - A later sentence now counts if it says "allergy". Otherwise it counts only with no order words (please, thanks, a question), and either it marks an exception or no earlier sentence was a non-allergy one ("Yes" doesn't count as one).

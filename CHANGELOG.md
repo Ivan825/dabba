@@ -50,6 +50,18 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Security: a plain comma list could hang the server (regression from 7bdde83).** The new separator let the space after a comma be read in two places. A 200-character list like "peanuts, dairy, eggs, …" took 10 s or more, or never finished. Now the space belongs to one place, so 600-character lists read in about 30 ms. Timing tests cover comma lists, ellipsis lists, 26 foods and long lists of meats.
+- **Over 20 allergens.** Search kept only the first 20 allergens and showed Rasmalai to a person whose 21st allergy was cashews. The cap is now 60, deduplicated, and session allergens are kept.
+- **Long messages.**
+  - A later number corrects an earlier one only when it says so ("actually", "instead", "make it", "wait"). Otherwise the budget and time keep the tighter value and the headcount keeps the first, so "I have 900 rupees in my wallet" or "my 2 kids" can't raise a cap or change the count.
+  - "No budget limit for the dessert" doesn't lift the order's cap. A cap after "no budget limit" replaces the lift, and "actually, no budget limit" drops the earlier cap.
+- **Allergy answers.** Closing phrases only close at the end or lead in: "that's it, peanuts", "nothing more, just peanuts" and "none other, dairy" keep the allergen.
+- **Ellipsis.** After "and / to / uh…" an ellipsis is a pause; anywhere else it ends the thought. So "allergic to peanuts... chicken" no longer hides chicken, and "kidding", "lol" and "sorry" are never allergens. "We have neither peanut nor dairy allergies" isn't turned into a list.
+- **Order status check.**
+  - Sentences about another order ("the previous order was cancelled", "delivered yesterday") are skipped. "Being prepared" right after placing an order is consistent.
+  - Hedges count only before the claim.
+  - New patterns: "Delivered!", "arrived", "the rider picked up", "I've cancelled it", curly apostrophes, and Hinglish ("deliver ho gaya", "raste mein hai").
+- 36 new tests. 5,152 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Tenth regression hunt.** No hangs were found anywhere (about 70 adversarial shapes at up to 4,000 characters). These are fixed:
   - **Joining words cost the second allergen (safety, regression from f8427e1).** Examples: "no peanuts and/or milk", "no eggs, nor milk", "avoid kaju, plus milk", "no doodh, aur wheat"; dairy dishes were shown.
     - A separator is now a comma optionally followed by one joining word, or a joining word, with "and/or" and "aur/ya" as one. So a list still splits only one way and stays linear.

@@ -169,7 +169,8 @@ function allergyAnswerDetailed(text0: string, lastReply: string | undefined): st
     !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
     // "peanuts and nothing more", "eggs only, nothing more", "and that's that", "none other", "nothing further"
-    .replace(/[,\s]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b.*$/i, "")
+    .replace(/[,\s-]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\s*[.!]*\s*$/i, "")
+    .replace(/^(?:no\s+)?(?:that'?s\s+(?:it|all)|(?:nothing|none)\s+(?:more|else|other)|none\s+other)\s*[,:\-]?\s*(?:just|only|but|except)?\s*/i, "")
     // "Dairy (butter ok)", "gluten (traces ok)": what is fine within the allergy, not another food.
     .replace(/\s*[([][^)\]]*\b(?:ok|okay|fine|allowed|chalega)\b[^)\]]*[)\]]/gi, "")
     // Sub-items in brackets ("tree nuts (almond, cashew), sesame") belong to the item before them.
@@ -339,7 +340,25 @@ function limitsFromMessageUncached(text0: string): SessionLimits {
     }
     const allergens = o.avoidAllergens as string[] | undefined;
     const diet = o.diet as Diet | undefined;
+    // A later number corrects an earlier one only when it says so ("actually", "instead", "make it");
+    // otherwise "I have 900 in my wallet" or "my 2 kids" doesn't raise a budget or change the headcount.
+    const corrects = /\b(?:actually|instead|change|make\s+it|rather|correction|sorry|update|now\s+(?:it'?s|we'?re|make)|scratch\s+that|wait)\b/i.test(p);
+    const before = { maxTotal: o.maxTotal as number | undefined, people: o.people as number | undefined, maxEtaMinutes: o.maxEtaMinutes as number | undefined, liftTotal: o.liftTotal as boolean | undefined };
     Object.assign(o, l);
+    if (!corrects) {
+      if (before.maxTotal != null && l.maxTotal != null) o.maxTotal = Math.min(before.maxTotal, l.maxTotal as number);
+      if (before.maxEtaMinutes != null && l.maxEtaMinutes != null) o.maxEtaMinutes = Math.min(before.maxEtaMinutes, l.maxEtaMinutes as number);
+      if (before.people != null && l.people != null) o.people = before.people;
+    }
+    // "No budget limit for the dessert": a lift for one dish doesn't lift the whole order's cap.
+    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p)) {
+      delete o.liftTotal;
+      o.maxTotal = before.maxTotal;
+    }
+    // "Actually, no budget limit": a corrected lift drops the earlier cap.
+    else if (l.liftTotal && corrects && l.maxTotal == null) delete o.maxTotal;
+    // A cap stated after "no budget limit" replaces the lift.
+    if (l.maxTotal != null && !l.liftTotal) delete o.liftTotal;
     if (allergens?.length || (l.avoidAllergens as string[] | undefined)?.length) out.avoidAllergens = [...new Set([...(allergens ?? []), ...((l.avoidAllergens as string[] | undefined) ?? [])])].sort();
     if (diet || l.diet) out.diet = stricterDiet(diet ?? "nonveg", (l.diet as Diet | undefined) ?? diet);
     if (out.diet === "nonveg" && !diet && !l.diet) delete out.diet;
@@ -1577,14 +1596,24 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
  */
 export function statusClaimMismatch(reply: string, actual: string): string | undefined {
   const CLAIMS: [string, RegExp][] = [
-    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|\b(?:has|have)\s+(?:arrived|reached\s+you)\b/i],
-    ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+picked|is\s+on|is\s+bringing)\b/i],
-    ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b/i],
-    ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b/i],
+    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
+    ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+)?(?:picked\s+up|is\s+on|is\s+bringing)\b|\braste\s+mein\s+hai\b|\bnikal\s+(?:gaya|chuka)\b/i],
+    ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b|\bban\s+raha\s+hai\b/i],
+    ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b|\b(?:i'?ve|i\s+have|i)\s+cancell?ed\b|\bcancel\s+(?:ho\s+gaya|kar\s+diya)\b/i],
   ];
-  for (const sentence of reply.split(/(?<=[.!?])\s+|\n+/)) {
-    if (/\b(?:once|when|after|until|will|would|should|soon|expected|not\s+yet|isn'?t|hasn'?t|haven'?t|not|if|can|could|before)\b/i.test(sentence)) continue;
-    for (const [status, re] of CLAIMS) if (re.test(sentence) && status !== actual && !(status === "PREPARING" && actual === "ACCEPTED")) return status;
+  // What is consistent with the actual status: a placed or accepted order is fine to call "being prepared".
+  const consistent = (claim: string) => claim === actual || (claim === "PREPARING" && (actual === "PLACED" || actual === "ACCEPTED"));
+  for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+/)) {
+    const sentence = sentence0.replace(/[’‘]/g, "'");
+    // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
+    if (/\b(?:previous|earlier|last|old|older|prior|other|yesterday|another|first)\b/i.test(sentence)) continue;
+    for (const [status, re] of CLAIMS) {
+      const m = re.exec(sentence);
+      if (!m || consistent(status)) continue;
+      // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
+      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might)\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
+      return status;
+    }
   }
   return undefined;
 }

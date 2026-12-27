@@ -128,7 +128,7 @@ export function budgetRaise(text: string, lastReply: string | undefined): number
 }
 
 /** Genie's last reply asked about allergies ("Any food allergies?", "anything you can't eat?"). */
-const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid|ingredients? (?:you'?d|you would|to) (?:like (?:me )?to )?avoid|anything to keep out|anything else (?:i|we) should know)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
+const ASKED_ALLERGY = /\b(?:allerg(?:y|ies|ic)|anything you (?:can.?t|don.?t|shouldn.?t) eat|foods? to avoid|intoleran(?:ce|t)|which foods?|anything (?:i|we) should avoid|dietary (?:restrictions?|needs|requirements)|anything to avoid|ingredients? (?:you'?d|you would|to) (?:like (?:me )?to )?avoid|anything to keep out|anything else (?:i|we) should (?:know|avoid)|anything else to avoid)\b[^.!]*\?|\b(?:let me know|tell me|do you have)\b[^.!?]*\ballerg\w*|\ballerg(?:y|ies)\b[^.!?]*\b(?:let me know|tell me)|एलर्जी/i;
 const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|nahi|nahin|na|koi nahi|kuch nahi|no allerg(?:y|ies))\s*[.!]*\s*$/i;
 
 /**
@@ -146,8 +146,10 @@ const CLOSING = String.raw`(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|f
  */
 export function allergyAnswer(text1: string, lastReply: string | undefined): string[] {
   // "That's it, prawns please", "nothing else, eggs please": the answer is "nothing more"; the rest orders.
-  if (new RegExp(String.raw`^\s*(?:no\s+)?${CLOSING}\b`, "i").test(text1) && /\b(?:please|pls|plz|thanks|thank|add|get|send|order|want)\b|\b\d+\s+[a-z]/i.test(text1) && !/\b(?:but|except|allerg\w*)\b/i.test(text1)) return [];
+  if (new RegExp(String.raw`^\s*(?:no\s+)?${CLOSING}\b`, "i").test(text1) && /\b(?:please|pls|plz|thanks|thank|add|get|send|order|want)\b|\b\d+\s+[a-z]/i.test(text1) && !/\b(?:but|except|allerg\w*|wait|oh|also|too|as\s+well|actually|forgot|just|only)\b/i.test(text1)) return [];
   const variants = new Set([text1]);
+  // "nothing besides peanuts", "none but peanuts": the list after it.
+  variants.add(text1.replace(/^\s*(?:nothing|none|no(?:\s+allerg\w*)?)\s*,?\s*(?:besides|but|except|apart\s+from|other\s+than)\s+/i, ""));
   if (new RegExp(String.raw`\b${CLOSING}\b`, "i").test(text1)) {
     variants.add(text1.replace(new RegExp(String.raw`[,\s-]*\b${CLOSING}\b.*$`, "i"), ""));
     // "nothing else but eggs" leads in; "that's it, prawns please" ends the answer and orders.
@@ -156,6 +158,24 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
   }
   if (/\.{2,}|…/.test(text1)) variants.add(ellipsisAsList(text1));
   const all = [...variants].filter((v) => v.trim()).flatMap((v) => allergyAnswerOnce(v, lastReply));
+  // Sentence by sentence too ("Not really. Just peanuts.", "Yes. Peanuts. What do you recommend?"). After a
+  // sentence that denies any allergy ("No allergies."), a later one counts only if it marks an exception
+  // ("Peanuts though", "just peanuts"), so "No allergies. Prawns please." stays an order.
+  const sentences = text1.split(/(?<=[.!?])\s+|\s*(?:\.{2,}|…)\s*|\n+/).map((x) => x.trim()).filter(Boolean);
+  // A later sentence that takes it back ("Eggs. No allergies though", "peanuts? no, none", "eggs? no, I eat
+  // eggs") leaves the answer to the readings above.
+  const takesBack = sentences.slice(1).some((x) => /^(?:no|nope|nah)\b[^a-z]*(?:none|nothing|allerg\w*|i\s+(?:can\s+)?eat)|^no\s+allerg\w*(?:\s+(?:though|tho|at\s+all))?[^a-z]*$|^(?:none|nothing)[^a-z]*$|\bi\s+(?:can\s+)?eat\b|\bjust\s+kidding\b/i.test(x));
+  if (sentences.length > 1 && !takesBack) {
+    let denied = false;
+    for (const sent of sentences.slice(0, 8)) {
+      if (/^(?:no|nope|nah|none|nothing|not\s+really|nothing\s+serious|no\s+(?:allerg\w*|restrictions?|issues?))\b[^a-z]*(?:allerg\w*)?[^a-z]*$/i.test(sent)) {
+        denied = true;
+        continue;
+      }
+      if (denied && !/\b(?:though|tho|but|except|only|just|besides|apart|allerg\w*|actually|wait|forgot|oh)\b/i.test(sent)) continue;
+      all.push(...allergyAnswerOnce(sent, lastReply));
+    }
+  }
   return [...new Set(all)].sort();
 }
 
@@ -337,16 +357,22 @@ const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:sp
 export function ellipsisAsList(text: string): string {
   const parts = text.split(/\s*(?:\.{2,}|…)\s*/);
   // "no allergies at all... prawns please": nothing to continue.
-  if (/\b(?:no\s+(?:allerg\w*|dietary|restrictions?|issues?|problems?)|allergic\s+to\s+nothing|nothing)\b/i.test(parts[0] ?? "")) return parts.join(". ");
+  const lastClause = (parts[0] ?? "").split(/[,.;]|\bbut\b|\bhowever\b/i).pop() ?? "";
+  if (/\b(?:no\s+(?:allerg\w*|dietary|restrictions?|issues?|problems?)|allergic\s+to\s+nothing|nothing)\b/i.test(lastClause) && !/\b(?:except|but|besides|apart|other\s+than|though|allergic\s+to\s+(?!nothing))\b/i.test(lastClause)) return parts.join(". ");
   const listy = (p: string) => {
     const ws = p.toLowerCase().replace(/[(),&+/\-:]+/g, " ").split(/\s+/).filter(Boolean);
     // A dish-like food ("paneer please") is an order unless "allergy" is said with it.
     if (ws.some((w) => /^(?:paneer|butter|cheese|curd|dahi|ghee|cream|malai|raita|lassi)$/.test(w)) && !ws.some((w) => /^allerg/.test(w))) return false;
     // "prawns please" is an order.
-    if (ws.some((w) => /^(?:please|pls|plz|thanks|thank|thx)$/.test(w))) return false;
-    return ws.length > 0 && ws.length <= 8 && ws.every((w, i) => /^(?:and|or|n|ya|aur|nor|plus|btw|etc|though|tho|severe|severely|badly|mild|very|whites?|yolks?|flour|powder|in|any|form|too|also|bhi|allerg\w*|intoleran\w*|hoon|hai|se|mujhe|both|all|kinds?|of)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)) || (i > 0 && normaliseAllergens([`${ws[i - 1]} ${w}`]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))));
+    if (ws.some((w) => /^(?:please|pls|plz|thanks|thank|thx)$/.test(w)) && !ws.some((w) => /^(?:also|too|bhi)$/.test(w))) return false;
+    return ws.length > 0 && ws.length <= 8 && ws.every((w, i) => /^(?:and|or|n|ya|aur|nor|plus|btw|etc|though|tho|please|pls|thanks|severe|severely|badly|mild|very|whites?|yolks?|flour|powder|in|any|form|too|also|bhi|allerg\w*|intoleran\w*|hoon|hai|se|mujhe|both|all|kinds?|of)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)) || (i > 0 && normaliseAllergens([`${ws[i - 1]} ${w}`]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))));
   };
   return parts.reduce((acc, p, i) => (i === 0 ? p : `${acc}${listy(p) ? ", " : ". "}${p}`), "");
+}
+
+/** "No budget limit for the dessert / for my mom's dish": a lift that names one part of the order. */
+export function oneDishLift(p: string): boolean {
+  return /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:(?:the\s+)?(?:whole|entire|full)\s+(?:order|meal|family|group|thing|lot)|(?:my|the)\s+order|everything|all\s+of\s+it|the\s+party)(?:\s+(?:please|pls|guys|ok|okay|thanks|of\s+\d+))?\s*(?:$|[.!,;])/i.test(p);
 }
 
 // The same message is read several times per turn; results are kept for the last few messages.
@@ -427,7 +453,8 @@ function limitsFromPiece(text0: string): SessionLimits {
   if (allergens.length) out.avoidAllergens = allergens;
   // "under ₹300" in a request is read as a cap on the order total (the stricter reading).
   if (filters.max_price != null) out.maxTotal = filters.max_price;
-  else if (filters.lift_total) out.liftTotal = true;
+  // "No budget limit for the dessert": a lift for one dish doesn't lift the order's cap (in any turn).
+  else if (filters.lift_total && !oneDishLift(text)) out.liftTotal = true;
   const people = headcount(text);
   // A budget per person: the order's cap is that times the headcount. With no headcount it caps each
   // plate's worth only as the whole order (the strict reading), and Genie asks how many.
@@ -1499,7 +1526,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
   if (m && notPick(m as RegExpMatchArray)) return undefined;
   // "The first one, oh wait, the second" / "the second... no the first": the position after the correction.
-  if (m && !/\?\s*$/.test(message) && new RegExp(String.raw`\b(?:oh\s+wait|no\s+wait|wait|actually|i\s+mean|scratch\s+that|sorry\s+i\s+meant|no\s+no|no,?\s+(?:the\s+)?(?:${POS})\b)`).test(t.slice((m.index ?? 0) + m[0].length))) {
+  if (m && !/\?\s*$/.test(message) && new RegExp(String.raw`\b(?:oh\s+wait|no\s+wait|wait|actually|i\s+mean|scratch\s+that|sorry|or\s+rather|nah|oops|my\s+bad|change\s+(?:that|it)\s+to|make\s+it|no\s+no|no,?\s+(?:the\s+)?(?:${POS})\b)`).test(t.slice((m.index ?? 0) + m[0].length))) {
     const tail = t.slice((m.index ?? 0) + m[0].length);
     const later = [...tail.matchAll(new RegExp(String.raw`\b(?:the\s+)?(${POS})\b(?!\s+(?:time|few|days?|week|night|order|one\s+was|was|were))`, "g"))].filter((x) => !/\b(?:not|except|but\s+not|nahi)\s+$/.test(tail.slice(0, x.index))).pop();
     if (later) {
@@ -1669,15 +1696,15 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
   ];
   // What is consistent with the actual status: a placed or accepted order is fine to call "being prepared".
   const consistent = (claim: string) => claim === actual || (claim === "PREPARING" && (actual === "PLACED" || actual === "ACCEPTED"));
-  for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+/)) {
+  for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+|\s[—–]\s|\s-\s/)) {
     const sentence = sentence0.replace(/[’‘]/g, "'");
     // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
-    if (/\b(?:previous|earlier|last|first|second|old|older|prior|other|another)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b/i.test(sentence) || (/\blast\s+time\b/i.test(sentence) && !/\b(?:unlike|than|as)\s+last\s+time\b/i.test(sentence))) continue;
+    if (/\b(?:previous|earlier|last|first|second|old|older|prior|other|another)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b/i.test(sentence) || (/\blast\s+time\b/i.test(sentence) && !/\b(?:unlike|than|as|like)\s+last\s+time\b/i.test(sentence))) continue;
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
       // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
-      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|whether)\b|\b(?:can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(?:confirm|check|say|tell|see|verify)\b|^\W*(?:could|can|would|will)\s+you\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
+      if (/\b(?:once|when|after|until|will|would|should|soon|not\s+(?:yet|been|sure)|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|whether)\b|\b(?:can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(?:confirm|check|say|tell|see|verify)\b|^\W*(?:could|can|would|will)\s+you\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
       return status;
     }
   }

@@ -51,6 +51,17 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Sixteenth regression hunt (5 new groups, down from 7; no hangs).** The biggest realistic risk it named was older: short answers of several sentences. All fixed:
+  - **Answers read sentence by sentence too.** "Not really. Just peanuts.", "Yes. Peanuts. What do you recommend?", "No allergies. Peanuts though." and "Nothing but peanuts. Oh and milk." keep the allergy.
+    - After a sentence that denies any allergy, a later one counts only if it marks an exception (though, just, only, but, except, allergic), so "No allergies. Prawns please." stays an order.
+    - A later sentence that takes it back ("Eggs. No allergies though", "peanuts? no, none") skips this reading.
+    - "Nothing besides peanuts" and "none besides peanuts" are read.
+  - **Afterthoughts.** "Nothing else, thanks. Oh wait, eggs too" and "that's it thanks, oh and eggs" count. "Anything else I should avoid?" is an allergy question.
+  - **Ellipsis.** A denial earlier in the message doesn't stop the list ("I have no allergies but my daughter is allergic to peanuts... milk & eggs"), and "... also milk please" continues it.
+  - **Status check.** Clauses split at dashes, so "Can you check the door — your order has been delivered" is a claim. "Just like last time" is checked, and "not to worry" isn't a hedge.
+  - **Picks.** "Sorry", "or rather", "nah", "oops", "my bad", "change that to" and "make it" are corrections.
+  - **Budget.** A one-dish lift ("no budget limit for the dessert") doesn't lift the order's cap in any turn, not only inside a long message.
+- 38 new tests. 5,504 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Fifteenth regression hunt (7 new, down from 8; no hangs on 1,300 fuzz messages).** All fixed:
   - **An order after an ellipsis or a closing phrase is an order.** "allergic to peanuts... prawns please" no longer adds shellfish, and "no allergies at all... prawns please" adds nothing. Answering the allergy question with "that's it, prawns please" or "nothing else, eggs please" is an order, while "nothing else but eggs" and "eggs please" are still allergies.
   - **Structured values.** "oh and milk" and "wait and eggs" map to their allergen. Whitespace is collapsed first, which removes a latent cubic case (13.6 s on 4,000 spaces, unreachable through today's caps).

@@ -73,7 +73,7 @@ const listOf = (s: string) =>
       s.split(/,(?![^([]*[)\]])/).map((x) => x.trim()).filter(Boolean);
 
 const allergenList = z
-  .preprocess((v) => (typeof v === "string" ? listOf(v) : v), z.array(z.string().min(1).max(40)).max(20))
+  .preprocess((v) => (typeof v === "string" ? listOf(v) : v), z.array(z.string().min(1).max(120)).max(20))
   .describe(`Extra allergens to avoid for this request, on top of the profile. Known codes: ${ALLERGENS.join(", ")}; everyday words like "peanuts" or "milk" are understood.`);
 
 const forMember = z

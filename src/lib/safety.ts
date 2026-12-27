@@ -201,7 +201,13 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
     // Filler around the food ("peanut allergy", "no peanuts", "peanut-free", "lactose intolerance",
     // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
     // "Allergy (peanut)", "(peanut)", "Severe (dairy)": when the food is only inside the brackets, it's the value.
-    const lower = normaliseIndic(raw).trim().toLowerCase();
+    const lower = normaliseIndic(raw)
+      .trim()
+      .toLowerCase()
+      // Framing around the food: "None, but peanuts", "nothing except peanuts", "only allergy is peanuts",
+      // "peanuts, dairy too", "nothing with nuts".
+      .replace(/^(?:(?:nothing|none|no\s+allerg(?:y|ies))\s+(?:except|but|other\s+than|apart\s+from)|nothing\s+with|(?:my\s+)?only\s+allergy\s+is|(?:the\s+)?allergy\s+is|except|but(?:\s+also)?|also|plus|and)\s+/, "")
+      .replace(/\s+(?:too|also|as\s+well|either)$/, "");
     // "No known allergies", "NKDA", "none known", "not applicable": nothing to avoid.
     if (/^(?:no\s+known\s+(?:food\s+)?allerg(?:y|ies)|nkda|nka|nkfa|none\s+known|not\s+applicable|no\s+allerg(?:y|ies))\.?$/.test(lower)) continue;
     // "peanuts, dairy" / "nuts; shellfish" in one value: each part is an allergen. Commas inside brackets
@@ -218,8 +224,11 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
       } else cur += ch;
     }
     split.push(cur);
-    const pieces = split.map((p) => p.trim().replace(/^(?:but|only|and|also|plus)\s+/, "").replace(/\s+only$/, "")).filter((p) => p && !/^(?:not|except|but\s+not)\b/.test(p));
-    if (split.length > 1) {
+    // An unclosed bracket ("peanuts (severe, dairy") can't hide the rest: split every comma then.
+    const parts0 = depth > 0 ? lower.split(/\s*[,;]\s*/) : split;
+    // "Not dairy" pieces are kept: in an allergy field, the safe reading of a named food is to avoid it.
+    const pieces = parts0.map((p) => p.trim().replace(/^(?:but|only|and|also|plus)\s+/, "").replace(/\s+only$/, "")).filter((p) => p && !/^not\s+(?:even|sure|really)\b/.test(p));
+    if (parts0.length > 1) {
       for (const p of pieces) normaliseAllergens([p]).forEach((a) => out.add(a));
       continue;
     }
@@ -230,12 +239,11 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
       normaliseAllergens([inside.replace(/,/g, " and ")]).forEach((a) => out.add(a));
       continue;
     }
-    const key0 = normaliseIndic(raw)
-      .trim()
-      .toLowerCase()
+    const key0 = lower
       // An assistant's structured value: "Peanuts (severe)", "Dairy Products", "wheat/gluten", "nuts: all".
       .replace(/\bn\s*\/\s*a\b/g, "na")
       .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+      .replace(/[()[\]]/g, " ")
       .replace(/[_:;.,!?"'`*]+/g, " ")
       .replace(/\b(?:products?|items?|based|derivatives?|containing|traces?|of|any|all|kinds?|type|types)\b/g, " ");
     // "wheat/gluten", "peanut & tree nut": each part is an allergen.

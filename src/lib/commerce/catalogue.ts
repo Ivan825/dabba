@@ -229,10 +229,10 @@ export function allergySyntax(input: string): string {
   return input
     // A severity note after "allergy" ("peanut allergy (severe) and dairy", "[serious]", ", severe,") is
     // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.
-    .replace(/(allerg(?:y|ies|ic))\s*(?:\(\s*|\[\s*|,\s*)(?:very\s+)?(?:severe|serious|mild|bad|life[- ]threatening|anaphylactic)(?:\s+allergy)?\s*(?:\)|\]|,)?/g, "$1")
-    .replace(/\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]](?=\s*(?:and|\+|&|aur|plus)\s+(?!no\b|without\b|zero\b))/g, " allergy ")
-    .replace(/\b(no|without|zero)\s+([a-z]+(?:\s+[a-z]+)?)\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic)\s*[)\]]/g, "$1 $2, allergy ")
-    .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|severe|serious|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), " $1 allergy ")
+    // "no egg (allergy) and paneer tikka": the bracket marks the "no" as an allergy; the dish after stays a dish.
+    .replace(/\b(no|without|zero)\s+([a-z]+(?:\s+[a-z]+)?)\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]/g, " . $1 $2, allergy . ")
+    .replace(/(allerg(?:y|ies|ic))\s*(?:\(\s*|\[\s*|,\s*)(?:very\s+)?(?:not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|life[- ]threatening|anaphylactic|anaphylaxis)(?:\s+allergy)?\s*(?:\)|\]|,)?/g, "$1")
+    .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), " $1 allergy ")
     // "Peanut allergy, dairy (and eggs)": the allergens after the comma are part of the list.
     .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)\s*,\s*(${A})(?!\s+(?:${DISH_AFTER_WORDS})\b)(?=\s*(?:$|[,.;!?]|allerg|intoleran|too\b|also\b|bhi\b))`, "g"), " allergic to $1 and $2 ")
     // A second allergen added on: "peanut allergy and also dairy", "peanut allergy and dairy too",
@@ -1189,7 +1189,7 @@ const SHORT_FILLER = new Set(
     "there here most which what whats are is any anyone show list tell suggest suggestion suggestions recommend recommended recommendation looking search searching find where wherever right now open opened closed available availability options option menu menus takeaway takeout pickup restaurant restaurants place places dhaba hotel kitchen outlet shop stall popular famous trending rated rating ratings top highly oily less low calorie calories healthy light heavy price prices cost costs rate rates parents parent friends friend wife husband kids kid children adults adult guests guest mother father mom dad brother sister colleagues team son daughter " +
     "kitne kitna kitni kaun kaunsa konsa hai hain mil milega milegi jayega jaayega kahan kaha log logon liye sabse sasta sasti mehenga teen char paanch plate nos qty pcs chahiye wala wali waala chaiye mangwa mangwao bhejo dikhao batao abhi jaldi turant ka ki ke se me mein par " +
     "mumbai bombay bengaluru bangalore delhi hyderabad chennai madras pune city area locality nearby side road street sector colony nagar " +
-    "classic super real mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper quality urgent urgently soon later birthday anniversary party celebration monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice offer offers discount discounts maybe actually original movie craving crave really very little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple light filling heavy " +
+    "none nothing nil except plus classic super real mat daalna dalna daalo dalo daliye mein starving starved hungry asap somewhere similar town highest delicious proper quality urgent urgently soon later birthday anniversary party celebration monday tuesday wednesday thursday friday saturday weekend tonight tomorrow evening morning night late early local choice offer offers discount discounts maybe actually original movie craving crave really very little fresh warm homestyle homemade style legit comfort festive guests friends colleagues team kids parents wife husband everyone together quickly hurry fav favourite favorite usual same again also too pretty decent cheaply budget-friendly affordable reasonable value worth premium fancy simple light filling heavy " +
     "have has had feel like having hey hi hello genie could would should love gimme wanna wants kid ghar pe chalega aaj kal parso khane khana mann karta oil oily ok okay please pls thanks").split(" "),
 );
 
@@ -1767,8 +1767,8 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // "Pav bhaji and gulab jamun", "masala dosa and filter coffee": several items asked for. A dish that
   // matches one item in full counts; an item with a word no menu has is reported on its own and
   // doesn't make the others "unavailable".
-  const COMPOUND = /\b(fish|chicken|mac(?:aroni)?|bread|rice|bangers)\s+(?:and|n|&)\s+(chips|waffles|cheese|butter|beans|mash)\b/gi;
-  const rawPhrases = (queryEn ?? query ?? "").toLowerCase().replace(COMPOUND, "$1 $2").split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
+  const COMPOUND = /(?<![a-z]\s)\b(fish\s+(?:and|n|&)\s+chips|chicken\s+(?:and|n|&)\s+waffles|mac(?:aroni)?\s+(?:and|n|&)\s+cheese|bread\s+(?:and|n|&)\s+butter|rice\s+(?:and|n|&)\s+beans|bangers\s+(?:and|n|&)\s+mash)\b(?!\s+(?:chicken|naan|paneer|masala|roti|kulcha))/gi;
+  const rawPhrases = (queryEn ?? query ?? "").toLowerCase().replace(COMPOUND, (m: string) => m.replace(/\s+(?:and|n|&)\s+/i, " ")).split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
   const phraseInfo = rawPhrases.map((p) => ({
     want: mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)),
     missing: notOnAnyMenu.some((w) => w.split(/\s+/).every((x) => tokens(p).includes(x))),

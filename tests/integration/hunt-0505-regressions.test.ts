@@ -18,7 +18,8 @@ describe("structured allergen values an assistant may send", () => {
     ["Fish (salmon, tuna)", ["fish"]], ["Eggs (whites, yolks)", ["egg"]], ["Gluten (wheat, rye)", ["gluten"]], ["Milk (lactose, casein)", ["dairy"]], ["Tree nuts (cashew, almond)", ["tree_nut"]],
     ["dairy (lactose intolerant, not allergic)", ["dairy"]], ["Soy (soy sauce, tofu)", ["soy"]], ["nuts (peanut, almond); shellfish", ["peanut", "shellfish", "tree_nut"]],
     ["Egg white", ["egg"]], ["Wheat flour", ["gluten"]], ["Milk protein", ["dairy"]], ["Cow's milk", ["dairy"]], ["Soy lecithin", ["soy"]], ["Anaphylaxis to peanuts", ["peanut"]], ["Gluten-free diet", ["gluten"]], ["Allergic to: eggs, milk", ["dairy", "egg"]],
-    ["fish, not shellfish", ["fish"]], ["not eggs, only peanuts", ["peanut"]], ["Peanut (severe), Tree nut (mild)", ["peanut", "tree_nut"]],
+    // A named food in an allergy field is avoided even after "not" (the safe reading).
+    ["fish, not shellfish", ["fish", "shellfish"]], ["not eggs, only peanuts", ["egg", "peanut"]], ["Peanut (severe), Tree nut (mild)", ["peanut", "tree_nut"]],
   ] as const)("%s → %j", (v, want) => expect(normaliseAllergens([v])).toEqual([...want]));
   it.each(["No known allergies", "NKDA", "None known", "not applicable", "None, but avoid spicy", "N/A"])("%s → none", (v) => expect(normaliseAllergens([v])).toEqual([]));
   it("a dish name is never an allergen by one of its words", () => expect(normaliseAllergens(["paneer tikka"])).toEqual(["paneer_tikka"]));

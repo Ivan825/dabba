@@ -40,6 +40,20 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Fourth regression hunt (about 7,900 inputs across three revisions). Every regression is fixed:**
+  - **Follow-up allergy answers were dropped (safety).** After "I'm allergic to peanuts" → "Got it. Anything else I should know?", the answer "eggs" was lost. So were answers after "Peanuts are off the list", "nothing with peanuts" and "peanut-free it is".
+    - The "soft question" rule now applies only right after the cart changed ("Added Masala Dosa…"), and only when the reply says nothing about allergies or a food being kept out.
+    - An allergy answer is now read both ways (as a message and as an answer) and the two are joined, so "eggs (severe); milk" keeps both.
+  - **"no egg (allergy) and paneer tikka" lost the allergy entirely (safety).** Fixed for "no/without X (allergy/severe…)" followed by a dish.
+  - **"Not" pieces were dropped in structured values (safety).** In "not peanuts, not dairy", every piece starting with "not" was dropped.
+    - A named food in an allergy field is avoided, even after "not".
+    - An unclosed bracket ("peanuts (severe, dairy") no longer hides the rest.
+    - Framing words are stripped: "None, but peanuts", "nothing except peanuts", "only allergy is peanuts", "dairy too".
+    - MCP items may be up to 120 characters, so long bracketed lists aren't refused.
+  - **Combined dish names matched too broadly.** "jeera rice and butter chicken" matched no dishes. Only the exact pairs ("fish and chips", "mac and cheese"…) are one item now.
+  - **"the first one is fine" picked nothing.** Only negative wording ("was too expensive", "were bad") refuses a pick now.
+  - **More severity words are read:** mild, moderate, deadly, epipen, "not severe". Answers like "not sure, maybe dairy" are read as dairy, and "eggs, milk, dosa" reads as egg and dairy.
+- 41 new tests. 4,854 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Third regression hunt (about 2,400 inputs compared across three revisions). Every regression is fixed:**
   - **Structured allergens with commas inside brackets were lost (safety).** `["Tree nuts (cashew, almond)"]` and `["dairy (lactose intolerant, not allergic)"]` became junk codes, and 20 dairy dishes were shown. The MCP string form had the same problem.
     - Commas are now split only outside brackets, in both places.

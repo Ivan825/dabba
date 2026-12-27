@@ -141,10 +141,19 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   // "Added Masala Dosa. Anything else I should know?" invites more orders too: a bare "paneer" or "eggs"
   // then is an order. It's an allergy question when the reply is about allergies or rules ("no peanuts").
-  const soft = !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat)\b|\b(?:no|without)\s+[a-z]+\s*[.,]/i.test(lastReply);
+  // Soft only right after the cart changed ("Added Masala Dosa. Anything else I should know?") and when
+  // the reply says nothing about allergies or a food being kept out ("nothing with peanuts", "dairy-free").
+  const soft =
+    /\b(?:added|in your (?:cart|dabba)|to your (?:cart|dabba)|cart now|your order)\b/i.test(lastReply) &&
+    !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
     // A severity note in brackets ("peanuts (severe), eggs") says how bad, not what.
-    .replace(/\s*[([]\s*(?:very\s+)?(?:severe|serious|mild|slight|bad|allergy|allergic|anaphylactic|anaphylaxis|life[- ]threatening)\s*[)\]]/gi, "")
+    .replace(/\s*[([]\s*(?:very\s+)?(?:not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|allergy|allergic|anaphylactic|anaphylaxis|life[- ]threatening)\s*[)\]]/gi, "")
+    .replace(/\s*-\s*(?:very\s+)?(?:severe|mild|serious|moderate)\b/gi, "")
+    .replace(/;/g, ",")
+    // "Not sure, maybe dairy", "possibly dairy": the safe reading is to avoid it.
+    .replace(/^(?:not\s+sure|i'?m\s+not\s+sure|unsure)[\s,.-]*(?:but\s+)?(?:maybe|possibly|probably|perhaps)?\s*/i, "")
+    .replace(/^(?:maybe|possibly|perhaps)\s+/i, "")
     // Bulleted or line-by-line answers ("- peanuts\n- dairy", "1. peanuts\n2. dairy") are one list.
     .replace(/(?:^|\n)\s*(?:[-*•·]|\d+[.)])\s*/g, ", ")
     .replace(/\s*\n+\s*/g, ", ")
@@ -184,7 +193,9 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
       if (ws.some((w, i) => i > 0 && new RegExp(`^(?:${DISH_AFTER})$`).test(w))) return false;
       return ws.some((w) => /^allerg/.test(w)) || named.length >= 2 || named.some((w) => /^(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|shellfish|sesame|mustard|wheat|soy|soya|cashews?|almonds?|walnuts?|pistachios?|hazelnuts?|kaju|badam|moong(?:ph|f)al[ie]e?)$/.test(w));
     };
-    const pure = parts.filter(onlyAllergens);
+    // Two or more parts that are only allergens ("eggs, milk, dosa") are a list of allergies too.
+    const allergenParts = parts.filter((x) => { const ws = words(x).filter((w) => !/^(?:and|or|aur|&|allergy|allergic|just|only)$/.test(w)); return ws.length > 0 && ws.length <= 2 && ws.every(isAllergen); });
+    const pure = allergenParts.length >= 2 ? allergenParts : parts.filter(onlyAllergens);
     // Every part an allergen of some kind ("peanuts, dairy, eggs"): a plain list, read below.
     const allAllergens = parts.every((x) => words(x).every((w) => /^(?:and|or|aur|&|allergy|allergic|just|only)$/.test(w) || isAllergen(w)));
     if (!allAllergens && pure.length && pure.length < parts.length) return (limitsFromMessage(`allergic to ${pure.join(", ")}`).avoidAllergens ?? []).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
@@ -217,10 +228,10 @@ export function admitsUnnamedAllergy(text: string): boolean {
 /** Limits stated this turn: those in the message, plus a bare amount answering a budget question. */
 export function limitsFromTurn(text: string, lastReply: string | undefined): SessionLimits {
   const out = limitsFromMessage(text);
-  if (!out.avoidAllergens?.length) {
-    const answered = allergyAnswer(text, lastReply);
-    if (answered.length) out.avoidAllergens = answered;
-  }
+  // An answer to the allergy question is read both ways and the two are joined: one reading
+  // missing an item ("eggs (severe); milk") never drops it.
+  const answered = allergyAnswer(text, lastReply);
+  if (answered.length) out.avoidAllergens = [...new Set([...(out.avoidAllergens ?? []), ...answered])].sort();
   // "Is that under 250?" asks about the cart; the amount in it is not a new limit.
   if (priceQuestion(text) != null || howManyFor(text) != null) delete out.maxTotal;
   if (out.maxTotal == null && !out.liftTotal) {
@@ -1324,7 +1335,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const POS = "first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri";
   // "First and third", "the first two", "options 1 and 3": several picks at once.
   // Not a pick: "not the first and second", "first and second were bad", "the first two days".
-  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:were|was|are|is|looked|look|seem|sucked|tasted|days?|times?|weeks?|orders?|nahi|nahin|mat|(?:one\s+)?(?:was|is)\s+too)\b/.test(t.slice((m.index ?? 0) + m[0].length)));
+  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:(?:were|was|are|is|looked|looks|seemed|seems|tasted)\s+(?:too|bad|terrible|awful|horrible|not|cold|wrong|stale|meh|overpriced|expensive)|sucked|days?|times?|weeks?|orders?|nahi|nahin|mat)\b/.test(t.slice((m.index ?? 0) + m[0].length)));
   const pair0 = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
   const firstN0 = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
   if (notPick(pair0)) return undefined;

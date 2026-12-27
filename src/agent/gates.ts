@@ -1712,6 +1712,20 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
   return [...out];
 }
 
+/** Whether this "… is on its way" is about money going back rather than the order. */
+function moneyOnItsWay(sentence: string, m: RegExpExecArray | RegExpMatchArray): boolean {
+  const at = m.index ?? 0;
+  const clauseStart = Math.max(sentence.lastIndexOf(",", at - 1), sentence.lastIndexOf(";", at - 1), sentence.toLowerCase().lastIndexOf(" and ", at - 1));
+  const subject = (/^it'?s\b/i.test(m[0]) ? "it" : sentence.slice(clauseStart + 1, at)).split(/\s+/).slice(-5).join(" ");
+  const after = sentence.slice(at + m[0].length, at + m[0].length + 60);
+  if (/\bout\s+for\s+delivery\b/i.test(m[0])) return false;
+  const MONEY = /\b(?:refund|credit|money|amount|paid|payment|balance|cashback)\b|₹\s*\d|\brs\.?\s*\d/i;
+  // The words right before the claim say what is on its way: "Order cancelled ✅ Your ₹320 is on its way back".
+  if (MONEY.test(subject.split(/\s+/).slice(-2).join(" "))) return true;
+  if (/\b(?:order|food|meal|rider|delivery|parcel|biryani|dosa)\b/i.test(subject)) return false;
+  return MONEY.test(subject) || /^\s*(?:back\s+)?to\s+your\s+(?:account|upi|card|bank|wallet)\b/i.test(after);
+}
+
 /**
  * The order status a reply states ("it's out for delivery", "your order has been delivered") when the
  * order tools said otherwise this turn. Hedged or future wording ("once it's out for delivery", "not yet
@@ -1731,16 +1745,15 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
     // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
     if (/\b(?:previous|earlier|last|first|second|old|older|prior|other|another)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b/i.test(sentence) || (/\blast\s+time\b/i.test(sentence) && !/\b(?:unlike|than|as|like)\s+last\s+time\b/i.test(sentence))) continue;
     for (const [status, re] of CLAIMS) {
-      const m = re.exec(sentence);
-      if (!m || consistent(status)) continue;
-      // "Your refund is on its way", "the amount is on its way back to your account": money going back, not
-      // the order. "Payment received and your order is on its way!" is still a claim about the order.
-      if (
-        status === "OUT_FOR_DELIVERY" &&
-        !/\bout\s+for\s+delivery\b/i.test(sentence) &&
-        /\b(?:refund|credit)\b|\bon\s+(?:the|its)\s+way\s+back\b|\bback\s+to\s+(?:your|you)\b|(?:\b(?:money|amount|paid)\b|₹\s*\d)[^.!?]*\bon\s+(?:the|its)\s+way\s+to\s+your\s+(?:account|upi|card|bank|wallet)\b/i.test(sentence)
-      )
-        continue;
+      if (consistent(status)) continue;
+      // "Your refund is on its way", "the ₹450 you paid is on its way back to your account": money, not the
+      // order. Judged per claim by what is on its way, so "The paid amount is on its way to your card, and
+      // your food is on its way" still claims the food.
+      const m =
+        status === "OUT_FOR_DELIVERY"
+          ? [...sentence.matchAll(new RegExp(re.source, "gi"))].find((x) => !moneyOnItsWay(sentence, x))
+          : re.exec(sentence);
+      if (!m) continue;
       // "Delivered by about 8:40", "delivered at your doorstep in ~25 min": an estimate, not a claim.
       const past = /\b(?:was|were|has\s+been|have\s+been|got|'s\s+been|ago|earlier|before|ahead|already)\b/i.test(sentence);
       if (status === "DELIVERED" && !past && /\b(?:in\s+~?\s*\d+\s*(?:min|mins|minutes|hrs?|hours?)|approx\w*|about\s+\d|around\s+\d|~\s*\d|eta|expected|estimated)\b/i.test(sentence)) continue;

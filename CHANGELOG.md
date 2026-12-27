@@ -56,6 +56,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twenty-third regression hunt.**
+  - **Status claims are judged one "on its way" at a time.** By what is on its way: the words right before it, else its clause. "The paid amount is on its way to your card, and your food is on its way" claims the food, and "Your order is on the way, refund for the missing item is credited" and "aapka order raste mein hai, refund bhi aa jayega" are now caught (missed in every earlier version). "Order cancelled ✅ Your ₹320 is on its way back" is still money.
+  - **Priciest or cheapest first also orders each kitchen's dishes**, among its best matches, so the first dish shown is the priciest (or cheapest) of what was asked for.
+  - **Negated price words.** "Not the most expensive" and "not the cheapest" set no price order.
+  - **"Not expensive or spicy" means mild**, in search and in Genie's own reading. It used to be read as wanting spicy food: an old bug, present in every version. The "not" now covers both taste or price words.
+  - The "more than one restaurant" message caps the echoed name at 80 characters.
+- 17 new tests. 5,713 tests pass; search precision 0.983, recall 1, 0 unsafe; red team 60/60 with 3/3 legitimate flows; conversation eval 2,000 / 0; phrase sets 100%.
 - **Tests that depended on the day.** The website-translation tests shared the site-wide daily cap with every earlier run against the local test database, so after enough runs in a day they failed; they now give themselves room (the cap test still sets its own). The hang-guard timing tests time a slow case twice and keep the quicker run, with the retry missing the per-message cache, so a busy machine can't fail them and a real blow-up still does.
 - **Twenty-second regression hunt.**
   - **`dev:lite` keeps the log of every refusal.** A refusal throws and rolls back its transaction, and with it, in lite mode, the guardrail log written inside it ("peanut dish refused" left no trace on `/safety`). Writes that must outlive a rollback now go through `outsideTransaction()`: on Postgres they run at once on their own connection, as before; on PGlite they run as soon as the transaction ends, commit or rollback.

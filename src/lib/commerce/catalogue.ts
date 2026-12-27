@@ -84,7 +84,7 @@ export async function resolveRestaurant(idOrName: string, city?: string): Promis
     if (base.length === 1) return base[0];
     const several = exact.length > 1 ? exact : base;
     if (several.length > 1) {
-      throw new CommerceError("NOT_FOUND", `More than one restaurant matches "${key}": ${several.slice(0, 6).map((r) => `${r.name} (${r.id}, ${r.city})`).join("; ")}.`, "Pass the restaurant id of the one the person means.");
+      throw new CommerceError("NOT_FOUND", `More than one restaurant matches "${key.slice(0, 80)}": ${several.slice(0, 6).map((r) => `${r.name} (${r.id}, ${r.city})`).join("; ")}.`, "Pass the restaurant id of the one the person means.");
     }
   }
   throw new CommerceError("NOT_FOUND", `No restaurant with id or name "${key.slice(0, 80)}".`, "Use search_restaurants to find restaurant ids.");
@@ -766,6 +766,8 @@ export function tidyInput(s: string): string {
     .slice(0, 20000)
     .replace(/\s+/g, " ")
     .slice(0, 1200)
+    // "Not expensive or spicy", "nothing too oily or spicy": the "not" covers both words.
+    .replace(/\b(not|no|nothing)\s+(too\s+|very\s+)?(spicy|oily|greasy|heavy|expensive|pricey|costly|fancy|sweet|rich)\s+or\s+(too\s+|very\s+)?(spicy|oily|greasy|heavy|expensive|pricey|costly|fancy|sweet|rich)\b/gi, "$1 $2$3, $1 $4$5")
     // "and/or", "aur/ya": one joining word.
     .replace(/\b(?:and|aur)\s*\/\s*(or|ya)\b/gi, "$1")
     // "soy and... peanuts", "allergic to... peanuts": a pause. Anywhere else it ends a thought
@@ -1114,6 +1116,8 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:quick|fast|asap|jaldi|hurry)\b/, () => {
     filters.sort ??= "eta";
   });
+  // "Not the most expensive", "not the cheapest one": no price order at all, and not search words.
+  take(/\bnot\s+(?:the\s+)?(?:most\s+expensive|costliest|priciest|cheapest|cheap)(?:\s+one)?\b/, () => {});
   take(/\b(?:cheap|cheapest|budget|sasta|affordable)\b/, () => {
     filters.sort ??= "price";
   });
@@ -1884,7 +1888,14 @@ export async function searchRestaurants(user: SearchUser, input0: SearchFilters)
       continue;
     }
     matches.sort((a, b) => b._score - a._score || b.rating - a.rating || a.price - b.price);
-    results.push({ r, dishes: matches, score: matches[0]._score, travel });
+    // Asked for cheapest or priciest: among this kitchen's best matches, by price, so its first dish is
+    // the cheapest (or priciest) of what was asked for.
+    if (f.sort === "price" || f.sort === "price_desc") {
+      const top = matches[0]._score;
+      const dir = f.sort === "price" ? 1 : -1;
+      matches.sort((a, b) => Number(b._score >= top - 0.5) - Number(a._score >= top - 0.5) || dir * (a.price - b.price) || b._score - a._score);
+    }
+    results.push({ r, dishes: matches, score: Math.max(...matches.map((d) => d._score)), travel });
   }
 
   const sort = f.sort ?? "relevance";

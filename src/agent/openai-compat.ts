@@ -75,8 +75,22 @@ export class CompatError extends Error {
   }
 }
 
-/** After the main provider is rate-limited or down, the backup answers for 10 minutes. */
+/**
+ * After the main provider fails, the backup answers first for a while: for as long as a rate limit
+ * asks (a minute when it doesn't say), or 10 minutes when the provider is down or refuses the key.
+ */
 let primaryRestingUntil = 0;
+const REST_MS = 10 * 60_000;
+/** With every provider rate-limited, a stated wait up to this long is worth one more try. */
+const SHORT_WAIT_MS = 6_000;
+/** Small plans count the reserved reply against the per-minute limit, so the backup reserves less. */
+const BACKUP_MAX_TOKENS = 2000;
+
+/** How long a 429 asks us to wait: the Retry-After header, or Gemini's "retryDelay" in the body. */
+function statedWaitMs(r: Response, body: string): number | undefined {
+  const seconds = Number(r.headers.get("retry-after")) || Number(body.match(/"retryDelay":\s*"(\d{1,6}(?:\.\d{1,9})?)s"/)?.[1]);
+  return seconds > 0 ? seconds * 1000 : undefined;
+}
 function providers(own?: { key: string; model: string; baseUrl: string }): Provider[] {
   const main = { ...COMPAT(), name: "primary" as const };
   const backup = { ...COMPAT_BACKUP(), name: "backup" as const };
@@ -87,51 +101,65 @@ function providers(own?: { key: string; model: string; baseUrl: string }): Provi
 }
 
 /**
- * One chat-completions request, with failover: a 429, a 5xx or no answer from one provider moves
- * on to the next. A short per-minute limit gets one retry after a pause when there is no backup.
+ * One chat-completions request, with failover: any failure of one provider moves on to the next
+ * (a small backup plan refuses a long request the main provider would take, and the reverse). A
+ * short per-minute limit gets one retry after a pause when no provider could answer.
  */
 async function postChat(build: (p: Provider) => unknown, signal?: AbortSignal, own?: { key: string; model: string; baseUrl: string }): Promise<{ json: unknown; provider: Provider }> {
   const list = providers(own);
   if (!list.length) throw new CompatError(0, "no OpenAI-compatible provider is configured");
   let last: CompatError | undefined;
-  for (const [index, p] of list.entries()) {
-    // With a backup waiting, the first provider gets less time before it's treated as stalled.
-    const limitMs = list.length > 1 && index === 0 ? Number(process.env.LLM_STALL_MS) || 20_000 : Number(process.env.LLM_TIMEOUT_MS) || 60_000;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      let r: Response;
-      try {
-        r = await fetch(`${p.baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
-          body: JSON.stringify(build(p)),
-          // Always a time limit, even inside a chat turn that has its own signal: a stalled model must not hold the turn.
-          signal: AbortSignal.any([AbortSignal.timeout(limitMs), ...(signal ? [signal] : [])]),
-        });
-      } catch (e) {
-        if (signal?.aborted) throw e;
-        last = new CompatError(0, `model API unreachable (${p.name})`);
-        break;
-      }
-      if (r.ok) {
-        const json = await r.json().catch(() => undefined);
-        if (json && typeof json === "object") {
-          if (p.name === "primary") primaryRestingUntil = 0;
-          return { json, provider: p };
+  let round = list;
+  for (let n = 0; n < 2; n++) {
+    const waits = new Map<Provider, number>(); // the ones that said how soon to come back
+    for (const p of round) {
+      // With a backup waiting, the first provider gets less time before it's treated as stalled.
+      const limitMs = list.length > 1 && p === list[0] ? Number(process.env.LLM_STALL_MS) || 20_000 : Number(process.env.LLM_TIMEOUT_MS) || 60_000;
+      let restMs = REST_MS;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let r: Response;
+        try {
+          r = await fetch(`${p.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${p.key}`, "content-type": "application/json" },
+            body: JSON.stringify(build(p)),
+            // Always a time limit, even inside a chat turn that has its own signal: a stalled model must not hold the turn.
+            signal: AbortSignal.any([AbortSignal.timeout(limitMs), ...(signal ? [signal] : [])]),
+          });
+        } catch (e) {
+          if (signal?.aborted) throw e;
+          last = new CompatError(0, `model API unreachable (${p.name})`);
+          break;
         }
-        last = new CompatError(502, `model API sent an unreadable response (${p.name})`);
+        if (r.ok) {
+          const json = await r.json().catch(() => undefined);
+          if (json && typeof json === "object") {
+            if (p.name === "primary") primaryRestingUntil = 0;
+            return { json, provider: p };
+          }
+          last = new CompatError(502, `model API sent an unreadable response (${p.name})`);
+          break;
+        }
+        const text = await r.text();
+        last = new CompatError(r.status, `model API ${r.status} (${p.name}): ${text.slice(0, 200)}`);
+        const asksFor = r.status === 429 ? statedWaitMs(r, text) : undefined;
+        if (r.status === 429) restMs = Math.min(REST_MS, asksFor ?? 60_000);
+        if (asksFor && asksFor <= SHORT_WAIT_MS) waits.set(p, asksFor);
+        if (r.status === 429 && attempt === 0 && list.length === 1) {
+          const wait = Math.min(5, Number(r.headers.get("retry-after")) || 2);
+          await new Promise((res) => setTimeout(res, wait * 1000));
+          continue;
+        }
         break;
       }
-      last = new CompatError(r.status, `model API ${r.status} (${p.name}): ${(await r.text()).slice(0, 200)}`);
-      if (r.status === 429 && attempt === 0 && list.length === 1) {
-        const wait = Math.min(5, Number(r.headers.get("retry-after")) || 2);
-        await new Promise((res) => setTimeout(res, wait * 1000));
-        continue;
-      }
-      break;
+      // A request this provider can't take (400, 413) says nothing about the next one: no rest for those.
+      if (p.name === "primary" && last?.status !== 400 && last?.status !== 413) primaryRestingUntil = Date.now() + restMs;
     }
-    // The person's own key failing for any reason (wrong key, no credit) hands over to the shared providers.
-    if (!last || (p.name !== "own" && last.status !== 0 && last.status !== 429 && last.status < 500)) throw last;
-    if (p.name === "primary") primaryRestingUntil = Date.now() + 10 * 60_000;
+    // Only the ones back within seconds are worth waiting for; a stalled or refusing one isn't asked again.
+    if (list.length === 1 || !waits.size) break;
+    await new Promise((res) => setTimeout(res, Math.max(...waits.values())));
+    if (signal?.aborted) break;
+    round = [...waits.keys()];
   }
   throw last!;
 }
@@ -220,7 +248,7 @@ export type CompatReply = { content: Block[]; stop_reason: "tool_use" | "end_tur
 export async function compatComplete(args: { system: string; messages: readonly Msg[]; tools: readonly Tool[]; maxTokens?: number; signal?: AbortSignal; own?: { key: string; model: string; baseUrl: string } }): Promise<CompatReply & { provider: string }> {
   const tools = args.tools.length ? { tools: args.tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description ?? "", parameters: plainSchema(t.input_schema) } })) } : {};
   const { json, provider } = await postChat(
-    (p) => ({ model: p.model, messages: toChat(args.system, args.messages, { gemini: p.baseUrl.includes("generativelanguage.googleapis.com") || /^gemini/i.test(p.model) }), ...tools, max_tokens: args.maxTokens ?? 4000 }),
+    (p) => ({ model: p.model, messages: toChat(args.system, args.messages, { gemini: p.baseUrl.includes("generativelanguage.googleapis.com") || /^gemini/i.test(p.model) }), ...tools, max_tokens: p.name === "backup" ? Math.min(args.maxTokens ?? 4000, BACKUP_MAX_TOKENS) : (args.maxTokens ?? 4000) }),
     args.signal,
     args.own,
   );

@@ -4,6 +4,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- **Genie's backup model now hands back when it can't answer.** A live check before submission saw Genie drop to basic search although a backup was set up. Two faults were found and reproduced in tests:
+  - a small backup plan refuses a long request as too large (413), and Genie gave up there without asking the main model again;
+  - a one-minute rate limit on the main model sent everything to the backup for 10 minutes.
+
+  Now any failure moves on to the next provider, a rate-limited main model rests only as long as it asks (a minute if it doesn't say), the backup reserves a shorter reply, and when both are limited for a few seconds Genie waits once instead of giving up. `/api/health?model=1` names the model that really answered (7 tests).
+
 ### Added
 - **`/api/health?model=backup`** checks the backup model provider on its own: whether it is configured, which model, and whether it accepts a request with a tool, the way Genie calls it. No failover, cached 30 minutes, and it never returns the key (3 tests).
 - **The narrated tour, rebuilt: 4:17, 27 scenes** (`public/demo/dabba-demo.mp4`, on the README and the home page). New:

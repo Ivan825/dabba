@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { count } from "drizzle-orm";
 import { budgetStatus } from "@/agent/budget";
 import { GENIE_MODEL, compatModelActive, siteSpentTodayCents } from "@/agent/genie";
-import { COMPAT, compatComplete, compatConfigured, probeBackup } from "@/agent/openai-compat";
+import { COMPAT, COMPAT_BACKUP, compatComplete, compatConfigured, probeBackup } from "@/agent/openai-compat";
 import { db, schema } from "@/db";
 import { json } from "@/lib/http";
 
@@ -72,6 +72,7 @@ async function modelProbe() {
     const t0 = Date.now();
     try {
       const r = await compatComplete({ system: "Reply with the single word: ok", messages: [{ role: "user", content: "ok?" }], tools: [], maxTokens: 16 });
+      if (r.provider === "backup") model = COMPAT_BACKUP().model; // name the model that really answered
       result = { model_ok: r.content.some((b) => b.type === "text"), model_ms: Date.now() - t0 };
     } catch (e) {
       result = { model_ok: false, model_error: `${(e as Error).message}`.slice(0, 80) };

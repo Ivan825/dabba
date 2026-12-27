@@ -21,3 +21,12 @@ describe("status and picks", () => {
   const pick = (t: string) => referencedOption(t, reply, ["Masala Dosa", "Idli Sambar", "Medu Vada"])?.names;
   it.each([["the first one, actually the second one is better", "Idli Sambar"], ["no wait, the second one is cheaper", "Idli Sambar"], ["the first one, sorry, the second one thanks", "Idli Sambar"], ["the third one, actually the first one wala", "Masala Dosa"], ["the second one, sorry the first one has eggs", "Idli Sambar"]] as const)("'%s' picks %s", (t, d) => expect(pick(t)).toEqual([d]));
 });
+
+describe("nineteenth hunt", () => {
+  const reply = "Options: 1. Masala Dosa ₹120, 2. Idli Sambar ₹80, 3. Medu Vada ₹90.";
+  const pick = (t: string) => referencedOption(t, reply, ["Masala Dosa", "Idli Sambar", "Medu Vada"])?.names;
+  it.each([["the first one, oh wait, the second one", "Idli Sambar"], ["The first one. No wait, the last one.", "Medu Vada"], ["second one, wait no, first one", "Masala Dosa"], ["first one, sorry, the second one!", "Idli Sambar"]] as const)("'%s' picks %s", (t, d) => expect(pick(t)).toEqual([d]));
+  it.each([["Delivered by about 8:40 PM.", "PREPARING"], ["Your order is being prepared. Delivered at your doorstep in ~25 min.", "PREPARING"], ["Your order has been cancelled. The amount is on its way back to your account.", "CANCELLED"]] as const)("%j (%s) is fine", (r, a) => expect(statusClaimMismatch(r, a)).toBeUndefined());
+  it.each(["Great. Prawns please.", "Sounds good. Eggs please.", "Sure. 2 prawns please"])("%j is an order", (t) => expect(turn(t)).toEqual([]));
+  it("'Sure. Peanuts please.' is still an answer", () => expect(turn("Sure. Peanuts please.")).toEqual(["peanut"]));
+});

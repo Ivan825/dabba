@@ -52,6 +52,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **ChatGPT couldn't connect.** ChatGPT identifies itself with a client metadata document that declares `client_secret_basic`, and dabba's consent page refused it ("Only public clients … are supported").
+  - Documents declaring `client_secret_basic`, `client_secret_post` or `private_key_jwt` are now accepted, and every client is still treated as public: the code is protected by PKCE (S256) and the exact redirect URIs the document lists. A secret written into a public document is still refused.
+  - The token endpoint reads a `client_id` sent with HTTP Basic.
+  - `/.well-known/openid-configuration` serves the authorization-server metadata for clients that try OpenID discovery first.
+  - A new CI matrix (`tests/integration/oauth-client-matrix.test.ts`) checks the redirect URI and metadata shape of Claude, ChatGPT, VS Code, Cursor, Windsurf, Zed, Claude Code, the MCP Inspector, Gemini CLI, Goose, Mistral and Perplexity. Any client that would fail to connect now fails the build.
+- **Nineteenth regression hunt (4 found, 1 realistic).**
+  - "The first one, oh wait, the second one" picks the second again.
+  - Delivery estimates ("delivered by about 8:40", "in ~25 min") and refunds "on its way back" are no longer read as status claims.
+  - "Great. Prawns please." and "Sure. 2 prawns please" after the allergy question are orders.
+- 5,590+ tests pass; red team 60/60 with 3/3 legitimate flows; conversation eval 1,000 / 0; phrase sets 100%.
 - **Eighteenth regression hunt.** Two of the hunts disagreed on one genuinely ambiguous form ("Peanuts. Prawns please."), so it is now read the safe way: both are avoided.
   - **Answers that start "I'm allergic to a few things." / "Just one." / "Sadly yes." / "We do."** No longer turn the list that follows into an order. Only a denial or an order/question sentence makes a later bare food an order.
   - **A sentence of only allergens plus "please / thanks" counts** when no denial came before it: "Peanuts. Eggs please.", "Yes. Eggs please.", "haan. moongphali please". After a denial, "though / but / except / forgot" with "thanks" counts ("No allergies. Eggs though, thanks.").

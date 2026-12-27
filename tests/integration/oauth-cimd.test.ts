@@ -61,11 +61,14 @@ describe("client ID metadata documents: what a document must say", () => {
     ["no redirect URIs", doc(id, { redirect_uris: [] })],
     ["a javascript: redirect", doc(id, { redirect_uris: ["javascript:alert(1)"] })],
     ["plain http off loopback", doc(id, { redirect_uris: ["http://client.example/cb"] })],
-    ["a confidential client", doc(id, { token_endpoint_auth_method: "client_secret_basic" })],
+    ["an unknown auth method", doc(id, { token_endpoint_auth_method: "tls_client_auth" })],
     ["a shared secret", doc(id, { client_secret: "s3cret" })],
     ["no authorization_code grant", doc(id, { grant_types: ["client_credentials"] })],
     ["not an object", ["https://client.example/callback"]],
   ])("rejects %s", (_, d) => expect(validateMetadataDocument(id, d, validRedirectUri)).toHaveProperty("error"));
+  it.each(["client_secret_basic", "client_secret_post", "private_key_jwt"])("accepts a document declaring %s (ChatGPT does); PKCE still protects the code", (m) => {
+    expect(validateMetadataDocument(id, doc(id, { token_endpoint_auth_method: m }), validRedirectUri)).toMatchObject({ id, redirectUris: ["https://client.example/callback"] });
+  });
   it("falls back to the host name when the document has no name", () => {
     expect(validateMetadataDocument(id, doc(id, { client_name: "" }), validRedirectUri)).toMatchObject({ name: "client.example" });
   });

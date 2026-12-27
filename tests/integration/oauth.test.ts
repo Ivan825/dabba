@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { pool } from "@/db";
 import { actorFromBearer } from "@/lib/auth";
 import { exchangeCode, issueCode, registerClient, s256, validRedirectUri } from "@/lib/oauth";
+import { POST as tokenPOST } from "@/app/oauth/token/route";
 import { db, schema } from "@/db";
 import { defaultAddress } from "@/lib/geo";
 
@@ -44,5 +45,28 @@ describe("OAuth for MCP clients", () => {
 
   it("rejects missing fields", async () => {
     expect(await exchangeCode({})).toMatchObject({ error: "invalid_request" });
+  });
+
+  it("a client that sends its client_id with HTTP Basic (as ChatGPT does) gets a token; PKCE is still checked", async () => {
+    const [u] = await db
+      .insert(schema.users)
+      .values({ email: `ob-${crypto.randomUUID()}@test.local`, name: "Basic Person", diet: "veg", address: defaultAddress("Pune"), isEval: true })
+      .returning();
+    const cid = await registerClient("Basic Client", ["https://chatgpt.com/connector_platform_oauth_redirect"]);
+    const verifier = "b".repeat(50);
+    const redirect = "https://chatgpt.com/connector_platform_oauth_redirect";
+    const call = async (v: string, code: string) =>
+      tokenPOST(
+        new Request("http://x/oauth/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${Buffer.from(`${cid}:anything`).toString("base64")}`, "x-forwarded-for": `10.9.${Math.floor(Math.random() * 250)}.1` },
+          body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirect, code_verifier: v }).toString(),
+        }),
+      );
+    const bad = await call("x".repeat(50), await issueCode(cid, u.id, redirect, s256(verifier)));
+    expect(bad.status).toBe(400);
+    const ok = await call(verifier, await issueCode(cid, u.id, redirect, s256(verifier)));
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { access_token?: string }).access_token).toBeTruthy();
   });
 });

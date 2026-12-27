@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/well-known/oauth-authorization-server" },
       { source: "/.well-known/oauth-authorization-server", destination: "/api/well-known/oauth-authorization-server" },
+      // Some MCP clients try OpenID discovery before RFC 8414; it serves the same authorization-server metadata.
+      { source: "/.well-known/openid-configuration", destination: "/api/well-known/oauth-authorization-server" },
+      { source: "/.well-known/openid-configuration/:path*", destination: "/api/well-known/oauth-authorization-server" },
       { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/well-known/oauth-protected-resource" },
       { source: "/.well-known/oauth-protected-resource", destination: "/api/well-known/oauth-protected-resource" },
       { source: "/.well-known/jwks.json", destination: "/api/well-known/jwks" },

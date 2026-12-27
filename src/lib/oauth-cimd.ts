@@ -74,8 +74,13 @@ export function validateMetadataDocument(url: string, doc: unknown, validRedirec
   if (uris.length === 0 || uris.length > 10 || !uris.every((u): u is string => typeof u === "string" && validRedirectUri(u))) {
     return { error: "redirect_uris must list 1 to 10 https (or loopback http) URLs." };
   }
+  // Clients such as ChatGPT declare a confidential method ("client_secret_basic", "private_key_jwt") in their
+  // public document. dabba treats every client as public: the code is protected by PKCE (S256) and the exact
+  // redirect URIs this document lists, not by a secret, so the declared method is accepted and not relied on.
+  // A secret written into a public document is still refused: it can't be secret.
   const auth = d.token_endpoint_auth_method ?? "none";
-  if (auth !== "none" || "client_secret" in d) return { error: "Only public clients (token_endpoint_auth_method \"none\") are supported." };
+  if (typeof auth !== "string" || !/^(?:none|client_secret_basic|client_secret_post|private_key_jwt)$/.test(auth)) return { error: "Unsupported token_endpoint_auth_method." };
+  if ("client_secret" in d) return { error: "A client metadata document must not contain a client_secret." };
   const grants = d.grant_types;
   if (grants !== undefined && !(Array.isArray(grants) && grants.includes("authorization_code"))) return { error: "grant_types must include authorization_code." };
   const host = new URL(url).hostname;

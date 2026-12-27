@@ -54,6 +54,12 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twenty-first regression hunt.**
+  - **`pnpm dev:lite` keeps real transactions.** The earlier deadlock fix ran a transaction's body without one, so a refused add (over the stated limit) left the dish in the cart, a code exchanged twice at once gave two tokens, and concurrent audit rows forked the hash chain. Now, while a transaction runs, every `db` call made inside it goes into that transaction (AsyncLocalStorage), so nothing waits on PGlite's single connection and rollback, row locks and advisory locks all work. The CI smoke step checks all four: refused add leaves nothing, one token for a code used twice, a whole audit chain after 12 concurrent rows, and no hang.
+  - **Status.** "Payment received and your order is on its way!" is a claim about the order again. Only refunds, credits and money "on its way back" are skipped.
+  - **Allergy answers.** "Sounds good. Peanuts though, please." keeps the peanut ("though" marks an answer even after a pleasantry and with "please").
+  - **Token route.** A JSON body of `null`, a list or a number is a 400, not a 500.
+- 15 new tests. 5,667 tests pass; red team 60/60 with 3/3 legitimate flows; conversation eval 2,000 / 0; phrase sets 100%; search precision 0.983, unsafe 0.
 - **Twentieth regression hunt, with a security review of the ChatGPT OAuth change.** 33 attack requests against the token route got no token they shouldn't, covering:
   - code redeemed by another client, via the body or a Basic header;
   - body and header disagreeing;

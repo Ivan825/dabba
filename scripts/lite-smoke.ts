@@ -4,7 +4,8 @@
  * which once deadlocked PGlite and froze the whole server; each step must finish in seconds.
  */
 import { db, schema } from "@/db";
-import { addToCart } from "@/lib/commerce/cart";
+import { addToCart, viewCart } from "@/lib/commerce/cart";
+import { audit, verifyAudit } from "@/lib/audit";
 import { loadCatalogue } from "@/lib/commerce/catalogue";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
@@ -28,6 +29,24 @@ const code = await issueCode(cid, u.id, "https://client.example/cb", s256(verifi
 const tok = await within("OAuth code exchange", exchangeCode({ code, client_id: cid, redirect_uri: "https://client.example/cb", code_verifier: verifier }));
 if (!("access_token" in tok)) throw new Error(`token exchange failed: ${JSON.stringify(tok)}`);
 
+// A refused add must leave nothing behind (the write rolls back with the transaction).
+const pricey = [...cat.dishes.values()].find((d) => !d.allergens.includes("peanut") && d.vegType === "veg" && d.price > 150 && cat.restaurants.get(d.restaurantId)?.city === "Bengaluru");
+if (!pricey) throw new Error("no dish over ₹150 to test with");
+const over = await within("an add over the stated limit", addToCart(actor, { dish_id: pricey.id, max_total: 100 }).then(() => "added", (e: { code?: string }) => e.code ?? String(e)));
+if (over === "added") throw new Error("an add over the limit was accepted");
+const cartAfter = await within("view cart", viewCart(actor));
+if ((cartAfter as { items?: unknown[] }).items?.length) throw new Error(`a refused add left ${JSON.stringify((cartAfter as { items?: unknown[] }).items)} in the cart`);
+
+// The same code exchanged twice at once yields one token.
+const code2 = await issueCode(cid, u.id, "https://client.example/cb", s256(verifier));
+const both = await within("concurrent code exchange", Promise.all([1, 2].map(() => exchangeCode({ code: code2, client_id: cid, redirect_uri: "https://client.example/cb", code_verifier: verifier }))));
+if (both.filter((r) => "access_token" in r).length !== 1) throw new Error(`concurrent exchange gave ${JSON.stringify(both)}`);
+
+// Concurrent audit rows keep the hash chain whole.
+await within("concurrent audit", Promise.all(Array.from({ length: 12 }, (_, i) => audit({ actorRole: "system", action: `lite-smoke-${i}` }))));
+const chain = await within("verify audit chain", verifyAudit());
+if (!(chain as { ok?: boolean }).ok) throw new Error(`audit chain broken: ${JSON.stringify(chain)}`);
+
 const after = await within("a plain query afterwards", db.select().from(schema.users).limit(1));
-console.log(`dev:lite smoke OK: peanut dish refused (DISH_UNSAFE), token issued, ${after.length} row read`);
+console.log(`dev:lite smoke OK: peanut dish refused, over-limit add left nothing (${over}), one token for a code used twice, audit chain whole, ${after.length} row read`);
 process.exit(0);

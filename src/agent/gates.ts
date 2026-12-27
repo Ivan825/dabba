@@ -194,7 +194,7 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
       // Only allergens and polite filler ("Eggs please", "Eggs too, thanks", "Eggs though, thanks").
       // A count ("2 prawns please") or a pleasantry before it ("Great. Prawns please.") makes it an order.
       const onlyAllergens = hasAllergen && !/\b\d+\b|\b(?:one|two|three|ek|do|teen)\s+[a-z]/i.test(sent) && words.every((w) => isAllergenWord(w) || /^(?:please|pls|plz|thanks|thank|you|thx|also|too|just|only|and|or|n|though|tho|i|forgot|oh|yes|yeah|haan|ji|severe|mild|very)$/.test(w));
-      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)) || (onlyAllergens && (!sawNonAllergy || exception) && !(closed && orderish) && !(sawPleasantry && orderStrong)))) all.push(...allergyAnswerOnce(sent, lastReply));
+      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)) || (onlyAllergens && (!sawNonAllergy || exception) && !(closed && orderish) && !(sawPleasantry && orderStrong && !exception)))) all.push(...allergyAnswerOnce(sent, lastReply));
       if (hasAllergen && /\b(?:besides|only|just|nothing\s+(?:else|more)|that'?s\s+(?:it|all)|except)\b/i.test(sent)) closed = true;
       if (i === 0) all.push(...allergyAnswerOnce(sent, lastReply));
       // What makes a later bare food an order: a denial ("No allergies", "Not that I know of", "All good",
@@ -1733,7 +1733,9 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
-      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit|money|amount|payment)\b[^.!?]*\b(?:on\s+(?:the|its)\s+way(?:\s+back)?|back\s+to\s+your)\b|\b(?:refund|credit)\b/i.test(sentence)) continue;
+      // "Your refund is on its way", "the amount is on its way back to your account": money going back, not
+      // the order. "Payment received and your order is on its way!" is still a claim about the order.
+      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit)\b|\b(?:money|amount|payment)\b[^.!?]*\b(?:on\s+(?:the|its)\s+way\s+back|back\s+to\s+your)\b/i.test(sentence)) continue;
       // "Delivered by about 8:40", "delivered at your doorstep in ~25 min": an estimate, not a claim.
       const past = /\b(?:was|were|has\s+been|have\s+been|got|'s\s+been|ago|earlier|before|ahead|already)\b/i.test(sentence);
       if (status === "DELIVERED" && !past && /\b(?:in\s+~?\s*\d+\s*(?:min|mins|minutes|hrs?|hours?)|approx\w*|about\s+\d|around\s+\d|~\s*\d|eta|expected|estimated)\b/i.test(sentence)) continue;

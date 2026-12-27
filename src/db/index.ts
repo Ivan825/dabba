@@ -54,9 +54,33 @@ if (!lite && !globalForDb.pool) {
 }
 if (!lite) globalForDb.pool = pool;
 
-export const db = lite
-  ? ((requireHere("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite")).drizzle(lite.client, { schema }) as unknown as ReturnType<typeof drizzle<typeof schema>>)
-  : drizzle(pool, { schema });
+/**
+ * PGlite has one connection. A query through `db` made while a transaction holds it (a guardrail log, a
+ * token write, an audit row) would wait for that transaction, which is waiting for the query: the whole
+ * process hangs. So in lite mode, while a transaction runs, every `db` call made inside it goes into that
+ * transaction (AsyncLocalStorage tracks which one), and a nested `db.transaction` joins it. Transactions
+ * keep their meaning: all-or-nothing writes, row locks and advisory locks.
+ */
+function liteDb() {
+  const real = (requireHere("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite")).drizzle(lite!.client, { schema }) as unknown as ReturnType<typeof drizzle<typeof schema>>;
+  const { AsyncLocalStorage } = requireHere("node:async_hooks") as typeof import("node:async_hooks");
+  const current = new AsyncLocalStorage<unknown>();
+  const realTransaction = real.transaction.bind(real);
+  return new Proxy(real, {
+    get(target, prop) {
+      const tx = current.getStore() as object | undefined;
+      if (prop === "transaction") {
+        return (fn: (t: unknown) => Promise<unknown>, config?: unknown) =>
+          tx ? fn(tx) : realTransaction(((t: unknown) => current.run(t, () => fn(t))) as never, config as never);
+      }
+      const source = (tx ?? target) as Record<PropertyKey, unknown>;
+      const value = Reflect.get(source, prop);
+      return typeof value === "function" ? (value as (...a: unknown[]) => unknown).bind(source) : value;
+    },
+  });
+}
+
+export const db = lite ? liteDb() : drizzle(pool, { schema });
 export type Db = typeof db;
 
 /** A connection the database dropped or ended: never hand it back to the pool. */
@@ -82,9 +106,5 @@ const safeTransaction: Db["transaction"] = async (fn, config) => {
   }
 };
 if (!lite) (db as { transaction: Db["transaction"] }).transaction = safeTransaction;
-// PGlite has one connection: a guardrail log or token write through `db` while a transaction holds it
-// would wait forever (and so would every later query). The local no-Postgres mode runs the body
-// directly on `db` instead; production Postgres keeps real transactions.
-if (lite) (db as { transaction: Db["transaction"] }).transaction = (async (fn: (tx: Tx) => Promise<unknown>) => fn(db as unknown as Tx)) as unknown as Db["transaction"];
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export { schema };

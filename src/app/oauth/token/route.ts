@@ -12,9 +12,9 @@ export function OPTIONS() {
 export async function POST(req: Request) {
   if (!(await rateLimit(`oauth-token:${clientIp(req)}`, 60, 60_000))) return json({ error: "slow_down" }, { status: 429, headers: cors });
   const type = req.headers.get("content-type") ?? "";
-  const p: Record<string, string> = type.includes("application/json")
-    ? ((await req.json().catch(() => ({}))) as Record<string, string>)
-    : Object.fromEntries(new URLSearchParams(await req.text()));
+  const body: unknown = type.includes("application/json") ? await req.json().catch(() => ({})) : Object.fromEntries(new URLSearchParams(await req.text()));
+  // A JSON body that isn't an object (null, a list, a number) is an empty request, never a crash.
+  const p: Record<string, string> = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, string>) : {};
   // A client using HTTP Basic sends its client_id in the Authorization header, not the body.
   // RFC 6749 form-encodes the id before base64; a client that doesn't (a URL client_id has colons) is
   // read up to the last colon. Bad encoding is a 400, never a crash.

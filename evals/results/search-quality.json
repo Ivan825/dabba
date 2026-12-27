@@ -1,12 +1,12 @@
 {
-  "ran_at": "2026-12-23T17:23:03.271Z",
+  "ran_at": "2026-12-27T11:33:04.146Z",
   "summary": {
     "searches": 234,
-    "precision": 0.972,
+    "precision": 0.983,
     "recall": 1,
     "unsafe_shown": 0,
     "nothing_to_find": 91,
-    "padded_when_nothing_to_find": 7
+    "padded_when_nothing_to_find": 0
   },
   "by_query": [
     {
@@ -36,7 +36,7 @@
     },
     {
       "query": "something sweet for dessert",
-      "precision": 0.8,
+      "precision": 1,
       "recall": 1
     },
     {
@@ -520,7 +520,7 @@
       "city": "Mumbai",
       "profile": "veg, peanut allergy",
       "query": "something sweet for dessert",
-      "shown": 4,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -650,7 +650,7 @@
       "city": "Mumbai",
       "profile": "non-veg",
       "query": "something sweet for dessert",
-      "shown": 4,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -1300,7 +1300,7 @@
       "city": "Hyderabad",
       "profile": "veg, peanut allergy",
       "query": "something sweet for dessert",
-      "shown": 4,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -1430,7 +1430,7 @@
       "city": "Hyderabad",
       "profile": "non-veg",
       "query": "something sweet for dessert",
-      "shown": 4,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -1690,7 +1690,7 @@
       "city": "Chennai",
       "profile": "veg, peanut allergy",
       "query": "something sweet for dessert",
-      "shown": 8,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -1820,7 +1820,7 @@
       "city": "Chennai",
       "profile": "non-veg",
       "query": "something sweet for dessert",
-      "shown": 8,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,
@@ -1950,7 +1950,7 @@
       "city": "Chennai",
       "profile": "jain, no dairy",
       "query": "something sweet for dessert",
-      "shown": 4,
+      "shown": 0,
       "relevant": 0,
       "unsafe": 0,
       "found": 0,

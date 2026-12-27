@@ -5,6 +5,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **The narrated tour, rebuilt: 4:17, 27 scenes** (`public/demo/dabba-demo.mp4`, on the README and the home page). New:
+  - a chapter in the real apps: dabba as a custom connector in claude.ai with its order card in the chat, Claude's peanut request refused by the server, and the same card and refusal in ChatGPT;
+  - 60/60 red-team attacks stopped on the live site;
+  - today's numbers in place of the stale ones;
+  - the developer docs.
+
+  The earlier scenes were recovered frame-exact from the previous video, so every scene shares one progress bar and narration pass. Every line passes the Whisper listen-back check.
+- **Search eval refreshed** (code only, no model): 234 searches, precision 98.3%, recall 100%, 0 unsafe, 0 padded; the `/evals` page and README now show it.
 - **Developer docs on the website** ([`/docs`](https://dabba-lake.vercel.app/docs), linked from the nav and footer). Covers:
   - a quickstart for Claude, ChatGPT, Claude Code and other clients, with a copyable MCP URL;
   - OAuth 2.1 and its discovery endpoints;

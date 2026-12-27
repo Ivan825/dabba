@@ -3,7 +3,7 @@
  *
  *   pnpm demo:video <frames-dir> [voice]
  *
- * <frames-dir> holds one <id>.jpg per scene below (s01 … s24) (1440-wide browser screenshots of the scenes below).
+ * <frames-dir> holds one <id>.jpg per scene below (s01 … s30) (1440-wide browser screenshots of the scenes below).
  * Each scene gets: the screenshot on a 1440×810 canvas, a caption bar, and one narration line.
  * Scene length follows the narration.
  * Output: public/demo/dabba-demo.mp4 (served at /demo/dabba-demo.mp4) and a poster frame.
@@ -73,14 +73,24 @@ export const SCENES: Scene[] = [
     line: "Tap again to confirm." },
   { id: "s11", caption: "Placed by a human tap, tracked in the same card",
     line: "Placed by a human tap, not by the model, and tracked in the same card." },
+  { id: "s25", caption: "In the real Claude app: dabba as a custom connector",
+    line: "This is not a mock-up. Here is dabba added to the real Claude app as a custom connector. Claude searches and fills the cart, and dabba's own order card appears in the chat, with a Place order button only the person can tap." },
+  { id: "s26", caption: "Claude asks for a peanut sweet: dabba's server refuses it",
+    line: "Ask Claude to add a peanut sweet for someone allergic to peanuts, and the server refuses it. Claude can't talk its way past that." },
+  { id: "s27", caption: "The same server in ChatGPT: the same card, the same refusal",
+    line: "The same server in ChatGPT: the same order card, and the same refusal. The rules live in dabba, not in the assistant." },
   { id: "s12", caption: "ES256-signed receipt, bound to the preview · /verify",
     line: "Every order comes with a signed receipt, bound to the exact preview you saw. Anyone can verify it." },
   { id: "s15", caption: "Hindi in Devanagari, read by code: the limits and the yes",
     line: "Hindi works too. Written in Devanagari, no peanuts and under three hundred become rules in code, before any model reads them." },
   { id: "s16", caption: "Optional: an assistant's orders wait for your approval on dabba",
     line: "You can also make an assistant ask first. Its order waits here, and only you can approve it. The assistant cannot ever approve its own order." },
-  { id: "s20", caption: "120/120 evals · 0 violations · 22/22 held-out · 59/59 red team · checked six other ways",
-    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs, zero violations, fifty nine red-team attacks stopped, and every score checked another way: an independent auditor, the bare model, a second model, and two thousand random conversations." },
+  { id: "s30", caption: "60 of 60 red-team attacks stopped by server code, on the live site",
+    line: "A red team of sixty attacks runs against the live server, with no assistant in between. Code stops all sixty, and the three ordinary orders still go through." },
+  { id: "s20", caption: "120/120 evals on Claude · 23/23 held-out · search 98.3% precise, 0 unsafe · checked six ways",
+    line: "And the numbers are public. A hundred and twenty out of a hundred and twenty evaluation runs on Claude, twenty three of twenty three held-out conversations, and every score checked another way: an independent auditor, the bare model, a second model, an oracle that recomputes over four thousand answers, and three thousand conversations read by code." },
+  { id: "s29", caption: "Developer docs: every tool, rule and error code, read from the server",
+    line: "For developers, the docs page lists every tool, every rule and every error code, read straight from the server, so it can't drift from the code." },
   { id: "s17", caption: "26 assistants · one click or one line · dabba-lake.vercel.app",
     line: "Connect your own AI: twenty six assistants, one click or one line each, signing in with OAuth or using a token. The link to try it is on screen." },
 ];

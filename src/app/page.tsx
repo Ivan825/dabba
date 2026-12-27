@@ -142,13 +142,13 @@ export default async function Home() {
               preload="none"
               playsInline
               poster="/demo/dabba-demo-poster.jpg"
-              aria-label="Narrated tour of dabba: a Hinglish order, an allergen refusal, the in-chat card, a signed receipt and the eval numbers"
+              aria-label="Narrated tour of dabba: a Hinglish order, an allergen refusal, the in-chat card in the real Claude and ChatGPT apps, a signed receipt, the live red team and the eval numbers"
             >
               <source src="/demo/dabba-demo.mp4" type="video/mp4" />
             </video>
           </div>
           <p className="mt-3 text-center text-sm text-ink-2">
-            🎬 2:09 tour with sound: a real order, a peanut dish refused by code, the two-tap rule above ₹2,000, and a receipt you can verify.
+            🎬 4:17 tour with sound: a real order, a peanut dish refused by code, the two-tap rule above ₹2,000, dabba inside the real Claude and ChatGPT apps, and a receipt you can verify.
           </p>
         </section>
 

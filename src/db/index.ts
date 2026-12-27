@@ -82,5 +82,9 @@ const safeTransaction: Db["transaction"] = async (fn, config) => {
   }
 };
 if (!lite) (db as { transaction: Db["transaction"] }).transaction = safeTransaction;
+// PGlite has one connection: a guardrail log or token write through `db` while a transaction holds it
+// would wait forever (and so would every later query). The local no-Postgres mode runs the body
+// directly on `db` instead; production Postgres keeps real transactions.
+if (lite) (db as { transaction: Db["transaction"] }).transaction = (async (fn: (tx: Tx) => Promise<unknown>) => fn(db as unknown as Tx)) as unknown as Db["transaction"];
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export { schema };

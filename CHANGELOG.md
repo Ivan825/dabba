@@ -53,6 +53,19 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twentieth regression hunt, with a security review of the ChatGPT OAuth change.** 33 attack requests against the token route got no token they shouldn't, covering:
+  - code redeemed by another client, via the body or a Basic header;
+  - body and header disagreeing;
+  - PKCE bypass attempts, redirect URI tricks, replay and expiry;
+  - secrets in metadata documents.
+
+  Fixed:
+  - **The token route never 500s.** Bad percent-encoding in a Basic header is now a 400, and an array or object field in a JSON body is a 400. A Basic `client_id` that is an unencoded URL is read up to the last colon.
+  - **`pnpm dev:lite` could freeze the local server** (since 24 Dec). PGlite has one connection, and a guardrail log or token write through `db` inside a transaction waited forever: the flagship "add a peanut dish for a peanut-allergic person" demo hung. In lite mode a transaction body now runs directly on `db`. Production Postgres keeps real transactions.
+  - **Pleasantries.** "Great. Peanuts.", "Ok! Peanuts.", "Cool. Nuts." and "Great, thanks! Peanuts." are answers. "Great. Prawns please." and "Ok. Prawns please." stay orders. Only real order words (please, want, add, get, send, order, give, a question) make an order; "thanks" doesn't.
+  - **Status.** Past-tense claims are claims even with time words: "delivered about 5 minutes ago", "delivered in 25 minutes", "earlier than expected". Only future estimates are skipped.
+  - **Who has which allergy.** "Me: peanuts. Wife: eggs.", "Husband - peanuts, me - dairy", "Peanuts and my daughter can't have eggs" and "No. But my son, 5 years old: peanuts" keep every allergen.
+- 30 new tests. 5,652 tests pass; red team 60/60 with 3/3 legitimate flows; conversation eval 2,000 / 0; phrase sets 100%; search precision 0.983, unsafe 0.
 - **The order card in ChatGPT's dark theme.** The card's buttons inherited the host's white text, so **Place order** was white on lime and **Not yet** was white on white. The card now declares a light colour scheme and gives itself and its buttons explicit ink text (test: `widget-dark-host`).
 - **A Copy URL button** sits next to the MCP endpoint on the Connect page.
 - **ChatGPT couldn't connect.** ChatGPT identifies itself with a client metadata document that declares `client_secret_basic`, and dabba's consent page refused it ("Only public clients … are supported").

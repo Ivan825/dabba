@@ -16,10 +16,21 @@ export async function POST(req: Request) {
     ? ((await req.json().catch(() => ({}))) as Record<string, string>)
     : Object.fromEntries(new URLSearchParams(await req.text()));
   // A client using HTTP Basic sends its client_id in the Authorization header, not the body.
+  // RFC 6749 form-encodes the id before base64; a client that doesn't (a URL client_id has colons) is
+  // read up to the last colon. Bad encoding is a 400, never a crash.
   const basic = req.headers.get("authorization")?.match(/^Basic\s+(.+)$/i)?.[1];
   if (!p.client_id && basic) {
-    const id = Buffer.from(basic, "base64").toString("utf8").split(":")[0];
-    if (id) p.client_id = decodeURIComponent(id);
+    const raw = Buffer.from(basic, "base64").toString("utf8");
+    const id = raw.includes(":") ? raw.slice(0, raw.lastIndexOf(":")) : raw;
+    try {
+      if (id) p.client_id = decodeURIComponent(id);
+    } catch {
+      return json({ error: "invalid_client", error_description: "The client_id in the Authorization header is not valid." }, { status: 400, headers: cors });
+    }
+  }
+  // Every field is a single string; an array or object is a malformed request.
+  for (const k of ["code", "client_id", "redirect_uri", "code_verifier", "grant_type"]) {
+    if (p[k] !== undefined && typeof p[k] !== "string") return json({ error: "invalid_request", error_description: `${k} must be a string.` }, { status: 400, headers: cors });
   }
   if (p.grant_type !== "authorization_code") {
     return json({ error: "unsupported_grant_type", error_description: "Only authorization_code is supported." }, { status: 400, headers: cors });

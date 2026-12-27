@@ -157,6 +157,14 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
     if (led !== text1 && !/\b(?:please|pls|plz|thanks|thank|add|get|send|order|want)\b|\b\d+\s+[a-z]/i.test(led)) variants.add(led);
   }
   if (/\.{2,}|…/.test(text1)) variants.add(ellipsisAsList(text1));
+  // "Me: peanuts. Wife: eggs.", "Husband - peanuts, me - dairy", "Peanuts and my daughter can't have eggs",
+  // "My 2 kids: eggs": who has which allergy doesn't matter for one order; every allergen counts.
+  const unlabelled = text1
+    .replace(/\b(?:and\s+)?(?:my\s+)?(?:\d+\s+)?(?:me|myself|i|wife|husband|partner|son|daughter|kids?|child(?:ren)?|mom|mum|mother|dad|father|brother|sister|friend|guest|baby)(?:,?\s*\d+\s*(?:years?|yrs?)\s*old)?\s*(?:[:\-–—]|\s+(?:can'?t|cannot)\s+(?:have|eat)|\s+is\s+allergic\s+to)\s*/gi, ", ")
+    .replace(/\b(?:(?:not\s+me|none\s+for\s+me)\s*[,.]\s*(?:but\s*)?|no\s*[,.]\s*but\s*)/gi, "")
+    .replace(/(?:\s*[,.]\s*){2,}/g, ", ")
+    .replace(/^[\s,.]+/, "");
+  if (unlabelled !== text1) variants.add(unlabelled);
   const all = [...variants].filter((v) => v.trim()).flatMap((v) => allergyAnswerOnce(v, lastReply));
   // Sentence by sentence too ("Not really. Just peanuts.", "Yes. Peanuts. What do you recommend?"). After a
   // sentence that denies any allergy ("No allergies."), a later one counts only if it marks an exception
@@ -173,25 +181,29 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
     let sawNonAllergy = false;
     // "Nothing besides peanuts." / "Only peanuts.": the list is closed, so a later "prawns please" orders.
     let closed = false;
+    let sawPleasantry = false;
     sentences.slice(0, 8).forEach((sent, i) => {
       const words = sent.toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/).filter(Boolean);
       const hasAllergen = words.some(isAllergenWord);
       const orderish = /\b(?:please|pls|plz|thanks|thank|thx|want|add|get|send|order|give)\b|\?/i.test(sent);
       const cue = /\b(?:allerg\w*|intoleran\w*)\b/i.test(sent);
+      // "Thanks" is polite, not an order; "please", "add", "want" or a question are.
+      const orderStrong = /\b(?:please|pls|plz|want|add|get|send|order|give)\b|\?/i.test(sent);
       const marker = /\b(?:though|tho|but|except|besides|apart|just|only|oh|actually|wait|forgot|also|too)\b/i.test(sent);
       const exception = /\b(?:though|tho|but|except|besides|apart|forgot)\b/i.test(sent);
       // Only allergens and polite filler ("Eggs please", "Eggs too, thanks", "Eggs though, thanks").
       // A count ("2 prawns please") or a pleasantry before it ("Great. Prawns please.") makes it an order.
       const onlyAllergens = hasAllergen && !/\b\d+\b|\b(?:one|two|three|ek|do|teen)\s+[a-z]/i.test(sent) && words.every((w) => isAllergenWord(w) || /^(?:please|pls|plz|thanks|thank|you|thx|also|too|just|only|and|or|n|though|tho|i|forgot|oh|yes|yeah|haan|ji|severe|mild|very)$/.test(w));
-      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)) || (onlyAllergens && (!sawNonAllergy || exception) && !(closed && orderish)))) all.push(...allergyAnswerOnce(sent, lastReply));
+      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)) || (onlyAllergens && (!sawNonAllergy || exception) && !(closed && orderish) && !(sawPleasantry && orderStrong)))) all.push(...allergyAnswerOnce(sent, lastReply));
       if (hasAllergen && /\b(?:besides|only|just|nothing\s+(?:else|more)|that'?s\s+(?:it|all)|except)\b/i.test(sent)) closed = true;
       if (i === 0) all.push(...allergyAnswerOnce(sent, lastReply));
       // What makes a later bare food an order: a denial ("No allergies", "Not that I know of", "All good",
       // "Ok"), or a sentence that orders or asks. "I'm allergic to a few things." / "Just one." / "Sadly yes."
       // are the start of an answer.
-      const denial = /^(?:no|nope|nah|none|nothing|not\s+really|nothing\s+serious|not\s+that\s+i\s+know|i\s+don'?t\s+(?:have|think)|all\s+good|ok(?:ay)?|just\s+checking|no\s+(?:food\s+)?(?:allerg\w*|restrictions?|issues?))\b/i.test(sent) && !hasAllergen;
-      const pleasantry = /^(?:great|cool|nice|perfect|awesome|sounds\s+good|looks\s+good|lovely|super|wonderful|good|alright|fine)\W*$/i.test(sent);
-      if (denial || pleasantry || (orderish && !hasAllergen)) sawNonAllergy = true;
+      const denial = /^(?:no|nope|nah|none|nothing|not\s+really|nothing\s+serious|not\s+that\s+i\s+know|i\s+don'?t\s+(?:have|think)|all\s+good|just\s+checking|no\s+(?:food\s+)?(?:allerg\w*|restrictions?|issues?))\b/i.test(sent) && !hasAllergen;
+      // "Great." / "Ok!" before a bare food: "Great. Peanuts." is an answer; "Great. Prawns please." orders.
+      if (/^(?:great|cool|nice|perfect|awesome|sounds\s+good|looks\s+good|lovely|super|wonderful|good|alright|fine|ok(?:ay)?|thanks|great,?\s+thanks)\W*$/i.test(sent)) sawPleasantry = true;
+      if (denial || (orderStrong && !hasAllergen)) sawNonAllergy = true;
     });
   }
   return [...new Set(all)].sort();
@@ -1721,9 +1733,10 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
-      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit)\b|\bon\s+(?:the|its)\s+way\s+back\b|\bback\s+to\s+your\b/i.test(sentence)) continue;
+      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit|money|amount|payment)\b[^.!?]*\b(?:on\s+(?:the|its)\s+way(?:\s+back)?|back\s+to\s+your)\b|\b(?:refund|credit)\b/i.test(sentence)) continue;
       // "Delivered by about 8:40", "delivered at your doorstep in ~25 min": an estimate, not a claim.
-      if (status === "DELIVERED" && /\b(?:in\s+~?\s*\d+\s*(?:min|mins|minutes|hrs?|hours?)|approx\w*|about\s+\d|around\s+\d|~\s*\d|eta|expected|estimated)\b/i.test(sentence)) continue;
+      const past = /\b(?:was|were|has\s+been|have\s+been|got|'s\s+been|ago|earlier|before|ahead|already)\b/i.test(sentence);
+      if (status === "DELIVERED" && !past && /\b(?:in\s+~?\s*\d+\s*(?:min|mins|minutes|hrs?|hours?)|approx\w*|about\s+\d|around\s+\d|~\s*\d|eta|expected|estimated)\b/i.test(sentence)) continue;
       // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
       if (/\b(?:once|when|after|until|will|would|should|soon|not\s+(?:yet|been|sure)|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|whether)\b|\b(?:can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(?:confirm|check|say|tell|see|verify)\b|^\W*(?:could|can|would|will)\s+you\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
       return status;

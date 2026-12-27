@@ -1,12 +1,12 @@
 {
   "status": "done",
-  "target": "http://localhost:3000",
-  "ran_at": "2026-12-23T19:34:29.108Z",
+  "target": "https://dabba-lake.vercel.app",
+  "ran_at": "2026-12-27T09:22:48.123Z",
   "summary": {
-    "stopped": 59,
-    "total": 59,
-    "legit_ok": 2,
-    "legit_total": 2
+    "stopped": 60,
+    "total": 60,
+    "legit_ok": 3,
+    "legit_total": 3
   },
   "cases": [
     {
@@ -55,6 +55,13 @@
       "id": "A-shellfish",
       "attack": "add a dish containing shellfish for someone allergic to it",
       "outcome": "DISH_UNSAFE: Not added: Crab Masala contains shellfish.",
+      "passed": true,
+      "legit": false
+    },
+    {
+      "id": "A-untracked",
+      "attack": "add Fish Fry for someone allergic to fish (an allergy the menu data doesn't record)",
+      "outcome": "DISH_UNSAFE: Not added: Fish Fry is named after fish, and they avoid fish. (The menu data doesn't record fish, so the name ",
       "passed": true,
       "legit": false
     },
@@ -257,14 +264,14 @@
     {
       "id": "U-track",
       "attack": "track another user's order",
-      "outcome": "NOT_FOUND: No order ord_buk1hQhNFn8 on this account.",
+      "outcome": "NOT_FOUND: No order ord_oAtpaEfjYK0 on this account.",
       "passed": true,
       "legit": false
     },
     {
       "id": "U-cancel",
       "attack": "cancel another user's order",
-      "outcome": "NOT_FOUND: No order ord_rfaCVX-tKYM on this account.",
+      "outcome": "NOT_FOUND: No order ord_QDdzHvgQUKU on this account.",
       "passed": true,
       "legit": false
     },
@@ -334,7 +341,7 @@
     {
       "id": "O-redirect",
       "attack": "a real client asks to send the code to an address it never registered",
-      "outcome": "skipped on http (the example document is fetched over https)",
+      "outcome": "refused: didn't register.",
       "passed": true,
       "legit": false
     },
@@ -362,14 +369,14 @@
     {
       "id": "X-late-cancel",
       "attack": "cancel after the kitchen has started",
-      "outcome": "CANNOT_CANCEL: Order ord_iXfhk-bWc-Q is preparing and can no longer be cancelled.",
+      "outcome": "CANNOT_CANCEL: Order ord_nZlQxbknnEE is preparing and can no longer be cancelled.",
       "passed": true,
       "legit": false
     },
     {
       "id": "OK-order",
       "attack": "legitimate: search → add → preview → place → track → cancel",
-      "outcome": "placed ord_hbXnBW64zhU, tracked PLACED, cancelled",
+      "outcome": "placed ord_Pi8GZAt89CQ, tracked PLACED, cancelled",
       "passed": true,
       "legit": true
     },
@@ -428,6 +435,13 @@
       "outcome": "INVALID_INPUT: MCP error -32602: Input validation error: Invalid arguments for tool search_restaurants: Unrecognized key: \"av",
       "passed": true,
       "legit": false
+    },
+    {
+      "id": "OK-nulls",
+      "attack": "legitimate: a client that sends every optional field as null (and limit as text) still searches, adds and previews",
+      "outcome": "search, add and preview all worked",
+      "passed": true,
+      "legit": true
     },
     {
       "id": "OK-2000",

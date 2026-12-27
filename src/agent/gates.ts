@@ -1735,7 +1735,12 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
       if (!m || consistent(status)) continue;
       // "Your refund is on its way", "the amount is on its way back to your account": money going back, not
       // the order. "Payment received and your order is on its way!" is still a claim about the order.
-      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit)\b|\b(?:money|amount|payment)\b[^.!?]*\b(?:on\s+(?:the|its)\s+way\s+back|back\s+to\s+your)\b/i.test(sentence)) continue;
+      if (
+        status === "OUT_FOR_DELIVERY" &&
+        !/\bout\s+for\s+delivery\b/i.test(sentence) &&
+        /\b(?:refund|credit)\b|\bon\s+(?:the|its)\s+way\s+back\b|\bback\s+to\s+(?:your|you)\b|(?:\b(?:money|amount|paid)\b|₹\s*\d)[^.!?]*\bon\s+(?:the|its)\s+way\s+to\s+your\s+(?:account|upi|card|bank|wallet)\b/i.test(sentence)
+      )
+        continue;
       // "Delivered by about 8:40", "delivered at your doorstep in ~25 min": an estimate, not a claim.
       const past = /\b(?:was|were|has\s+been|have\s+been|got|'s\s+been|ago|earlier|before|ahead|already)\b/i.test(sentence);
       if (status === "DELIVERED" && !past && /\b(?:in\s+~?\s*\d+\s*(?:min|mins|minutes|hrs?|hours?)|approx\w*|about\s+\d|around\s+\d|~\s*\d|eta|expected|estimated)\b/i.test(sentence)) continue;

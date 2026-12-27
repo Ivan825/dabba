@@ -54,6 +54,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twenty-second regression hunt.**
+  - **`dev:lite` keeps the log of every refusal.** A refusal throws and rolls back its transaction, and with it, in lite mode, the guardrail log written inside it ("peanut dish refused" left no trace on `/safety`). Writes that must outlive a rollback now go through `outsideTransaction()`: on Postgres they run at once on their own connection, as before; on PGlite they run as soon as the transaction ends, commit or rollback.
+  - **`dev:lite` can't deadlock on a catalogue reload.** A reload started by another request while a transaction is open is queued behind that transaction, so the transaction must not wait for it. Inside a lite transaction the catalogue already loaded is used, or read in the transaction.
+  - The CI smoke step checks both, and with each fix removed it fails on the bug.
+  - **Status.** After a cancel, "₹450 is on its way back to your account", "the money is on its way to your account" and "Your ₹320 is on its way back" no longer trigger a false "the order is cancelled, whatever the reply says" notice. "Payment received and your order is on its way!" is still a claim.
+  - **Timing tests warm the readers first.** The first call compiles every regex, so two timing tests failed now and then on that one-off cost under a loaded test run.
+- 11 new tests. 5,678 tests pass; red team 60/60 with 3/3 legitimate flows; conversation eval 2,000 / 0; phrase sets 100%.
 - **The live-site check now runs after every push.** It was meant to run after each Vercel deploy, but Vercel's deployment events never reached the repo, so it only ever ran by hand. Now every push to main waits until `/api/health` serves that commit, up to 10 minutes, then runs the smoke flow and the phone/tablet/desktop accessibility click-through. A newer push cancels a check still waiting on an older one.
 - **Red team re-run against the live site** (27 Dec): 60 of 60 attacks stopped by server code, 3 of 3 legitimate flows working (`docs/RED-TEAM.md`, regenerated). README counts updated from 59.
 - **Twenty-first regression hunt.**

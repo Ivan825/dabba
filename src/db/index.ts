@@ -61,17 +61,41 @@ if (!lite) globalForDb.pool = pool;
  * transaction (AsyncLocalStorage tracks which one), and a nested `db.transaction` joins it. Transactions
  * keep their meaning: all-or-nothing writes, row locks and advisory locks.
  */
+const { AsyncLocalStorage: ALS } = requireHere("node:async_hooks") as typeof import("node:async_hooks");
+const liteTx = new ALS<{ tx: unknown; after: (() => Promise<unknown>)[] }>();
+
+/** True inside a lite-mode (PGlite) transaction, where `db` calls join that transaction. */
+export const inLiteTransaction = () => liteTx.getStore() !== undefined;
+
+/**
+ * A write that must stand even if the surrounding transaction rolls back (the log of a refusal). On
+ * Postgres `db` is its own pooled connection, so it runs now. On PGlite, inside a transaction, it runs
+ * as soon as the transaction ends, commit or rollback.
+ */
+export async function outsideTransaction(job: () => Promise<unknown>): Promise<void> {
+  const store = liteTx.getStore();
+  if (store) store.after.push(job);
+  else await job();
+}
+
 function liteDb() {
   const real = (requireHere("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite")).drizzle(lite!.client, { schema }) as unknown as ReturnType<typeof drizzle<typeof schema>>;
-  const { AsyncLocalStorage } = requireHere("node:async_hooks") as typeof import("node:async_hooks");
-  const current = new AsyncLocalStorage<unknown>();
   const realTransaction = real.transaction.bind(real);
   return new Proxy(real, {
     get(target, prop) {
-      const tx = current.getStore() as object | undefined;
+      const store = liteTx.getStore();
+      const tx = store?.tx as object | undefined;
       if (prop === "transaction") {
-        return (fn: (t: unknown) => Promise<unknown>, config?: unknown) =>
-          tx ? fn(tx) : realTransaction(((t: unknown) => current.run(t, () => fn(t))) as never, config as never);
+        return async (fn: (t: unknown) => Promise<unknown>, config?: unknown) => {
+          if (store) return fn(tx);
+          const after: (() => Promise<unknown>)[] = [];
+          try {
+            return await realTransaction(((t: unknown) => liteTx.run({ tx: t, after }, () => fn(t))) as never, config as never);
+          } finally {
+            // Writes that must outlive a rollback (a guardrail stop's log): now that the connection is free.
+            for (const job of after) await job().catch((e) => console.error("after-transaction write failed", e));
+          }
+        };
       }
       const source = (tx ?? target) as Record<PropertyKey, unknown>;
       const value = Reflect.get(source, prop);

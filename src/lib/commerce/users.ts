@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { audit } from "@/lib/audit";
-import { db, schema } from "@/db";
+import { db, outsideTransaction, schema } from "@/db";
 import type { Address, DelegationLimits, HouseholdMember, Preferences } from "@/db/schema";
 import type { Diet } from "@/lib/safety";
 
@@ -67,7 +67,8 @@ export function profileSummary(a: Actor) {
 /** Record a guardrail stop. Never throws: logging must not break the refusal itself. */
 export async function logGuardrail(userId: string | null, code: string, tool: string, detail: Record<string, unknown> = {}) {
   try {
-    await db.insert(schema.guardrailEvents).values({ userId, code, tool, detail });
+    // A refusal usually throws and rolls its transaction back; the log of it must stay.
+    await outsideTransaction(() => db.insert(schema.guardrailEvents).values({ userId, code, tool, detail }));
   } catch (e) {
     console.error("guardrail log failed", e);
   }

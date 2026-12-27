@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { interpretQuery, readAllergyLists, searchRestaurants } from "@/lib/commerce/catalogue";
 import { allergyAnswer, limitsFromMessage, limitsFromTurn, referencedOption, statedQuantity } from "@/agent/gates";
 import { defaultAddress } from "@/lib/geo";
@@ -11,6 +11,8 @@ const fast = (f: () => unknown, ms = 250) => {
 };
 
 describe("no input can hang a reader", () => {
+  // The first call compiles every reader regex; time the readers, not the warm-up.
+  beforeAll(() => { limitsFromTurn("allergic to peanuts and eggs", "Any allergies?"); limitsFromMessage("no peanuts please"); });
   it.each([20, 30, 60, 200])("'and aur' × %d reads fast (was exponential)", (k) => expect(fast(() => limitsFromTurn("allergic to " + "and aur ".repeat(k), "Any allergies?"))).toBe(true));
   it.each(["and plus ", "and nor ", "aur plus ", "and & "])("'%s' runs read fast", (sep) => expect(fast(() => { limitsFromMessage("no " + sep.repeat(150) + "peanuts"); interpretQuery(sep.repeat(150), {}); readAllergyLists(sep.repeat(150)); })).toBe(true));
   it("a padded search query reads fast", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { allergenFloor, interpretQuery, readAllergyLists, allergySyntax, tidyInput } from "@/lib/commerce/catalogue";
 import { allergyAnswer, limitsFromMessage, limitsFromTurn, statedQuantity, referencedOption, isAffirmative, headcount } from "@/agent/gates";
 import { normaliseAllergens } from "@/lib/safety";
@@ -34,6 +34,11 @@ for (let i = 0; i < 160; i++) {
 }
 
 describe("no reader is slow on fuzzed input", () => {
+  // Warm every reader once (regex compilation, JIT): time the readers on fuzz, not the first call.
+  beforeAll(() => {
+    const w = "allergic to peanuts and eggs, 2 dosas under 300";
+    limitsFromTurn(w, "Any allergies?"); limitsFromMessage(w); allergyAnswer(w, "Any allergies?"); readAllergyLists(w); allergySyntax(w); allergenFloor(w); interpretQuery(w, {}); tidyInput(w); normaliseAllergens(["peanuts"]); statedQuantity(w, "Masala Dosa"); referencedOption(w, "1. Masala Dosa 2. Idli Sambar", ["Masala Dosa", "Idli Sambar"]); isAffirmative("yes"); headcount(w);
+  });
   it.each(cases.map((c, i) => [i, c] as const))("case %d", (_i, c) => {
     const t0 = performance.now();
     tidyInput(c);

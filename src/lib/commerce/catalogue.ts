@@ -1,4 +1,4 @@
-import { db, schema } from "@/db";
+import { db, inLiteTransaction, schema } from "@/db";
 import { sandboxViewer, soldOutIds } from "./sold-out";
 import { inr } from "@/lib/money";
 import type { Address } from "@/db/schema";
@@ -30,8 +30,18 @@ const g = globalThis as unknown as { catalogue?: Catalogue; loading?: Promise<Ca
 
 export async function loadCatalogue(force = false): Promise<Catalogue> {
   if (!force && g.catalogue && Date.now() - g.catalogue.loadedAt < RELOAD_MS) return g.catalogue;
+  // On PGlite inside a transaction, a reload started by another request is queued behind this
+  // transaction; awaiting it would wait forever. Use the catalogue already loaded, or read it here.
+  if (inLiteTransaction()) return g.catalogue ?? fetchCatalogue();
   if (!force && g.loading) return g.loading;
-  g.loading = (async () => {
+  g.loading = fetchCatalogue().finally(() => {
+    g.loading = undefined;
+  });
+  return g.loading;
+}
+
+async function fetchCatalogue(): Promise<Catalogue> {
+  {
     const [rs, ds] = await Promise.all([db.select().from(schema.restaurants), db.select().from(schema.dishes)]);
     const restaurants = new Map(rs.map((r) => [r.id, r]));
     const dishes = new Map(ds.map((d) => [d.id, d]));
@@ -44,10 +54,7 @@ export async function loadCatalogue(force = false): Promise<Catalogue> {
     g.catalogue = { restaurants, dishes, dishesByRestaurant, loadedAt: Date.now() };
     setPeerLabels(ds);
     return g.catalogue;
-  })().finally(() => {
-    g.loading = undefined;
-  });
-  return g.loading;
+  }
 }
 
 export async function getRestaurant(id: string): Promise<Restaurant> {

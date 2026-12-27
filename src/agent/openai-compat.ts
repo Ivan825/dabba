@@ -82,7 +82,7 @@ export class CompatError extends Error {
 let primaryRestingUntil = 0;
 const REST_MS = 10 * 60_000;
 /** With every provider rate-limited, a stated wait up to this long is worth one more try. */
-const SHORT_WAIT_MS = 6_000;
+const SHORT_WAIT_MS = 12_000;
 /** Small plans count the reserved reply against the per-minute limit, so the backup reserves less. */
 const BACKUP_MAX_TOKENS = 2000;
 

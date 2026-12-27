@@ -2,6 +2,9 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { runGenieTurn } from "@/agent/genie";
 import { db, pool, schema } from "@/db";
+import { searchRestaurants } from "@/lib/commerce/catalogue";
+import { addToCart } from "@/lib/commerce/cart";
+import { listOrders, placeOrder, previewOrder } from "@/lib/commerce/orders";
 import { loadActor } from "@/lib/commerce/users";
 import { defaultAddress } from "@/lib/geo";
 
@@ -57,6 +60,31 @@ describe("Genie without a model answers in code", () => {
     const prices = [...r.text.matchAll(/: ₹(\d+),/g)].map((m) => Number(m[1]));
     expect(prices.length).toBeGreaterThan(0);
     expect(prices.every((p) => p <= 300)).toBe(true); // the limit in the message still applies
+  });
+
+  it("answers questions about an order from the order itself, and never cancels it", async () => {
+    const a = await person(`b-${crypto.randomUUID()}@test.local`, 0);
+    const ask = async (userText: string) => (await runGenieTurn({ actor: a, userText, basicOnly: true })).text;
+    expect(await ask("where is my order?")).toMatch(/no orders yet/);
+    const dish = (await searchRestaurants(a, { query: "paneer", limit: 1 })).restaurants[0].top_dishes[0];
+    await addToCart(a, { dish_id: dish.dish_id });
+    const p = await previewOrder(a);
+    const placed = await placeOrder(a, { confirmation_id: p.confirmation_id, acknowledgements: p.required_acknowledgements ?? [] });
+    for (const q of ["where is my order?", "order kahan hai?", "track it", "when will my food arrive?", "what's the status of my order"]) {
+      const text = await ask(q);
+      expect(text, q).toContain(dish.name);
+      expect(text, q).toContain(placed.order_id);
+      expect(text, q).toMatch(/is (?:placed|accepted|being prepared)/);
+    }
+    for (const q of ["cancel it", "please cancel my order", "order cancel kar do"]) expect(await ask(q), q).toMatch(/nothing has changed: tap Cancel/);
+    expect((await listOrders(a, 1))[0].status).not.toBe("CANCELLED");
+  });
+
+  it("a yes with nothing to confirm is not searched for, and food requests still are", async () => {
+    const a = await person(`b-${crypto.randomUUID()}@test.local`, 0);
+    const ask = async (userText: string) => (await runGenieTurn({ actor: a, userText, basicOnly: true })).text;
+    expect(await ask("yes, place it")).toMatch(/no preview waiting/);
+    for (const q of ["order paneer under 300", "where can I get good biryani", "I want to order food, something spicy", "cancel the dosa, show me idli"]) expect(await ask(q), q).toMatch(/Basic search/);
   });
 
   it("never places an order: a yes points to the code-only checkout", async () => {

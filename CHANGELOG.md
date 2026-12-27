@@ -10,6 +10,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
   - a one-minute rate limit on the main model sent everything to the backup for 10 minutes.
 
   Now any failure moves on to the next provider, a rate-limited main model rests only as long as it asks (a minute if it doesn't say), the backup reserves a shorter reply, and when both are limited for a few seconds Genie waits once instead of giving up. `/api/health?model=1` names the model that really answered (7 tests).
+- **Without a model, Genie answers "where is my order?" from the order** (what, where, status, minutes left, a link) instead of searching for those words as a dish. "Cancel it" points to the order page and says nothing has changed; a "yes" with no preview open orders and searches for nothing (2 tests).
 
 ### Added
 - **`/api/health?model=backup`** checks the backup model provider on its own: whether it is configured, which model, and whether it accepts a request with a tool, the way Genie calls it. No failover, cached 30 minutes, and it never returns the key (3 tests).

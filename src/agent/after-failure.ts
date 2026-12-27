@@ -23,5 +23,15 @@ export function replyFromTools(calls: Call[]): string {
   if (preview?.confirmation_id) return `Your order is previewed: ${items(preview)}, ${rs(preview.total)}. Nothing is placed yet; say yes to place it, or tell me what to change. ${note}`;
   const cart = last("add_to_cart");
   if (cart && (cart.items as unknown[] | undefined)?.length) return `In your cart: ${items(cart)}, ${rs(cart.total)}. Nothing is ordered yet. ${note}`;
+  const tracked = last("track_order");
+  if (tracked?.order_id && tracked.status) {
+    const restaurant = (tracked.restaurant as { name?: string } | undefined)?.name;
+    const left = Number(tracked.minutes_remaining) > 0 ? `, about ${tracked.minutes_remaining} min to go` : "";
+    return `Order ${tracked.order_id}${restaurant ? ` from ${restaurant}` : ""} (${items(tracked)}, ${rs(tracked.total)}) is ${String(tracked.status).toLowerCase().replace(/_/g, " ")}${left}. ${note}`;
+  }
   return "";
 }
+
+const READ_ONLY = new Set(["search_restaurants", "get_menu", "view_cart", "track_order"]);
+/** True when nothing the tools did this turn changed anything, so a code-only answer leaves nothing out. */
+export const onlyLooked = (calls: readonly Pick<Call, "name" | "ok">[]) => calls.every((c) => !c.ok || READ_ONLY.has(c.name));

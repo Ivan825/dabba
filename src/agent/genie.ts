@@ -24,7 +24,7 @@ import type { Actor } from "@/lib/commerce/users";
 import { logGuardrail, confirmAllergies } from "@/lib/commerce/users";
 import { createTwiggyServer } from "@/mcp/server";
 import { cityWeather, istNow, mealSlot, suggestionHint, usualOrders } from "./context";
-import { replyFromTools } from "./after-failure";
+import { onlyLooked, replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
@@ -1020,8 +1020,8 @@ export async function runGenieTurn(opts: {
         codeWrote = true;
         finalText = fromTools;
         emit({ type: "text", delta: fromTools });
-      } else if (!finalText.trim() && toolCalls.length === 0 && modelDown) {
-        // The model failed before doing anything: answer in code rather than with an error alone.
+      } else if (!finalText.trim() && onlyLooked(toolCalls) && modelDown) {
+        // The model failed before changing anything: answer in code rather than with an error alone.
         const text = await basicReply(actor, userText, limits, pending, "Genie's model can't be reached right now", showBasicSearch).catch(() => "");
         if (text) {
           codeWrote = true;

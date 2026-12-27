@@ -205,6 +205,10 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
     // "severe dairy allergy") is dropped, so the food itself is what gets mapped.
     // "Allergy (peanut)", "(peanut)", "Severe (dairy)": when the food is only inside the brackets, it's the value.
     const lower = normaliseIndic(raw)
+      .slice(0, 300)
+      .replace(/\s+/g, " ")
+      .replace(/\b(?:oh|wait|umm?|hmm)\b/gi, " ")
+      .replace(/\s+/g, " ")
       .trim()
       .toLowerCase()
       // Framing around the food: "None, but peanuts", "nothing except peanuts", "only allergy is peanuts",
@@ -213,7 +217,6 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
       .replace(/\s+(?:too|also|as\s+well|either)$/, "")
       // "eggs nothing more", "eggs that's it", "peanuts oh and milk", "neither milk nor eggs"
       .replace(/\s*,?\s*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other)|that'?s\s+(?:it|all))\.?$/, "")
-      .replace(/\b(?:oh|wait|umm?|hmm)\b/g, " ")
       .replace(/^neither\s+/, "")
       .replace(/\s+nor\s+/g, ", ");
     // "No known allergies", "NKDA", "none known", "not applicable": nothing to avoid.

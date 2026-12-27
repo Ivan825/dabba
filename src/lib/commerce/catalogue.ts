@@ -229,8 +229,10 @@ export function allergySyntax(input: string): string {
   const ADDON_ONLY = String.raw`${ONLY}(?:\s*(?:,|and|or|&|aur)\s*${ONLY})*`;
   return input
     .replace(/;/g, ",")
+    // "allergic to peanuts, oh and milk", "eggs, oh also milk"
+    .replace(/,\s*oh\s+(and|also)\b/g, ", $1")
     // "neither peanuts, nor dairy" (as a request) is "no peanuts, nor dairy"; "allergic to neither …" is a denial.
-    .replace(/(?<!(?:allergic|allergy|intolerant)\s+(?:to\s+)?)\bneither\s+(?=[a-z])(?![^.!?]*\b(?:allerg\w*|intoleran\w*|problem|issue|bother\w*|fine|ok|okay|matter)\b)/g, "no ")
+    .replace(/(?<!(?:allergic|allergy|intolerant)\s+(?:to\s+)?)\bneither\s+(?=[a-z])(?![^.!?]*\b(?:allerg\w*|intoleran\w*|problem|issue|bother\w*|fine|ok|okay|matter|allowed|safe)\b)/g, "no ")
     .replace(/\b(?:my\s+)?only\s+allerg(?:y|ies)\s+(?:is|are|=)\s+/g, " allergic to ")
     // A severity note after "allergy" ("peanut allergy (severe) and dairy", "[serious]", ", severe,") is
     // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.

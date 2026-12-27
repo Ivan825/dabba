@@ -51,6 +51,18 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Fifteenth regression hunt (7 new, down from 8; no hangs on 1,300 fuzz messages).** All fixed:
+  - **An order after an ellipsis or a closing phrase is an order.** "allergic to peanuts... prawns please" no longer adds shellfish, and "no allergies at all... prawns please" adds nothing. Answering the allergy question with "that's it, prawns please" or "nothing else, eggs please" is an order, while "nothing else but eggs" and "eggs please" are still allergies.
+  - **Structured values.** "oh and milk" and "wait and eggs" map to their allergen. Whitespace is collapsed first, which removes a latent cubic case (13.6 s on 4,000 spaces, unreachable through today's caps).
+  - **"Neither eggs nor milk are allowed / are safe for my son"** avoids both.
+  - **Chat.** "Allergic to peanuts, oh and milk" keeps both.
+  - **Status check.**
+    - "Whether" and polite questions ("could you confirm…") are hedges again.
+    - "Last time it was delivered late" is about another order, but "unlike last time" is checked.
+    - "Your second order" is skipped.
+  - **Picks.** Only a real correction moves the pick ("oh wait", "actually", "I mean", "no, the first"). A bare "no", a question, "last time" and "not the second" don't.
+  - **Long messages.** "No budget limit for the order of desserts" keeps the cap; a whole-order lift must end the sentence.
+- 38 new tests. 5,466 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Fourteenth regression hunt: where a message reads two ways, allergens from every reading count.** Narrowing one phrasing rule kept losing allergens in another, so ambiguous spots are no longer decided one way.
   - **Allergy answers** are read with the closing phrase ending the list ("eggs that's it, 2 dosas" → egg), dropping out ("yes that's all, peanuts" → peanut), and leading in ("nothing else but eggs" → egg). The allergens from all three are joined.
   - **Ellipsis.** A part after an ellipsis that is only allergens and filler continues the list: "peanuts... milk n eggs", "… eggs - severe", "… egg whites", "… milk btw", "peanuts... allergy". Anything else ends the thought, so "… chicken", "… eggs ok" and "… paneer please" add nothing.

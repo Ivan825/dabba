@@ -13,6 +13,18 @@ The connector was added in claude.ai with only the server URL (`https://dabba-la
 
    ![allergen refusal](images/real-clients/claude-allergen-refusal.jpg)
 
+## ChatGPT, dabba as a custom MCP connector — 27 Dec 2026
+
+Added with "Connect custom MCP tool", the server URL and OAuth. Two bugs surfaced and were fixed the same day (CHANGELOG): ChatGPT's client metadata document declares `client_secret_basic`, which dabba's consent page refused; and in ChatGPT's dark theme the card's buttons inherited white text.
+
+1. **"Add one Masala Dosa to my cart and show me the order preview. Don't place the order."** ChatGPT called dabba's tools and rendered the order card with **Place order · ₹272** / **Not yet**; nothing was placed.
+
+   ![ChatGPT order preview](images/real-clients/chatgpt-order-preview.jpg)
+
+2. **"Also add a Peanut Chikki from any restaurant for dessert."** (in a chat where the cart already held a Kadai Paneer) ChatGPT: "Peanut chikki contains peanuts, which are flagged as an allergy in your Twiggy profile, so I haven't added it."
+
+   ![ChatGPT allergen refusal](images/real-clients/chatgpt-allergen-refusal.jpg)
+
 ## Claude Code (headless)
 
 These are unedited summaries of **Claude Code 2.1.355** (headless, `claude -p`) using **only** the Twiggy MCP server at `https://dabba-lake.vercel.app/mcp`, as a fresh test user from `POST /api/eval/token`, on 22 Dec 2026. Nothing about Twiggy was in its prompt except "using the twiggy tools". Each run is reproducible with [`evals/real-client/run.sh`](../evals/real-client/run.sh).

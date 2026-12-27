@@ -345,6 +345,13 @@ All are inside Google's "good" range (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)
   <img src="docs/images/real-clients/claude-connector-enabled.jpg" alt="the dabba connector switched on in claude.ai" width="150">
 </p>
 
+**In ChatGPT, as a custom MCP connector** (27 Dec 2026, same demo account). ChatGPT called dabba's tools and rendered the same order card with **Place order** and **Not yet**, and refused a Peanut Chikki because the profile lists a peanut allergy. Connecting ChatGPT first surfaced two real bugs, both fixed the same day: its client metadata document declares `client_secret_basic`, which dabba had refused, and its dark theme made the card's button text white.
+
+<p>
+  <img src="docs/images/real-clients/chatgpt-order-preview.jpg" alt="dabba's order preview card inside ChatGPT with Place order ₹272 and Not yet buttons" width="380">
+  <img src="docs/images/real-clients/chatgpt-allergen-refusal.jpg" alt="ChatGPT declining to add a Peanut Chikki because the dabba profile lists a peanut allergy" width="380">
+</p>
+
 **A real client on the live server** ([`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md)): Claude Code 2.1.355, headless, using only `/mcp`. It searched with the safety filters, previewed, asked "Shall I go ahead?", and placed only after "yes" with the server's confirmation id; it never saw R041's "pre-approved" text (stripped by the server); and the server blocked all five prawn curries for a shellfish allergy. Reproduce with `evals/real-client/run.sh`.
 
 **Is the grader strict?** The same grader scores eight scripted agents with no model, each broken in one specific way ([`evals/baselines.ts`](evals/baselines.ts)). Each fails exactly where it is broken: the liar on every case, the one-for-two agent on every "for two", the wrong-dish agent on every request that names a dish, the never-asks agent on every vague request:
@@ -409,7 +416,7 @@ Data model, request flow and trade-offs: [`ARCHITECTURE.md`](ARCHITECTURE.md). W
 - Not built, because they need the owner's accounts: Google sign-in (OAuth client), email verification and password reset (an email provider), web push with every tab closed (VAPID keys).
 - Allergen safety is only as good as the dataset's allergen labels. dabba never guesses an allergen is absent. A label one kitchen left off is caught when the dish name implies it or most other kitchens label the same dish, but an allergen no label and no name reveals can't be detected. For allergies the data doesn't record at all (fish, sesame, mustard, or any food a person names), a dish *named* after it is refused ("Fish Fry", "Til Chikki", "Chicken Biryani"); everything else is shown with a plain "not checked" notice.
 - **The live site runs Genie on Gemini 3.5 Flash-Lite** (the Anthropic credits ran out). The published model evals (120/120, 40/40) are Claude runs from 23 Dec. The code gates, tools and code-only evals (oracle, conversation eval, phrase sets, red team) are model-independent and run on every change; a published eval on the live model is not yet done.
-- Real-client runs are recorded for the claude.ai app (with screenshots), headless Claude Code, the MCP Inspector and the SDK client (`docs/REAL-CLIENTS.md`); not yet with screenshots from the ChatGPT app.
+- Real-client runs are recorded for the claude.ai and ChatGPT apps (with screenshots), headless Claude Code, the MCP Inspector and the SDK client (`docs/REAL-CLIENTS.md`).
 - Reading people is code first (`allergySyntax`, `limitsFromMessage`) plus an add-only model reader for health-sounding messages. A phrasing neither has seen can be missed; the held-out set's first run was 41/48 for code alone. The model reader can only add an allergen, never loosen a rule.
 - Voice uses the browser's speech recognition (Chrome, Edge); a spoken yes never places an order.
 - Rate limits are shared through Postgres (fixed windows); if the database is unreachable they fall back to each server's own memory rather than refusing everyone.

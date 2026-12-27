@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { interpretQuery } from "@/lib/commerce/catalogue";
 import { limitsFromMessage, limitsFromTurn, statusClaimMismatch } from "@/agent/gates";
+import { quickest } from "../helpers/timing";
 
 process.env.GENIE_MODEL_READER = "0";
-const fast = (s: string) => {
-  const t0 = performance.now();
-  limitsFromMessage(s);
-  interpretQuery(s, {});
-  return performance.now() - t0;
-};
+const fast = (s: string) =>
+  quickest(s, (x) => {
+    limitsFromMessage(x);
+    interpretQuery(x, {});
+  }, 250);
 
 describe("plain comma lists can't hang the reader (was 2^n)", () => {
   it.each([

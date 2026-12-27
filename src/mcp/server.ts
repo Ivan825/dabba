@@ -199,7 +199,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       description:
         "The dishes at one restaurant that are safe for this person, with price, spice level, allergens and delivery ETA. `hidden_unsafe_count` says how many were left out; pass show_unsafe to see them with the reason (they still cannot be ordered).",
       inputSchema: strictArgs({
-        restaurant_id: z.string().min(1).max(10).describe('Restaurant id, e.g. "R001".'),
+        restaurant_id: z.string().min(1).max(80).describe('Restaurant id from search_restaurants, e.g. "R001". The exact restaurant name also works.'),
         show_unsafe: bool().optional(),
         avoid_allergens: allergenList.optional(),
         for_member: forMember,

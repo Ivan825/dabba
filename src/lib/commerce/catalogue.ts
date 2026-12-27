@@ -64,6 +64,32 @@ export async function getRestaurant(id: string): Promise<Restaurant> {
   return r;
 }
 
+/**
+ * A restaurant by id ("R001") or by the name an assistant saw in a reply: the exact name ("Tadka Cafe 73"),
+ * or the name without its number ("Tadka Cafe") when exactly one in the person's city has it. Never a
+ * guess: two candidates are listed back instead.
+ */
+export async function resolveRestaurant(idOrName: string, city?: string): Promise<Restaurant> {
+  const cat = await loadCatalogue();
+  const key = idOrName.trim();
+  const byId = cat.restaurants.get(key.toUpperCase());
+  if (byId) return byId;
+  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const want = norm(key);
+  if (want.length >= 3) {
+    const all = [...cat.restaurants.values()];
+    const exact = all.filter((r) => norm(r.name) === want);
+    if (exact.length === 1) return exact[0];
+    const base = all.filter((r) => norm(r.name).replace(/\s+\d+$/, "") === want && (!city || r.city === city));
+    if (base.length === 1) return base[0];
+    const several = exact.length > 1 ? exact : base;
+    if (several.length > 1) {
+      throw new CommerceError("NOT_FOUND", `More than one restaurant matches "${key}": ${several.slice(0, 6).map((r) => `${r.name} (${r.id}, ${r.city})`).join("; ")}.`, "Pass the restaurant id of the one the person means.");
+    }
+  }
+  throw new CommerceError("NOT_FOUND", `No restaurant with id or name "${key.slice(0, 80)}".`, "Use search_restaurants to find restaurant ids.");
+}
+
 export async function getDish(id: string): Promise<Dish> {
   const cat = await loadCatalogue();
   const d = cat.dishes.get(id.trim().toUpperCase());
@@ -2145,7 +2171,7 @@ function explainEmpty(ex: Record<string, number>, diet: Diet, avoid: string[]) {
 // ─── Menu ────────────────────────────────────────────────────────────────────
 
 export async function getMenu(user: SearchUser, restaurantId: string, opts: { show_unsafe?: boolean; avoid_allergens?: string[] } = {}) {
-  const r = await getRestaurant(restaurantId);
+  const r = await resolveRestaurant(restaurantId, user.address?.city);
   const cat = await loadCatalogue();
   const avoid = normaliseAllergens([...user.allergens, ...(opts.avoid_allergens ?? [])]);
   const profile: Profile = { diet: user.diet, allergens: avoid };

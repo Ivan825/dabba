@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **`get_menu` takes a restaurant's name as well as its id.** An assistant that passes the name it saw in a reply ("Tadka Cafe 73", any case or punctuation) gets that menu instead of an input error, and so does the name without its number when exactly one in the person's city has it. Two candidates are listed back with their ids, never guessed (`resolveRestaurant`, 9 tests).
 - **CI covers `pnpm dev:lite`.** A smoke step migrates and seeds PGlite, then checks that a peanut dish is refused for a peanut-allergic person, an OAuth code is exchanged and a plain query answers, each within 10 s (`scripts/lite-smoke.ts`). With the lite-transaction fix removed it fails on the deadlock it was written for.
 - **Screenshots from ChatGPT using dabba as a custom MCP connector** (README, `docs/REAL-CLIENTS.md`). ChatGPT renders dabba's order card with **Place order** and **Not yet**, and refuses a Peanut Chikki on a peanut-allergic profile.
 - **Screenshots from the Claude app (claude.ai) using dabba as a custom connector.** These are in the README and `docs/REAL-CLIENTS.md`. Claude searched with the profile's rules, built the cart and preview, and rendered dabba's own order card with **Place order** and **Not yet**; nothing was ordered. Asked for a Peanut Chikki on a peanut-allergic account, it reported that dabba blocks it and offered safe desserts.
@@ -54,6 +55,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Tests that depended on the day.** The website-translation tests shared the site-wide daily cap with every earlier run against the local test database, so after enough runs in a day they failed; they now give themselves room (the cap test still sets its own). The hang-guard timing tests time a slow case twice and keep the quicker run, with the retry missing the per-message cache, so a busy machine can't fail them and a real blow-up still does.
 - **Twenty-second regression hunt.**
   - **`dev:lite` keeps the log of every refusal.** A refusal throws and rolls back its transaction, and with it, in lite mode, the guardrail log written inside it ("peanut dish refused" left no trace on `/safety`). Writes that must outlive a rollback now go through `outsideTransaction()`: on Postgres they run at once on their own connection, as before; on PGlite they run as soon as the transaction ends, commit or rollback.
   - **`dev:lite` can't deadlock on a catalogue reload.** A reload started by another request while a transaction is open is queued behind that transaction, so the transaction must not wait for it. Inside a lite transaction the catalogue already loaded is used, or read in the transaction.

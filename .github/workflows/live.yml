@@ -7,14 +7,21 @@ on:
   schedule:
     - cron: "30 3 * * *" # 09:00 IST
   workflow_dispatch:
-  # Every successful Vercel deploy of main: click through the site that just went live.
-  deployment_status:
+  # Every push to main: Vercel deploys it, this waits until the live site serves that commit, then
+  # clicks through it. (Vercel's GitHub deployment events never reached this repo, so the earlier
+  # deployment_status trigger never fired; the commit check below proves the right build is live.)
+  push:
+    branches: [main]
+
+# A newer push supersedes a check still waiting for an older deploy.
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   smoke:
-    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,17 +30,27 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Wait for this commit to be live (push only, up to 10 min)
+        if: github.event_name == 'push'
+        run: |
+          want=${GITHUB_SHA::7}
+          for i in $(seq 1 60); do
+            got=$(curl -fsS https://dabba-lake.vercel.app/api/health | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+            [ "$got" = "$want" ] && echo "live: $got" && exit 0
+            sleep 10
+          done
+          echo "the live site still serves ${got:-nothing}, expected $want"; exit 1
       - run: pnpm smoke
         env:
           BASE_URL: https://dabba-lake.vercel.app
-          # After a deploy, the site must be serving exactly that commit.
-          EXPECTED_SHA: ${{ github.event.deployment.sha }}
+          # On a push, the site must be serving exactly that commit.
+          EXPECTED_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
 
   e2e:
     # Phone (320, 375), tablet and desktop: every page loads with no console error, nothing scrolls
     # sideways, and axe finds no WCAG 2.1 A/AA violation; signed in as a demo account, the tool
-    # console runs a search. Runs after a successful production deploy, daily, and on demand.
-    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    # console runs a search. Runs once the smoke job has seen the pushed commit live, daily, and on demand.
+    needs: smoke
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

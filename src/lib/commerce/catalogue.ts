@@ -1249,6 +1249,9 @@ export function allergenFloor(text: string, answer = false): string[] {
   const WORD = new RegExp(String.raw`\b(${ALLERGEN_WORDS})\b(?!\s+(?:(?!(?:in|inside|of|from|and|or|&|to)\b)[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`, "g");
   const keep = (found: string[]) => normaliseAllergens(found).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
   if (answer) {
+    // "Peanuts. Prawns please.": a last sentence with an order word is the order, not part of the answer.
+    const sents = t.split(/(?<=[.!?])\s+/).filter((x) => x.trim());
+    if (sents.length > 1 && /\b(?:please|pls|plz|thanks|thank|want|add|get|send|order|give)\b|\?/.test(sents[sents.length - 1])) return allergenFloor(sents.slice(0, -1).join(" "), true);
     const found = [...t.matchAll(WORD)].map((m) => m[1]).filter((w) => w !== "paneer");
     if (!found.length) return [];
     const rest = t

@@ -51,6 +51,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Seventeenth regression hunt (6 new groups; no hangs across 46 shapes and 195 long multi-sentence fuzz messages).** All fixed:
+  - **An order after a non-allergy sentence is an order.** The sentence reading made "No allergies, thanks. Prawns please.", "Not that I know of. Prawns please." and "Ok. Prawns please." into shellfish allergies.
+    - A later sentence now counts if it says "allergy". Otherwise it counts only with no order words (please, thanks, a question), and either it marks an exception or no earlier sentence was a non-allergy one ("Yes" doesn't count as one).
+    - The whole-answer floor reads only the sentences before an order sentence, so "Peanuts. Prawns please." is peanut only.
+  - **"Though" keeps the allergy** after a closing phrase and thanks: "Nothing else. Peanuts though. Thanks!".
+  - **Ellipsis.** The denial is checked across the part before the ellipsis, and "but / except / besides / though" there cancels it. So "No allergies, thanks... eggs too" keeps egg, and "no allergies at all... prawns please" adds nothing.
+  - **Picks.** A correction moves the pick only when the new position ends the phrase. So "the second one, sorry the first one has eggs" and "…I'm on the first floor" stay second.
+  - **Status.** "Delivered in about 25 minutes" is an estimate, and "your refund is on the way" isn't delivery.
+  - **Budget.** A lift is blocked only when it names a dish-type part ("for the dessert", "for my mom's dish"). "For this order", "it's for my birthday" and "for my family" lift.
+- 37 new tests. 5,541 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Sixteenth regression hunt (5 new groups, down from 7; no hangs).** The biggest realistic risk it named was older: short answers of several sentences. All fixed:
   - **Answers read sentence by sentence too.** "Not really. Just peanuts.", "Yes. Peanuts. What do you recommend?", "No allergies. Peanuts though." and "Nothing but peanuts. Oh and milk." keep the allergy.
     - After a sentence that denies any allergy, a later one counts only if it marks an exception (though, just, only, but, except, allergic), so "No allergies. Prawns please." stays an order.

@@ -52,6 +52,8 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **The order card in ChatGPT's dark theme.** The card's buttons inherited the host's white text, so **Place order** was white on lime and **Not yet** was white on white. The card now declares a light colour scheme and gives itself and its buttons explicit ink text (test: `widget-dark-host`).
+- **A Copy URL button** sits next to the MCP endpoint on the Connect page.
 - **ChatGPT couldn't connect.** ChatGPT identifies itself with a client metadata document that declares `client_secret_basic`, and dabba's consent page refused it ("Only public clients … are supported").
   - Documents declaring `client_secret_basic`, `client_secret_post` or `private_key_jwt` are now accepted, and every client is still treated as public: the code is protected by PKCE (S256) and the exact redirect URIs the document lists. A secret written into a public document is still refused.
   - The token endpoint reads a `client_id` sent with HTTP Basic.

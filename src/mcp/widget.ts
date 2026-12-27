@@ -14,9 +14,9 @@ import { APP_BUNDLE } from "./app-bundle.generated";
 export const WIDGET_URI = "ui://dabba/order-card.html";
 
 const CSS = `
-:root{--paper:#fff7e8;--ink:#16120f;--ink2:#4a3f36;--haldi:#ffc83d;--chilli:#e8412c;--lime:#c6ff3d;--steel:#d9dee3}
+:root{--paper:#fff7e8;--ink:#16120f;--ink2:#4a3f36;--haldi:#ffc83d;--chilli:#e8412c;--lime:#c6ff3d;--steel:#d9dee3;color-scheme:light}
 *{box-sizing:border-box}body{margin:0;font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:transparent}
-.card{border:2.5px solid var(--ink);border-radius:16px;background:#fff;box-shadow:4px 4px 0 var(--ink);overflow:hidden;margin:4px 8px 10px 4px}
+.card{color:var(--ink);border:2.5px solid var(--ink);border-radius:16px;background:#fff;box-shadow:4px 4px 0 var(--ink);overflow:hidden;margin:4px 8px 10px 4px}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:2.5px solid var(--ink);font-weight:800}
 .hd.lime{background:var(--lime)}.hd.haldi{background:var(--haldi)}.hd.chilli{background:var(--chilli);color:#fff}
 .bd{padding:10px 12px}.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
@@ -26,7 +26,7 @@ const CSS = `
 .tier:first-child{border-top:2px solid var(--ink);border-radius:12px 12px 0 0}.tier:last-child{border-radius:0 0 12px 12px}
 .lid{width:8px;height:22px;border:2px solid var(--ink);border-radius:9px}
 .mark{width:13px;height:13px;border:2px solid;border-radius:3px;display:inline-grid;place-items:center}.mark i{width:6px;height:6px;border-radius:50%}
-.btn{font:inherit;font-weight:800;border:2.5px solid var(--ink);border-radius:999px;padding:8px 14px;background:var(--lime);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+.btn{font:inherit;font-weight:800;color:var(--ink);border:2.5px solid var(--ink);border-radius:999px;padding:8px 14px;background:var(--lime);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
 .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}.btn:disabled{opacity:.5;cursor:default}
 .btn.ghost{background:#fff}.actions{display:flex;gap:8px;padding:10px 12px;border-top:2.5px solid var(--ink);background:#fdecc8}
 .warn{border:2px solid var(--ink);border-radius:10px;background:var(--haldi);padding:4px 8px;font-weight:700;font-size:12px;margin-top:6px}

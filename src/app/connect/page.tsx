@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { Snippet } from "@/components/copy-button";
+import { CopyButton, Snippet } from "@/components/copy-button";
 import { ConnectPicker, FirstCallWatcher } from "@/components/connect-picker";
 import { GenieMascot } from "@/components/genie-mascot";
 import { SiteFooter, SiteNav } from "@/components/site-nav";
@@ -45,6 +45,7 @@ export default async function Connect() {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <code className="sticker max-w-full break-all bg-white px-3 py-1.5 font-mono text-sm">{url}</code>
+              <CopyButton text={url} label="Copy URL" />
             </div>
           </div>
           <GenieMascot mood="party" size={190} />

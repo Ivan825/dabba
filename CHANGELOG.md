@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A seeded fuzz test for slow patterns** (`tests/unit/redos-fuzz.test.ts`). It builds 160 messages of up to 600 characters from the pieces the readers' patterns are made of: allergen words, joining words, punctuation, brackets, notes, filler, dish words, Devanagari and emoji, with runs of one or two pieces repeated. It times 13 readers on each and fails over 300 ms. Run against tonight's comma-list regression, it hangs, so CI can't go green with a slow pattern in a reader.
 - **A reply check on order status** (REPLY_STATUS_MISMATCH). If Genie's reply says the order "has been delivered", "is on the way", "is being prepared" or "was cancelled" when the order tools returned a different status this turn, a note under the reply gives the real status. Hedged or future wording ("once it's out for delivery", "not yet delivered") isn't checked. Order ids are no longer written into the repeat-order notes the model reads; they stay in the structured field.
 - **A safety floor under the allergy reader** (`allergenFloor`). Five regression hunts tonight showed that each new phrasing rule could lose an allergen in some other phrasing, while the stock evals stayed green. So the detailed reading is now joined with a simple floor:
   - When a clause plainly states an allergy ("allergic", "allergy", "epipen", "anaphylaxis", "can't have"), every allergen word in it counts, unless:

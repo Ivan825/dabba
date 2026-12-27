@@ -138,14 +138,16 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
 const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
 
 export function allergyAnswer(text1: string, lastReply: string | undefined): string[] {
-  const text = tidyInput(text1);
+  // Closing phrases ("that's it", "nothing more") go before any reading, so "eggs that's it, and 2 dosas"
+  // leads with "eggs".
+  const text = tidyInput(text1).replace(/\b(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b(?:\s+i\s+know\s+of)?/gi, ", ").replace(/^[\s,]+/, "").replace(/(?:\s*,){2,}/g, ",");
   const detailed = allergyAnswerDetailed(text, lastReply);
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return detailed;
   // A direct allergy question (not "Added X. Anything else I should know?"): an answer made only of
   // allergen words and filler counts in full, whatever its punctuation ("eggs please", "yes (peanuts, eggs)").
   const explicit = /\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat)\b/i.test(lastReply);
   // "peanuts. also add egg fried rice", "peanuts - and get me a biryani": the answer comes first; the order after.
-  const lead = text.split(/[.!?;\n]|\s[-–—]\s|\s(?:so|then)\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and)\b/i)[0] ?? "";
+  const lead = text.split(/[.!?;\n]|\s[-–—]\s|\s(?:so|then)\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and|also)\b/i)[0] ?? "";
   // "Eggs. No allergies though", "peanuts? no, none": the rest takes the lead back.
   // "Eggs. No allergies though" takes it back; "Peanuts. No others.", "no more", "nothing else", "not
   // allergic to anything else", "I eat chicken though" close the list and keep it.
@@ -169,15 +171,10 @@ function allergyAnswerDetailed(text0: string, lastReply: string | undefined): st
     !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
     // "peanuts and nothing more", "eggs only, nothing more", "and that's that", "none other", "nothing further"
-    // "peanuts that's all i know of", "peanuts nothing more, oh and eggs": the list closes there; an add-on
-    // after it ("oh wait, and milk", "also dairy", "milk too") still counts.
-    .replace(/^(.+?)[,\s-]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b(.*)$/i, (_m, before: string, after: string) => {
-      // "no nothing else, only dairy": nothing came before but filler, so the phrase only leads in.
-      if (!/[a-z]{3,}/i.test(before.replace(/\b(?:no|nope|nah|so|and|just|ok|okay|well|hmm|um)\b/gi, ""))) return after.replace(/^[\s,:\-]*(?:just|only|but|except)?\s*/i, "");
-      const addOn = /\b(?:wait|also|and|too|actually|plus|aur|bhi|forgot)\b/i.test(after) ? after.replace(/\b(?:oh|wait|also|actually|sorry|too|plus|forgot|i\s+know\s+of|i\s+think|bhi)\b/gi, " ").replace(/^[\s,.\-]*(?:and\s+)?/i, "") : "";
-      return addOn.trim() ? `${before}, ${addOn}` : before;
-    })
-    .replace(/^(?:no\s+)?(?:that'?s\s+(?:it|all)|(?:nothing|none)\s+(?:more|else|other)|none\s+other)\s*[,:\-]?\s*(?:just|only|but|except)?\s*/i, "")
+    // "that's it", "nothing more", "none other": only the phrase goes. What's around it (allergens before or
+    // after, an order after) is read by the answer and lead readers as it stands.
+    .replace(/\b(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b(?:\s+i\s+know\s+of)?/gi, ", ")
+    .replace(/^[\s,]+/, "")
     // "Dairy (butter ok)", "gluten (traces ok)": what is fine within the allergy, not another food.
     .replace(/\s*[([][^)\]]*\b(?:ok|okay|fine|allowed|chalega)\b[^)\]]*[)\]]/gi, "")
     // Sub-items in brackets ("tree nuts (almond, cashew), sesame") belong to the item before them.
@@ -358,7 +355,7 @@ function limitsFromMessageUncached(text0: string): SessionLimits {
       if (before.people != null && l.people != null) o.people = before.people;
     }
     // "No budget limit for the dessert": a lift for one dish doesn't lift the whole order's cap.
-    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:the\s+whole|the\s+(?:entire\s+)?order|my\s+order|the\s+full|everything|all\s+of\s+it|the\s+party)\b/i.test(p)) {
+    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:the\s+whole(?:\s+order)?|the\s+(?:entire\s+)?order|my\s+order|the\s+full\s+order|everything|all\s+of\s+it|the\s+party)\s*(?:$|[.!,;])/i.test(p)) {
       delete o.liftTotal;
       o.maxTotal = before.maxTotal;
     }
@@ -1613,12 +1610,12 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
   for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+/)) {
     const sentence = sentence0.replace(/[’‘]/g, "'");
     // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
-    if (/\b(?:previous|earlier|last|old|older|prior|other|another|first|second)\s+(?:\w+\s+)?(?:order|one)\b|\byesterday\b|\b(?:last|this)\s+(?:week|time)\b/i.test(sentence)) continue;
+    if (/\b(?:previous|earlier|last|old|older|prior|other|another|first|second)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b|\blast\s+(?:week|time)\b/i.test(sentence)) continue;
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
       // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
-      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might)\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
+      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|can'?t|cannot|unable|confirm|check)\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
       return status;
     }
   }

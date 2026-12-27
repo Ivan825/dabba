@@ -266,7 +266,7 @@ export function allergySyntax(input: string): string {
     .replace(new RegExp(String.raw`\b(${A})\s+(?:ka|ki|ke)\s+(?:tel|oil|powder|paste|chutney|masala)\b`, "g"), "$1")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:powder|paste|extract|flour|oil|essence)\b`, "g"), "$1")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:nahi|nahin)\b(?!\s+(?:hai|h|khata|khati|khate|pasand|chahiye\s+kya))(?=\s*,\s*(?:${A})\s+(?:nahi|nahin)\b)`, "g"), " . no $1 . ")
-    .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(?:${A})\s+nor\s+(?:${A})\b[^.!?]*?\b(?:is|are)?\s*(?:an?\s+)?(?:problem|issue|bother\w*|fine|ok|okay|matters?|concern)\b`, "g"), " ")
+    .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(?:${A})\s+nor\s+(?:${A})\s+(?:(?:is|are|do(?:es)?n'?t)\s+)?(?:an?\s+)?(?:problem|issue|bother\w*|fine|ok|okay|matters?|concern)\b`, "g"), " ")
     .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(${A})\s+nor\s+(${A})\b`, "g"), " no $1 and $2 ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:isn.?t|is\s+not|aren.?t|are\s+not)(?:\s+(?:fine|ok|okay|allowed))?\s*(?=[,.;!?]|$)`, "g"), " no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})[- ]free\s*(?:,|and|&|n|aur)\s*(${A})[- ]free\b`, "g"), " no $1 and $2 ")
@@ -449,7 +449,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:umm+|hmm+|uhh*|erm|err+|kidding|lol|haha+|hehe|sorry|oops|wait|jk|actually|which|what|contain|contains|containing|allergen|allergens|seeds?|nothing|else|it|its|that|this|these|those|them|isme|ise|isse|yeh|ye|woh|wo|usme|one|thing|hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:umm+|hmm+|uhh*|erm|err+|kidding|lol|haha+|hehe|sorry|oops|wait|jk|actually|should|say|said|mean|meant|called|call|which|what|contain|contains|containing|allergen|allergens|seeds?|nothing|else|it|its|that|this|these|those|them|isme|ise|isse|yeh|ye|woh|wo|usme|one|thing|hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -735,7 +735,7 @@ export function tidyInput(s: string): string {
     // ("allergic to peanuts... chicken" is an allergy, then an order).
     .replace(/\b(and|or|aur|to|uh|um|umm|er|erm|like|from)\s*(?<!\.)(?:\.{2,}|…)\s*(?=[a-z])/gi, "$1 ")
     // Before an allergen or a joining word ("peanuts... dairy", "egg... and peanut") the list goes on.
-    .replace(new RegExp(String.raw`\s*(?<!\.)(?:\.{2,}|…)\s*(?=(?:${ALLERGEN_WORDS}|and|or|aur|nor|plus|ya)\b)`, "gi"), ", ")
+    .replace(new RegExp(String.raw`\s*(?<!\.)(?:\.{2,}|…)\s*(?=(?:(?:${ALLERGEN_WORDS})(?:\s*(?:$|[,;!?]|\.|…|\b(?:and|or|aur|allerg\w*|too|also|bhi|se)\b))|(?:and|or|aur|nor|plus|ya)\b))`, "gi"), ", ")
     .replace(/\s*(?<!\.)(?:\.{2,}|…)\s*(?=[a-z])/gi, ". ")
     .slice(0, 600)
     // A run of joining words ("and aur and plus") is one joining word.
@@ -1249,7 +1249,7 @@ export function allergenFloor(text: string, answer = false): string[] {
     if (!found.length) return [];
     const rest = t
       .replace(new RegExp(String.raw`\b(?:${ALLERGEN_WORDS})\b`, "g"), " ")
-      .replace(/\b(?:please|pls|plz|yes|yeah|yep|ya|haan|ji|just|only|thanks|thank|you|very|severe|mild|serious|deadly|epipen|anaphylactic|moderate|slight|bad|and|or|also|too|a|few|two|three|four|some|kinds?|of|allerg\w*|to|my|i|im|am|have|got|its|it|is|are|both|all|the|these|things?|items?|mostly|mainly|plus|aur|bhi|hai|h|se|ko|mujhe)\b/g, " ")
+      .replace(/\b(?:please|pls|plz|yes|yeah|yep|ya|haan|ji|just|only|thanks|thank|you|very|severe|mild|serious|deadly|epipen|anaphylactic|moderate|slight|bad|and|or|also|too|a|few|two|three|four|some|kinds?|of|allerg\w*|to|my|i|im|am|have|got|its|it|is|are|both|all|the|these|things?|items?|mostly|mainly|plus|aur|bhi|hai|h|se|ko|mujhe|oh|wait|actually|sorry|forgot|umm?|hmm|well)\b/g, " ")
       .replace(/[^a-z]+/g, "");
     return rest ? [] : keep(found);
   }

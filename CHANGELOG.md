@@ -51,6 +51,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Thirteenth regression hunt: simpler rules instead of more rules.** The hunt found no hangs (39 shapes at up to 20,000 characters, plus a 900-message fuzz). Every phrasing rule added this morning had a nearby regression, so each is now narrower:
+  - **"Neither … is fine" (safety, regression from 3292c53).** The rule reached past commas to the end of the sentence and deleted real allergy lists and budgets: "neither egg nor milk — both are a problem", "neither peanuts nor dairy, ok?", "…, budget 500 is fine". It now applies only when the fine or problem words directly follow the list ("neither peanuts nor dairy bother me").
+  - **Closing phrases (safety).** "That's it", "nothing more" and "none other" now only remove themselves, before any reading. Nothing around them is deleted or added. So "yes that's all, peanuts", "eggs that's it, and 2 dosas" and "milk that's it, and a biryani please" keep the allergy, and the order after it stays an order.
+  - **Ellipsis.** It continues a list only when the allergen after it ends the list ("peanuts... dairy"). So "allergic to peanuts... eggs ok", "... paneer please" and "... milk tea please" add nothing, and "or should I say" is never an allergen.
+  - **Status check.**
+    - "This time" refers to the current order, so it's checked.
+    - "Earlier-placed … order" and "the other restaurant" are about another order, so they're skipped.
+    - "I can't confirm it has been delivered" is a hedge.
+  - **Long messages.** A whole-order lift counts only when the phrase ends the sentence. So "no budget limit for the whole order's dessert" keeps the cap.
+- 37 new tests. 5,382 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Twelfth regression hunt.** It ran about 270 slow-input shapes across 60 readers plus 400 extra fuzz cases, and found no hangs except one, fixed below. Fixed:
   - **An ellipsis before an allergen dropped it (safety, regression from 339b088).** "allergic to peanuts... dairy" lost dairy and showed 32 dairy dishes. Before an allergen or a joining word, an ellipsis now continues the list. Elsewhere it still ends the thought, so "peanuts... chicken" doesn't hide chicken.
   - **Runs of dots were quadratic** (20,000 dots took 1.5 s via the REST search). Input is now cut before the ellipsis rules, which can't start inside a dot run; 20,000 dots take 0 ms.

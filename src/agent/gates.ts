@@ -143,7 +143,9 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
   // A direct allergy question (not "Added X. Anything else I should know?"): an answer made only of
   // allergen words and filler counts in full, whatever its punctuation ("eggs please", "yes (peanuts, eggs)").
   const explicit = /\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat)\b/i.test(lastReply);
-  return explicit ? [...new Set([...detailed, ...allergenFloor(text, true)])].sort() : detailed;
+  // "peanuts. also add egg fried rice", "peanuts - and get me a biryani": the answer comes first; the order after.
+  const lead = text.split(/[.!?;\n]|\s[-–—]\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and)\b/i)[0] ?? "";
+  return explicit ? [...new Set([...detailed, ...allergenFloor(text, true), ...allergenFloor(lead, true)])].sort() : detailed;
 }
 
 function allergyAnswerDetailed(text0: string, lastReply: string | undefined): string[] {
@@ -1372,6 +1374,8 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   // "The second one is fine but cheaper?": asking about it, not choosing it.
   if (/\b(?:is|was|looks|sounds)\s+\w+\s+but\b[^.!]*\?\s*$/i.test(message)) return undefined;
   // "First one, is it veg?", "is the first one spicy?", "what's in the second one?": a question about it.
+  // A question with no choosing word ("second one is veg right?", "the second one but cheaper?") asks.
+  if (/\?\s*$/.test(message) && !/\b(?:add|take|give|want|i'?ll|ill|order|send|get|yes|haan|go\s+with)\b/i.test(message) && !/,\s*but\s+(?:less|more|without|no|extra)\b/i.test(message)) return undefined;
   if (/,\s*(?:is|does|has|will|can|would)\s+it\b[^.!]*\?/i.test(message) || /^\s*(?:is|does|has|what'?s|what\s+is|how)\b[^.!]*\?\s*$/i.test(message)) return undefined;
   if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();

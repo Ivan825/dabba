@@ -49,6 +49,16 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **The safety floor reads only the allergy phrase.** The seventh regression hunt found that the floor counted any allergen word in an allergy clause, so about 490 of 3,400 allergy-plus-order messages got a false allergy that hid the order. Examples: "mujhe peanut se allergy hai, paneer chahiye" → dairy, "allergic to peanuts, egg dishes are fine" → egg, "tell me the allergens in paneer" → dairy.
+  - The floor now reads only the run of allergen words (with separators, notes and filler) right after "allergic to / allergy to / allergies: / can't have / severe:", or right before "X allergy / X se allergy / X intolerant".
+  - After a comma, an item joins only if a list ending follows it. So "peanuts, dairy and eggs" is a list, while "peanuts, paneer do pyaza" is an allergy and an order.
+  - "X are fine", "I eat X" and "ok with X" are removed first.
+  - A dish-like food before a comma ("paneer, peanut allergy") is the order.
+  - "Allergens" in a question isn't a cue.
+  - The floor also rescues someone else's allergy after a lead-in ("no rush, my kid is allergic to peanuts", a gap since 678fa18), "severe: peanuts, sesame", and an allergy answer that goes on to order ("peanuts. also add egg fried rice").
+  - Picks: a question with no choosing word ("second one is veg right?", "the second one but cheaper?") picks nothing.
+  - The floor caps its input and collapses whitespace, so its patterns run in about 12 ms on adversarial input.
+- 35 new tests. 4,995 tests pass; conversation eval 3,000 + 1,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Sixth regression hunt (about 10,800 inputs across five revisions). Every regression is fixed, mostly by the floor above:**
   - "eggs please" and "milk please" answering "Any allergies?" read nothing.
   - "yes (peanuts, eggs)" was erased.

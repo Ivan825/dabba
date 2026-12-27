@@ -1205,7 +1205,7 @@ const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi 
  * words and filler ("eggs please", "yes (peanuts, eggs)") counts in full.
  */
 export function allergenFloor(text: string, answer = false): string[] {
-  const t = normaliseIndic(text).toLowerCase().replace(/(?<=[a-z])-(?=[a-z])/g, " ");
+  const t = normaliseIndic(text).slice(0, 600).toLowerCase().replace(/(?<=[a-z])-(?=[a-z])/g, " ").replace(/\s+/g, " ");
   // "egg fried rice", "paneer butter masala" are dishes; "eggs in curry", "soya and shahi paneer" are not.
   const WORD = new RegExp(String.raw`\b(${ALLERGEN_WORDS})\b(?!\s+(?:(?!(?:in|inside|of|from|and|or|&|to)\b)[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`, "g");
   const keep = (found: string[]) => normaliseAllergens(found).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
@@ -1220,33 +1220,64 @@ export function allergenFloor(text: string, answer = false): string[] {
   }
   // Past allergies and someone else's when ordering only for yourself are the detailed reader's call.
   if (/\b(?:used\s+to|grew\s+out|outgrew|as\s+a\s+(?:child|kid|baby)|childhood|was\s+allergic|were\s+allergic|(?:only|just)\s+for\s+me|for\s+myself|not\s+for\s+(?:him|her|them))\b/.test(t)) return [];
-  const CUE = /\b(?:allerg\w*|intoleran\w*|epipen|anaphyla\w*|can'?t\s+(?:have|eat|tolerate)|cannot\s+(?:have|eat|tolerate)|reacts?\s+to|reaction\s+to)\b/;
-  if (!CUE.test(t)) return [];
-  // Clause by clause: a clause that denies or doubts an allergy ("I don't have an allergy to dairy",
-  // "no one has a gluten allergy", "I don't think I'm allergic") adds nothing.
-  const DENIAL = /\b(?:not|no|never|isn'?t|aren'?t|wasn'?t|without|don'?t|doesn'?t|didn'?t|no\s+one|nobody|none\s+of\s+us|neither|nor|if|whether|maybe|might|wish|hope)\b/;
+  // Only the allergy phrase itself counts: the run of allergen words (with separators, notes and filler)
+  // right after "allergic to / allergy to / can't have", or right before "X allergy / X se allergy /
+  // X intolerant". Orders, "eggs are fine" and other clauses are outside the run, so they never count.
+  const SEPFILL = String.raw`(?: |\s?[,&/+;]\s?|\s?[-–—:]\s?|\s?[([][^)\]]{0,40}[)\]]|\b(?:and|or|aur|ya|also|too|some|all|any|kinds?\s+of|the|especially|mainly|mostly|like|plus|bhi|severe(?:ly)?|mild|very|serious|deadly|epipen|anaphylactic|both|items?|products?|foods?)\b)`;
+  const ITEM = String.raw`\b(?:${ALLERGEN_WORDS})\b(?!\s+(?:(?!(?:in|inside|of|from|and|or|&|to)\b)[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`;
+  // After the first item, an item joins the list only if a list ending follows it ("peanuts, dairy and eggs",
+  // "peanuts (severe), also milk"); "peanuts, paneer do pyaza" is an allergy and then an order.
+  const LISTED = String.raw`${ITEM}(?=\s?(?:$|[,;.&/+)\]!?:\-–—]|[([]|\b(?:and|or|aur|ya|too|also|bhi|allerg\w*|intoleran\w*|se|please|pls|severe|mild|both)\b))`;
+  const FORWARD = new RegExp(String.raw`^((?:${SEPFILL})*${ITEM}(?:(?:${SEPFILL})*${LISTED})*)`);
+  const BACKWARD = new RegExp(String.raw`(${ITEM}(?:(?:${SEPFILL})*${ITEM})*)(?:${SEPFILL})*(?:\b(?:se|ki|ka|ke|to|from|ko)\s+)?$`);
+  const FWD_CUE = /\b(?:allergic\s+(?:to|from)|allerg(?:y|ies)\s+(?:to|from|of)|allerg(?:y|ies)\s*(?:[:\-–—=]|(?:is|are|include)\b)|(?:severe|serious)\s*(?:allerg(?:y|ies))?\s*[:\-–—]|intoleran(?:t|ce)\s+(?:to|of)|can'?t\s+(?:have|eat|tolerate)|cannot\s+(?:have|eat|tolerate)|reacts?\s+to|reaction\s+to|epipen\s+for)(?![a-z])/g;
+  const BWD_CUE = /\b(?:allerg(?:y|ies|ic)|intoleran(?:t|ce))\b/g;
+  // A denial or doubt just before the phrase ("I don't have an allergy to", "no one has a … allergy",
+  // "is anyone allergic to") means nothing is stated.
+  const DENIED = /\b(?:not|no|never|isn'?t|aren'?t|wasn'?t|don'?t|doesn'?t|didn'?t|nobody|no\s+one|none\s+of\s+us|anyone|anybody|if|whether|maybe|might|wish|hope)\b[^,.;!?]*$/;
+  const ITEM_G = new RegExp(String.raw`\b(${ALLERGEN_WORDS})\b`, "g");
   const found: string[] = [];
-  // A question ("am I allergic to nuts?", "how do you handle nut allergies?") states nothing.
-  const pieces = t.split(/([.!?;\n]+|\bbut\b|\bhowever\b|\bthough\b)/);
+  const pieces = t.split(/([.!?\n]+|\bbut\b|\bhowever\b|\bthough\b)/);
   const clauses: string[] = [];
   for (let k = 0; k < pieces.length; k += 2) clauses.push(/\?/.test(pieces[k + 1] ?? "") ? "" : pieces[k]);
-  clauses.forEach((c, i) => {
-    // A follow-up clause right after an allergy ("allergic to peanuts (severe). Milk too.") counts if it adds on.
-    const addOn = i > 0 && CUE.test(clauses[i - 1]) && !DENIAL.test(clauses[i - 1]) && /\b(?:too|also|as\s+well|bhi|plus)\b/.test(c);
-    if (!(CUE.test(c) && !DENIAL.test(c)) && !addOn) return;
-    for (const m of c.matchAll(WORD)) {
-      const at = m.index ?? 0;
-      const after = c.slice(at + m[0].length);
-      const before = c.slice(Math.max(0, at - 30), at);
-      if (/^\s*(?:is|are)\s+(?:fine|ok|okay|allowed|alright|chalega)\b/.test(after)) continue;
-      // A dish named before the allergy ("paneer, peanut allergy"): the dish, not an allergen.
-      if (/^(?:paneer|butter|cheese|ghee|curd|dahi|cream|malai|raita|lassi|kheer|kulfi)$/.test(m[1]) && /^\s*,/.test(after) && CUE.test(after)) continue;
-      // Part of a dish named before it ("kadai paneer", "palak paneer", "egg fried rice" handled above).
-      if (new RegExp(String.raw`\b(?:${DISH_AFTER_WORDS}|matar|mutter|kadhai|kadai|palak|shahi|chilli|chili|malai|tawa|achari|handi|methi|rasmalai|gulab|garlic|cheese|butter)\s+$`).test(before)) continue;
-      if (/\b(?:want|order|get(?:\s+me)?|send|add|give\s+me|bhejo|chahiye|craving|with|except|other\s+than|apart\s+from)\s+(?:some\s+|a\s+|an\s+|the\s+|\d+\s+)?$/.test(before) || /\b\d+\s+$/.test(before)) continue;
-      found.push(m[1]);
+  let lastHadAllergy = false;
+  // "egg dishes are fine", "dairy and eggs are ok", "I eat eggs", "ok with dairy", "can have eggs": what is
+  // fine is taken out before reading.
+  const LIST = String.raw`(?:${ALLERGEN_WORDS})(?:\s(?:and|or|&)\s(?:${ALLERGEN_WORDS}))*`;
+  const FINE = new RegExp(String.raw`(?:,\s?)?\b(?:(?:${LIST})\s(?:dishes\s|items\s|products\s)?(?:are|is)\s(?:fine|ok|okay|allowed|alright|chalega|safe)|(?:i\s)?(?:eat|can\s(?:have|eat)|ok\swith|okay\swith|fine\swith|love)\s(?:${LIST}))\b`, "g");
+  for (const c0 of clauses) {
+    const c = c0.replace(FINE, " ; ");
+    let hit = false;
+    for (const m of c.matchAll(FWD_CUE)) {
+      const before = c.slice(0, m.index ?? 0).split(/[,;]/).pop() ?? "";
+      if (DENIED.test(before)) continue;
+      const run = c.slice((m.index ?? 0) + m[0].length).match(FORWARD);
+      if (run) {
+        found.push(...[...run[1].matchAll(ITEM_G)].map((x) => x[1]));
+        hit = true;
+      }
     }
-  });
+    for (const m of c.matchAll(BWD_CUE)) {
+      const prefix = c.slice(0, m.index ?? 0);
+      const run = prefix.match(BACKWARD);
+      if (!run) continue;
+      const before = prefix.slice(0, run.index ?? 0).split(/[,;]/).pop() ?? "";
+      if (DENIED.test(before)) continue;
+      // "paneer, peanut allergy", "kadai paneer (mild), peanut allergy": a dish-like food before a comma is
+      // the order, not part of the allergy.
+      const segs = run[1].split(/[,;]/);
+      const last = segs.pop() ?? "";
+      const earlier = segs.join(",").replace(/\b(?:paneer|butter|cheese|ghee|curd|dahi|cream|malai|raita|lassi|kheer|kulfi)\b/g, " ");
+      found.push(...[...`${earlier},${last}`.matchAll(ITEM_G)].map((x) => x[1]));
+      hit = true;
+    }
+    // "allergic to peanuts (severe). Milk too." / "Also eggs.": a follow-up that only adds allergens.
+    if (!hit && lastHadAllergy) {
+      const add = c.match(new RegExp(String.raw`^\s*(?:also|and|plus)?\s*(${ITEM}(?:(?:${SEPFILL})*${ITEM})*)\s*(?:too|also|as\s+well|bhi)?\s*$`));
+      if (add && /\b(?:also|and|plus|too|as\s+well|bhi)\b/.test(c)) found.push(...[...add[1].matchAll(ITEM_G)].map((x) => x[1]));
+    }
+    lastHadAllergy = hit;
+  }
   return keep(found);
 }
 

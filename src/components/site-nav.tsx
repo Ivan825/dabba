@@ -23,44 +23,45 @@ export async function SiteNav({ active }: { active?: string }) {
         { href: "/app", label: t("genie") },
         { href: "/browse", label: t("browse") },
         { href: "/orders", label: t("orders") },
-        { href: "/meals", label: t("meals") },
+        { href: "/meals", label: t("meals"), from: "xl" as const },
         { href: "/connect", label: t("connect") },
         { href: "/safety", label: t("safety") },
-        { href: "/evals", label: t("evals") },
+        { href: "/evals", label: t("evals"), from: "xl" as const },
         { href: "/docs", label: t("docs") },
-        { href: "/play", label: t("play") },
+        { href: "/play", label: t("play"), from: "2xl" as const },
       ]
     : [
-        { href: "/#how", label: t("how") },
+        { href: "/#how", label: t("how"), from: "xl" as const },
         { href: "/safety", label: t("safety") },
         { href: "/connect", label: t("connect") },
-        { href: "/evals", label: t("evals") },
+        { href: "/evals", label: t("evals"), from: "xl" as const },
         { href: "/docs", label: t("docs") },
-        { href: "/play", label: t("play") },
+        { href: "/play", label: t("play"), from: "2xl" as const },
       ];
   return (
     <header className="sticky top-0 z-40 border-b-[2.5px] border-ink bg-paper/90 backdrop-blur">
-      <nav className="mx-auto flex max-w-[96rem] items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 lg:px-6">
+      <nav className="mx-auto flex max-w-[96rem] items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 xl:px-6">
         <Link href="/" dir="ltr" translate="no" className="mr-1 flex shrink-0 items-center gap-1.5 sm:mr-2 sm:gap-2" title="dabba home">
           <GenieAvatar size={38} />
           <span className="display text-2xl font-extrabold leading-none sm:text-[1.7rem]">
             dabba<span className="text-chilli">.</span>
           </span>
-          <span className={`chip hidden bg-haldi text-[10px] uppercase tracking-wider ${compact ? "xl:inline-flex" : "sm:inline-flex"}`}>Twiggy Genie</span>
+          <span className={`chip hidden bg-haldi text-[10px] uppercase tracking-wider ${compact ? "2xl:inline-flex" : "sm:inline-flex lg:max-[1439px]:hidden"}`}>Twiggy Genie</span>
         </Link>
-        <div className={`hidden min-w-0 items-center lg:flex ${compact ? "gap-0 overflow-x-auto" : "gap-1 xl:gap-2"}`}>
-          {links.map((l) => (
+        <div className={`hidden min-w-0 items-center lg:flex ${compact ? "gap-0 overflow-x-auto" : "gap-0.5 2xl:gap-2"}`}>
+          {links.map((l: { href: string; label: string; from?: "xl" | "2xl" }) => (
             <Link
               key={l.href}
               href={l.href}
-              className={`whitespace-nowrap rounded-full font-bold transition hover:bg-ink hover:text-paper ${compact ? "px-2 py-1 text-[13px]" : "px-3 py-1.5 text-sm"} ${active === l.href ? "bg-ink text-paper" : ""}`}
+              // On narrower laptops the main links come first; the rest are a ⌘K search or the footer away.
+              className={`${l.from === "xl" ? "hidden xl:inline-block" : l.from === "2xl" ? "hidden min-[1360px]:inline-block" : ""} whitespace-nowrap rounded-full font-bold transition hover:bg-ink hover:text-paper ${compact ? "px-2 py-1 text-[13px]" : "px-2 py-1.5 text-sm xl:px-2.5 2xl:px-3"} ${active === l.href ? "bg-ink text-paper" : ""}`}
             >
               {l.label}
             </Link>
           ))}
         </div>
         {/* The controls keep a clear gap from the links, however many links there are. */}
-        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:shrink-0 sm:gap-2.5 lg:border-l-2 lg:border-ink/10 lg:pl-4 xl:gap-3 xl:pl-6">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:shrink-0 sm:gap-2.5 lg:border-l-2 lg:border-ink/10 lg:pl-3 xl:gap-3 2xl:pl-6">
           {waiting.length > 0 && (
             <Link
               href={waiting.length === 1 ? `/approve/${waiting[0].id}` : "/orders#waiting"}
@@ -71,7 +72,7 @@ export async function SiteNav({ active }: { active?: string }) {
               <span className="sr-only sm:not-sr-only">to approve</span>
             </Link>
           )}
-          <DisplaySettings className="hidden sm:block" />
+          <DisplaySettings className="hidden sm:block lg:hidden xl:block" />
           <LanguagePicker />
           <PaletteButton />
           {actor ? (

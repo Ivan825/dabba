@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **`/api/health?model=backup`** checks the backup model provider on its own: whether it is configured, which model, and whether it accepts a request with a tool, the way Genie calls it. No failover, cached 30 minutes, and it never returns the key (3 tests).
 - **The narrated tour, rebuilt: 4:17, 27 scenes** (`public/demo/dabba-demo.mp4`, on the README and the home page). New:
   - a chapter in the real apps: dabba as a custom connector in claude.ai with its order card in the chat, Claude's peanut request refused by the server, and the same card and refusal in ChatGPT;
   - 60/60 red-team attacks stopped on the live site;
@@ -73,6 +74,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **The nav fits at every laptop width.** Adding "Docs" pushed "Play" under the language picker. The main links now always show, and the rest join as width allows: all nine links from 1360 px, the Twiggy Genie badge from 1440 px. Measured in the browser; nothing is clipped from 1024 px up. On phones the scrolling chip row still shows every link.
 - **The live-site check reports a model rate limit as a warning, not a failure.** The run for cfbcb65 went red because Genie's model was briefly rate-limited (HTTP 429), while Genie itself kept answering in code (`src/agent/fallback.ts`). Any other model error still fails the run. All 16 live checks pass.
 - **Twenty-fourth regression hunt (the last logic round).**
   - **Status claims: what is on its way is decided by the main noun of the phrase before it.**

@@ -33,6 +33,34 @@ export const COMPAT_BACKUP = () => ({
 });
 type Provider = { key: string; model: string; baseUrl: string; name: "primary" | "backup" | "own" };
 
+/**
+ * One tiny request straight to the backup provider, with no failover, for the health check: is it
+ * configured, does it accept a request with a tool (Genie always sends tools), and how fast. Never
+ * returns the key.
+ */
+export async function probeBackup(): Promise<{ configured: boolean; model?: string; ok?: boolean; ms?: number; error?: string }> {
+  const b = COMPAT_BACKUP();
+  if (!b.key || !b.model) return { configured: false };
+  const started = Date.now();
+  try {
+    const r = await fetch(`${b.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${b.key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: b.model,
+        messages: [{ role: "system", content: "Reply with the single word: ok" }, { role: "user", content: "ok?" }],
+        tools: [{ type: "function", function: { name: "view_cart", description: "Show the cart.", parameters: { type: "object", properties: {} } } }],
+        max_tokens: 200,
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!r.ok) return { configured: true, model: b.model, ok: false, ms: Date.now() - started, error: `HTTP ${r.status}: ${(await r.text()).replaceAll(b.key, "…").slice(0, 160)}` };
+    return { configured: true, model: b.model, ok: true, ms: Date.now() - started };
+  } catch (e) {
+    return { configured: true, model: b.model, ok: false, ms: Date.now() - started, error: (e as Error).name };
+  }
+}
+
 /** A provider refused or failed; status 0 means it couldn't be reached. Genie treats it like any model outage. */
 export class CompatError extends Error {
   constructor(

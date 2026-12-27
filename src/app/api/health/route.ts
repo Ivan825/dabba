@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { count } from "drizzle-orm";
 import { budgetStatus } from "@/agent/budget";
 import { GENIE_MODEL, compatModelActive, siteSpentTodayCents } from "@/agent/genie";
-import { COMPAT, compatComplete, compatConfigured } from "@/agent/openai-compat";
+import { COMPAT, compatComplete, compatConfigured, probeBackup } from "@/agent/openai-compat";
 import { db, schema } from "@/db";
 import { json } from "@/lib/http";
 
@@ -15,6 +15,11 @@ export async function GET(req: Request) {
   const base = { ok: true, genie: !!process.env.ANTHROPIC_API_KEY || compatConfigured(), version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev" };
   const params = new URL(req.url).searchParams;
   if (params.get("model") === "1") return json({ ...base, ...(await modelProbe()) });
+  // `?model=backup`: the backup provider on its own (kept 30 minutes, like the main probe).
+  if (params.get("model") === "backup") {
+    if (!g.backupProbe || Date.now() - g.backupProbe.at > PROBE_TTL_MS) g.backupProbe = { at: Date.now(), result: await probeBackup() };
+    return json({ ...base, backup: g.backupProbe.result, checked_at: new Date(g.backupProbe.at).toISOString() });
+  }
   if (params.get("deep") !== "1") return json(base);
   const started = Date.now();
   try {
@@ -42,7 +47,7 @@ function dbPlace() {
  * without running up cost.
  */
 const PROBE_TTL_MS = 30 * 60_000;
-const g = globalThis as unknown as { modelProbe?: { at: number; result: { model_ok: boolean; model_ms?: number; model_error?: string } } };
+const g = globalThis as unknown as { modelProbe?: { at: number; result: { model_ok: boolean; model_ms?: number; model_error?: string } }; backupProbe?: { at: number; result: Awaited<ReturnType<typeof probeBackup>> } };
 async function modelProbe() {
   if (!process.env.ANTHROPIC_API_KEY && !compatConfigured()) return { model_ok: false, model_error: "no API key" };
   if (g.modelProbe && Date.now() - g.modelProbe.at < PROBE_TTL_MS) return { ...g.modelProbe.result, cached: true, checked_at: new Date(g.modelProbe.at).toISOString() };

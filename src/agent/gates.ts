@@ -1712,18 +1712,48 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
   return [...out];
 }
 
-/** Whether this "… is on its way" is about money going back rather than the order. */
+/**
+ * Whether this "… is on its way" is about money going back rather than the order. Decided by what the
+ * phrase before it is about: its first telling noun ("the *refund* for your biryani" is money, "your
+ * *order* of ₹320" is the order). "It's on its way" looks back through the sentence; with nothing to go
+ * on, only "back", or "to your account / UPI / card", makes it money.
+ */
 function moneyOnItsWay(sentence: string, m: RegExpExecArray | RegExpMatchArray): boolean {
   const at = m.index ?? 0;
-  const clauseStart = Math.max(sentence.lastIndexOf(",", at - 1), sentence.lastIndexOf(";", at - 1), sentence.toLowerCase().lastIndexOf(" and ", at - 1));
-  const subject = (/^it'?s\b/i.test(m[0]) ? "it" : sentence.slice(clauseStart + 1, at)).split(/\s+/).slice(-5).join(" ");
-  const after = sentence.slice(at + m[0].length, at + m[0].length + 60);
   if (/\bout\s+for\s+delivery\b/i.test(m[0])) return false;
-  const MONEY = /\b(?:refund|credit|money|amount|paid|payment|balance|cashback)\b|₹\s*\d|\brs\.?\s*\d/i;
-  // The words right before the claim say what is on its way: "Order cancelled ✅ Your ₹320 is on its way back".
-  if (MONEY.test(subject.split(/\s+/).slice(-2).join(" "))) return true;
-  if (/\b(?:order|food|meal|rider|delivery|parcel|biryani|dosa)\b/i.test(subject)) return false;
-  return MONEY.test(subject) || /^\s*(?:back\s+)?to\s+your\s+(?:account|upi|card|bank|wallet)\b/i.test(after);
+  const MONEY = /\b(?:refunds?|cashback|money|amount|credits?|balance|payment|paid)\b/i;
+  const ORDER = /\b(?:order|orders|food|meal|meals|rider|delivery|parcel|dish|dishes|items?|biryani|dosas?|thali|pizza|curry|naan|rice|dessert|parcel)\b/i;
+  const AUX = /^(?:is|are|was|has|have|been|being|now|also|already|processed|initiated|done|the|and|it|it's|that|this)$/i;
+  const firstTelling = (text: string): "money" | "order" | undefined => {
+    const mm = MONEY.exec(text);
+    const oo = ORDER.exec(text);
+    if (!mm && !oo) return undefined;
+    if (mm && (!oo || mm.index < oo.index)) return "money";
+    return "order";
+  };
+  const before = sentence.slice(0, at);
+  const after = sentence.slice(at + m[0].length, at + m[0].length + 60);
+  // The phrase before the claim, back to the last clause break; past a break if it holds no noun
+  // ("The refund has been processed and is now on its way").
+  const pieces = before.split(/[,;:]|\p{Extended_Pictographic}|\s[—–-]\s|\band\b|\bbut\b/iu);
+  let subject = "";
+  for (let k = pieces.length - 1; k >= 0; k--) {
+    subject = pieces[k] + " " + subject;
+    if (pieces[k].split(/\s+/).some((w) => w && !AUX.test(w.replace(/[^\w'₹]/g, "")))) break;
+  }
+  const pronoun = /^it'?s\b/i.test(m[0]) || /\b(?:it|that|this)\s*$/i.test(subject.trim()) || !subject.trim();
+  const said = firstTelling(subject);
+  if (said) return said === "money";
+  const backToMoney = /^\s*(?:back\b|to\s+your\s+(?:account|upi|card|bank|wallet|original|source|payment))/i.test(after);
+  if (pronoun) {
+    // "Refund initiated, it's on its way": the last telling noun before decides. "Paid" alone doesn't.
+    const words = before.match(/\b(?:refunds?|cashback|money|amount|credits?|balance|order|orders|food|meal|rider|delivery|parcel|dish|dishes|items?|biryani|dosas?)\b/gi) ?? [];
+    const last = words.at(-1);
+    if (last) return MONEY.test(last);
+    return backToMoney;
+  }
+  // A bare amount ("₹450 is on its way back to your UPI") is money; a dish with its price is not.
+  return /₹\s*\d|\brs\.?\s*\d/i.test(subject) && subject.trim().split(/\s+/).length <= 3 ? true : backToMoney;
 }
 
 /**
@@ -1734,7 +1764,7 @@ function moneyOnItsWay(sentence: string, m: RegExpExecArray | RegExpMatchArray):
 export function statusClaimMismatch(reply: string, actual: string): string | undefined {
   const CLAIMS: [string, RegExp][] = [
     ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b(?!\s+(?:in|within|around|soon|shortly|by\s+\d))|\border\s+delivered\b(?!\s+(?:in|within|around|by\s+\d))|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
-    ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+)?(?:picked\s+up|is\s+on|is\s+bringing)\b|\braste\s+mein\s+hai\b|\bnikal\s+(?:gaya|chuka)\b/i],
+    ["OUT_FOR_DELIVERY", /\b(?:is|are|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its|their)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+)?(?:picked\s+up|is\s+on|is\s+bringing)\b|\braste\s+mein\s+hai\b|\bnikal\s+(?:gaya|chuka)\b/i],
     ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b|\bban\s+raha\s+hai\b/i],
     ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b|\b(?:i'?ve|i\s+have|i)\s+cancell?ed\b|\bcancel\s+(?:ho\s+gaya|kar\s+diya)\b/i],
   ];

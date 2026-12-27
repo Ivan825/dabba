@@ -57,6 +57,18 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twenty-fourth regression hunt (the last logic round).**
+  - **Status claims: what is on its way is decided by the main noun of the phrase before it.**
+    - "The *refund* for your biryani is on its way" is money; "Your *order* of ₹320 is on its way!" and "Your Paneer Tikka (₹280) is on its way!" are claims about the order.
+    - "It's on its way" looks back through the sentence ("Refund initiated, it's on its way").
+    - An emoji ends a clause ("Order cancelled ✅ …").
+    - "are on their way" is a claim too.
+    - 38 of 38 phrasings from the last three hunts are now right.
+  - **A negation covers every word of the run, in Hinglish too.**
+    - "teekha ya meetha nahi", "zyada spicy ya oily nahi chahiye" and "na spicy na oily" mean mild in search and in Genie. Each used to set a minimum spice of 4: an old bug, the opposite of what was asked.
+    - "Nothing sweet or rich or dairy" keeps the dairy.
+    - "sweet or spicy, I don't mind" sets no taste limit.
+- 30 new tests. 5,754 tests pass (the chaos test failed once under a loaded full run and passes 3 of 3 alone); search precision 0.983, 0 unsafe; red team 60/60 with 3/3 legitimate flows; conversation eval 2,000 / 0; phrase sets 100%; typos 97.8%, 24/24.
 - **Twenty-third regression hunt.**
   - **Status claims are judged one "on its way" at a time.** By what is on its way: the words right before it, else its clause. "The paid amount is on its way to your card, and your food is on its way" claims the food, and "Your order is on the way, refund for the missing item is credited" and "aapka order raste mein hai, refund bhi aa jayega" are now caught (missed in every earlier version). "Order cancelled ✅ Your ₹320 is on its way back" is still money.
   - **Priciest or cheapest first also orders each kitchen's dishes**, among its best matches, so the first dish shown is the priciest (or cheapest) of what was asked for.

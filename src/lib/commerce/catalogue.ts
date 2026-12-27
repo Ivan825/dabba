@@ -761,13 +761,37 @@ export function readPriceCap(input: string): { max: number; text: string; correc
  * (", , , ,") and repeated words ("and and and", "eggs eggs eggs") collapsed. Nothing a person means is
  * lost, and no pattern is ever run over a padded input built to make it slow.
  */
+const TASTE = "spicy|spice|teekha|tikha|teekhi|mirchi|masaledar|oily|greasy|heavy|meetha|meethi|sweet|rich|mild|expensive|pricey|costly|fancy|mehenga";
+const negationSpread = new RegExp(String.raw`\b(?:not|no|nothing|na)\s+(?:too\s+|very\s+)?(?:${TASTE})\s+(?:or|ya|na)\s+[^.!?]{0,80}|\b(?:zyada\s+|kuch\s+bhi\s+)?(?:${TASTE})\s+ya\s+(?:${TASTE})\s+(?:nahi|mat|nahin)\b|\b(?:${TASTE})\s+(?:or|ya)\s+(?:${TASTE})\s*,?\s*(?:i\s+don'?t\s+mind|whatever|kuch\s+bhi|anything|either\s+is\s+fine|chalega|doesn'?t\s+matter)\b`, "gi");
+
+/** The negation spread over each word of a short "A or B (or C)" run; indifference ("A or B, I don't mind") dropped. */
+function spreadNegation(t: string): string {
+  const taste = new RegExp(String.raw`^(?:${TASTE})$`, "i");
+  // Indifference: no taste limit at all.
+  if (/(?:i\s+don'?t\s+mind|whatever|kuch\s+bhi|anything|either\s+is\s+fine|chalega|doesn'?t\s+matter)\s*$/i.test(t) && !/^\s*(?:not|no|nothing|na)\b/i.test(t)) return " ";
+  // Hinglish: "zyada teekha ya oily nahi" → "teekha nahi, oily nahi".
+  const hi = /^(?:zyada\s+|kuch\s+bhi\s+)?(\S+)\s+ya\s+(\S+)\s+(nahi|mat|nahin)$/i.exec(t.trim());
+  if (hi) return `${hi[1]} ${hi[3]}, ${hi[2]} ${hi[3]}`;
+  // "na spicy na oily" → "spicy nahi, oily nahi".
+  const na = /^na\s+(\S+)\s+na\s+(\S+)(.*)$/i.exec(t.trim());
+  if (na) return `${na[1]} nahi, ${na[2]} nahi${na[3]}`;
+  // English: "nothing sweet or rich or dairy" → "nothing sweet, nothing rich, nothing dairy". The run
+  // stops at the first word that isn't joined by "or".
+  const m = /^(not|no|nothing)\s+((?:too\s+|very\s+)?\S+)((?:\s+or\s+(?:too\s+|very\s+)?[\p{L}\p{N}-]+)+)(.*)$/iu.exec(t.trim());
+  if (!m || !taste.test(m[2].replace(/^(?:too|very)\s+/i, ""))) return t;
+  const rest = m[3].split(/\s+or\s+/i).filter(Boolean);
+  // A food after the taste words reads as "no dairy", the way the allergy readers know it.
+  return [m[2], ...rest].map((w) => `${taste.test(w.trim().replace(/^(?:too|very)\s+/i, "")) ? m[1] : "no"} ${w.trim()}`).join(", ") + m[4];
+}
+
 export function tidyInput(s: string): string {
   return s
     .slice(0, 20000)
     .replace(/\s+/g, " ")
     .slice(0, 1200)
-    // "Not expensive or spicy", "nothing too oily or spicy": the "not" covers both words.
-    .replace(/\b(not|no|nothing)\s+(too\s+|very\s+)?(spicy|oily|greasy|heavy|expensive|pricey|costly|fancy|sweet|rich)\s+or\s+(too\s+|very\s+)?(spicy|oily|greasy|heavy|expensive|pricey|costly|fancy|sweet|rich)\b/gi, "$1 $2$3, $1 $4$5")
+    // "Not expensive or spicy", "nothing too oily or spicy", "zyada teekha ya oily nahi", "na spicy na oily":
+    // the "not" covers every word, and "sweet or spicy, I don't mind" sets no taste at all.
+    .replace(negationSpread, (t) => spreadNegation(t))
     // "and/or", "aur/ya": one joining word.
     .replace(/\b(?:and|aur)\s*\/\s*(or|ya)\b/gi, "$1")
     // "soy and... peanuts", "allergic to... peanuts": a pause. Anywhere else it ends a thought

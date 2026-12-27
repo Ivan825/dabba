@@ -212,7 +212,12 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
       .replace(/^(?:(?:nothing|none|no\s+allerg(?:y|ies))\s+(?:except|but|other\s+than|apart\s+from)|nothing\s+with|(?:my\s+)?only\s+allergy\s+is|(?:the\s+)?allergy\s+is|except|but(?:\s+also)?|also|plus|and)\s+/, "")
       .replace(/\s+(?:too|also|as\s+well|either)$/, "");
     // "No known allergies", "NKDA", "none known", "not applicable": nothing to avoid.
-    if (/^(?:no\s+known\s+(?:food\s+)?allerg(?:y|ies)|nkda|nka|nkfa|none\s+known|not\s+applicable|no\s+(?:food\s+)?allerg(?:y|ies)|nope|none\s+at\s+all|none,?\s+thanks?|no\s+restrictions?|not\s+sure|unsure|dunno|don'?t\s+know)\.?$/.test(lower)) continue;
+    if (/^(?:no\s+known\s+(?:food\s+)?allerg(?:y|ies)|nkda|nka|nkfa|none\s+known|not\s+applicable|no\s+(?:food\s+)?allerg(?:y|ies)|nope|none\s+at\s+all|none,?\s+thanks?|no\s+restrictions?)\.?$/.test(lower)) continue;
+    // "Not sure", "dunno": unknown is not "none". Keep a marker, so the person is told nothing was checked.
+    if (/^(?:not\s+sure|unsure|dunno|don'?t\s+know|unknown)\.?$/.test(lower)) {
+      out.add("unconfirmed_allergies");
+      continue;
+    }
     // "peanuts, dairy" / "nuts; shellfish" in one value: each part is an allergen. Commas inside brackets
     // ("Tree nuts (cashew, almond)") belong to that part. "Not dairy" names what is fine, not an allergy.
     const split: string[] = [];

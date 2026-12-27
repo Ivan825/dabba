@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
+import { allergenFloor, interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { ALLERGEN_ALIASES, dishViolations, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -137,7 +137,16 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
  */
 const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
 
-export function allergyAnswer(text0: string, lastReply: string | undefined): string[] {
+export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
+  const detailed = allergyAnswerDetailed(text, lastReply);
+  if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return detailed;
+  // A direct allergy question (not "Added X. Anything else I should know?"): an answer made only of
+  // allergen words and filler counts in full, whatever its punctuation ("eggs please", "yes (peanuts, eggs)").
+  const explicit = /\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat)\b/i.test(lastReply);
+  return explicit ? [...new Set([...detailed, ...allergenFloor(text, true)])].sort() : detailed;
+}
+
+function allergyAnswerDetailed(text0: string, lastReply: string | undefined): string[] {
   // "None but peanuts", "no, but peanuts", "nothing but sesame", "none - peanuts", "none.. peanuts actually":
   // the "none" is taken back by what follows it.
   const text = text0.replace(/^\s*(?:none|no|nope|nothing|nah|nahi)\b\s*(?:[,.\-–—]+\s*|\s+)(?:but|except|other\s+than|apart\s+from|only|just|actually)?\s*(?=[a-z])/i, (m) => (/(?:but|except|other|apart|only|just|actually|-|–|—|\.\.)/i.test(m) ? "" : m)).replace(/\s+(?:i\s+guess|i\s+think|actually)\s*[.!]*$/i, "");
@@ -285,7 +294,8 @@ const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:sp
 export function limitsFromMessage(text: string): SessionLimits {
   const { filters } = interpretQuery(text, {});
   const out: SessionLimits = {};
-  const allergens = normaliseAllergens(filters.avoid_allergens ?? []);
+  // The detailed reading joined with the safety floor: a phrasing the reader misses can't lose an allergen.
+  const allergens = [...new Set([...normaliseAllergens(filters.avoid_allergens ?? []), ...allergenFloor(text)])].sort();
   if (allergens.length) out.avoidAllergens = allergens;
   // "under ₹300" in a request is read as a cap on the order total (the stricter reading).
   if (filters.max_price != null) out.maxTotal = filters.max_price;
@@ -1346,7 +1356,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const POS = "first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri";
   // "First and third", "the first two", "options 1 and 3": several picks at once.
   // Not a pick: "not the first and second", "first and second were bad", "the first two days".
-  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:(?:were|was|are|is|looked|looks|seemed|seems|tasted|tastes|sounds|sounded)\s+(?!(?:fine|good|ok|okay|perfect|great|nice|best|right|cool|better|alright|awesome|lovely|tasty|what|the\s+one|it|mine|my|for|perfectly|totally|really\s+good|very\s+good|so\s+good)\b)[a-z]+|sucked|days?|times?|weeks?|orders?|nahi|nahin|mat)\b|^[^.!]*\bbut\b[^.!]*\?/.test(t.slice((m.index ?? 0) + m[0].length)));
+  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:(?:were|was|are|is|looked|looks|seemed|seems|tasted|tastes|sounds|sounded)\s+(?:a\s+bit\s+|kind\s+of\s+|way\s+|really\s+|very\s+|so\s+)?(?:too|bad|terrible|awful|horrible|not|cold|wrong|stale|meh|overpriced|expensive|pricey|costly|disgusting|gross|oily|greasy|soggy|salty|bland|burnt|closed|unavailable|sold|out|over|off|nasty|average|mediocre|dry|raw|undercooked)|sucked|days?|times?|weeks?|orders?|nahi|nahin|mat)\b|^[^.!]*\bbut\b[^.!]*\?/.test(t.slice((m.index ?? 0) + m[0].length)));
   const pair0 = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
   const firstN0 = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
   if (notPick(pair0)) return undefined;
@@ -1360,7 +1370,9 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
   if (m && notPick(m as RegExpMatchArray)) return undefined;
   // "The second one is fine but cheaper?": asking about it, not choosing it.
-  if (/\bbut\b[^.!]*\?\s*$/.test(message)) return undefined;
+  if (/\b(?:is|was|looks|sounds)\s+\w+\s+but\b[^.!]*\?\s*$/i.test(message)) return undefined;
+  // "First one, is it veg?", "is the first one spicy?", "what's in the second one?": a question about it.
+  if (/,\s*(?:is|does|has|will|can|would)\s+it\b[^.!]*\?/i.test(message) || /^\s*(?:is|does|has|what'?s|what\s+is|how)\b[^.!]*\?\s*$/i.test(message)) return undefined;
   if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();
   const found: { at: number; end: number; name: string }[] = [];

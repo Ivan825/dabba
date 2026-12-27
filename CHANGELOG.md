@@ -5,6 +5,15 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A safety floor under the allergy reader** (`allergenFloor`). Five regression hunts tonight showed that each new phrasing rule could lose an allergen in some other phrasing, while the stock evals stayed green. So the detailed reading is now joined with a simple floor:
+  - When a clause plainly states an allergy ("allergic", "allergy", "epipen", "anaphylaxis", "can't have"), every allergen word in it counts, unless:
+    - a dish word follows it ("egg fried rice", "paneer butter masala") or comes before it ("kadai paneer");
+    - it's said to be fine;
+    - it's being ordered ("get me paneer");
+    - the clause denies, doubts or asks ("I'm not allergic", "am I allergic to nuts?", "used to be").
+  - A follow-up clause that adds on ("Milk too.") counts as well.
+  - An answer to an explicit allergy question that is only allergen words and filler ("eggs please", "yes (peanuts, eggs)") counts in full.
+  - No reader rule can now drop an allergen the person plainly stated. The cost is an occasional over-block, which hides a dish and never shows an unsafe one.
 - **Past orders by date over MCP.** `track_order` takes an optional `history: { from, to, limit }` (YYYY-MM-DD, India time) and returns `past_orders`, one line each (date, restaurant, items, total, status). So any assistant can answer "what did I order last Friday?" or reorder by id. There are still 8 tools; the orders resource is unchanged. Bad dates are refused by the schema.
 - **A reply check for dishes that fit no version of the person's rules** (REPLY_UNFIT_OFFER). Code already refused to add such a dish, but the reply could still offer it ("would you like the Chicken Biryani?" to a vegetarian, "try the Peanut Chikki" to someone avoiding peanuts). A note now says it won't be added. Sentences explaining that a dish is ruled out are left alone.
 - **Whole-turn tests for "which dish?" and "the second one"** (`tests/integration/genie-which-dish.test.ts`). A fake model deliberately adds the wrong dish after two were offered. Code refuses a bare "yes" (asks which) and a mismatched "the second one" (names the right dish), and lets the right one through.
@@ -40,6 +49,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Sixth regression hunt (about 10,800 inputs across five revisions). Every regression is fixed, mostly by the floor above:**
+  - "eggs please" and "milk please" answering "Any allergies?" read nothing.
+  - "yes (peanuts, eggs)" was erased.
+  - A note like "(severe)" ended the list before "also milk", "or milk", "/milk" and "Milk too.". So were "milk (mild) allergy" and "soy (mild)".
+  - Structured "not sure" and "dunno" were taken as no allergies; they're now an unconfirmed marker, so the person is told nothing was checked.
+  - Picks: "first one is excellent" and "first one is the best" pick it again, but "first one, is it veg?" and "what's in the second one?" don't. Negative wording is an explicit list again.
+- 53 new tests. 4,960 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Fifth regression hunt (about 12,700 inputs across four revisions).** It also confirmed that joining the two readings of an allergy answer never invents an allergen from an order (1,728 cases). Every regression is fixed:
   - **Notes after a food (safety, and false allergies).** "allergic to milk, eggs (mild) and kaju katli" lost egg and showed Egg Fried Rice. "allergic to soy (slight) and butter chicken" added dairy. "kadai paneer (mild)" (a spice level) became a dairy allergy and hid Kadai Paneer.
     - Inside an allergy sentence, a note only ends the list, so the dish after it stays a dish.

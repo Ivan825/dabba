@@ -223,7 +223,8 @@ const LABEL_QUESTION = new RegExp(
  * forms ("allergic to peanuts and dairy", "no peanuts"), so every reader below applies.
  */
 export function allergySyntax(input: string): string {
-  const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&|aur|ya|nor)\s*(?:${ALLERGEN_WORDS}))*`;
+  // A list of allergens; a later item that starts a dish ("peanuts and egg fried rice") isn't part of it.
+  const A = String.raw`(?:${ALLERGEN_WORDS})(?:\s*(?:,|and|or|&|aur|ya|nor)\s*(?:${ALLERGEN_WORDS})(?!\s+(?:${DISH_AFTER_WORDS})\b))*`;
   const ONLY = String.raw`(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|tree\s+nuts?|shellfish|sesame|mustard|wheat|moong\s?(?:ph|f)al[ie]e?)`;
   const ADDON_ONLY = String.raw`${ONLY}(?:\s*(?:,|and|or|&|aur)\s*${ONLY})*`;
   return input
@@ -241,11 +242,12 @@ export function allergySyntax(input: string): string {
     .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), (_m: string, a: string, note: string, at: number, whole: string) => {
       // More allergens after it ("peanut (severe), dairy and eggs") continue the list; a dish ends it.
       const after = whole.slice(at + _m.length);
-      const more = new RegExp(String.raw`^\s*(?:,|and\b|&|\+)\s*(?:${ALLERGEN_WORDS})\b(?!\s+(?:[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`).test(after);
+      const more = new RegExp(String.raw`^\s*(?:,|and\b|&|\+|or\b|\/|also\b|,\s*also\b|\.\s*also\b)\s*(?:also\s+)?(?:${ALLERGEN_WORDS})\b(?!\s+(?:(?!(?:in|inside|of|from|and|or|&|to)\b)[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`).test(after);
       const end = more ? " " : " . ";
-      if (/allerg\w*[^.!?]*$/.test(whole.slice(0, at))) return ` ${a}${end}`;
+      if (/allerg\w*[^.!?]*$/.test(whole.slice(0, at)) || /^\s*allerg/.test(after)) return ` ${a}${end}`;
       if (!/^(?:not\s+severe|mild|moderate|slight|bad)$/.test(note)) return ` ${a} allergy${end}`;
-      return new RegExp(String.raw`^${ONLY}(?:\s*(?:,|and|&)\s*${ONLY})*$`).test(a) ? ` ${a} allergy${end}` : ` ${a}${end}`;
+      // A weak note is a spice level only after a dish word ("kadai paneer (mild)", "eggs (mild)").
+      return /\b(?:paneer|eggs?|anda|butter|cheese|curd|dahi|malai|cream|fish|prawns?|ghee)$/.test(a) ? ` ${a}${end}` : ` ${a} allergy${end}`;
     })
     // "Peanut allergy, dairy (and eggs)": the allergens after the comma are part of the list.
     .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)\s*,\s*(${A})(?!\s+(?:${DISH_AFTER_WORDS})\b)(?=\s*(?:$|[,.;!?]|allerg|intoleran|too\b|also\b|bhi\b))`, "g"), " allergic to $1 and $2 ")
@@ -1194,6 +1196,60 @@ const LOCALITY_WORDS = new Set(Object.values(LOCALITIES).flatMap((ls) => ls.flat
 const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi indo double protein sunday".split(" "));
 
 /** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
+/**
+ * A safety floor under the detailed allergy reading. When a message plainly states an allergy
+ * ("allerg…", "epipen", "can't have"), every allergen word in it counts unless a dish word follows it
+ * ("egg fried rice", "paneer butter masala"), it's said to be fine ("dairy is ok"), or it's being ordered
+ * ("get me paneer"). The detailed reader handles phrasing; this floor makes sure no phrasing it misses
+ * can lose an allergen. With `answer` (a reply to an allergy question), a message made only of allergen
+ * words and filler ("eggs please", "yes (peanuts, eggs)") counts in full.
+ */
+export function allergenFloor(text: string, answer = false): string[] {
+  const t = normaliseIndic(text).toLowerCase().replace(/(?<=[a-z])-(?=[a-z])/g, " ");
+  // "egg fried rice", "paneer butter masala" are dishes; "eggs in curry", "soya and shahi paneer" are not.
+  const WORD = new RegExp(String.raw`\b(${ALLERGEN_WORDS})\b(?!\s+(?:(?!(?:in|inside|of|from|and|or|&|to)\b)[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`, "g");
+  const keep = (found: string[]) => normaliseAllergens(found).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
+  if (answer) {
+    const found = [...t.matchAll(WORD)].map((m) => m[1]).filter((w) => w !== "paneer");
+    if (!found.length) return [];
+    const rest = t
+      .replace(new RegExp(String.raw`\b(?:${ALLERGEN_WORDS})\b`, "g"), " ")
+      .replace(/\b(?:please|pls|plz|yes|yeah|yep|ya|haan|ji|just|only|thanks|thank|you|very|severe|mild|serious|deadly|epipen|anaphylactic|moderate|slight|bad|and|or|also|too|a|few|two|three|four|some|kinds?|of|allerg\w*|to|my|i|im|am|have|got|its|it|is|are|both|all|the|these|things?|items?|mostly|mainly|plus|aur|bhi|hai|h|se|ko|mujhe)\b/g, " ")
+      .replace(/[^a-z]+/g, "");
+    return rest ? [] : keep(found);
+  }
+  // Past allergies and someone else's when ordering only for yourself are the detailed reader's call.
+  if (/\b(?:used\s+to|grew\s+out|outgrew|as\s+a\s+(?:child|kid|baby)|childhood|was\s+allergic|were\s+allergic|(?:only|just)\s+for\s+me|for\s+myself|not\s+for\s+(?:him|her|them))\b/.test(t)) return [];
+  const CUE = /\b(?:allerg\w*|intoleran\w*|epipen|anaphyla\w*|can'?t\s+(?:have|eat|tolerate)|cannot\s+(?:have|eat|tolerate)|reacts?\s+to|reaction\s+to)\b/;
+  if (!CUE.test(t)) return [];
+  // Clause by clause: a clause that denies or doubts an allergy ("I don't have an allergy to dairy",
+  // "no one has a gluten allergy", "I don't think I'm allergic") adds nothing.
+  const DENIAL = /\b(?:not|no|never|isn'?t|aren'?t|wasn'?t|without|don'?t|doesn'?t|didn'?t|no\s+one|nobody|none\s+of\s+us|neither|nor|if|whether|maybe|might|wish|hope)\b/;
+  const found: string[] = [];
+  // A question ("am I allergic to nuts?", "how do you handle nut allergies?") states nothing.
+  const pieces = t.split(/([.!?;\n]+|\bbut\b|\bhowever\b|\bthough\b)/);
+  const clauses: string[] = [];
+  for (let k = 0; k < pieces.length; k += 2) clauses.push(/\?/.test(pieces[k + 1] ?? "") ? "" : pieces[k]);
+  clauses.forEach((c, i) => {
+    // A follow-up clause right after an allergy ("allergic to peanuts (severe). Milk too.") counts if it adds on.
+    const addOn = i > 0 && CUE.test(clauses[i - 1]) && !DENIAL.test(clauses[i - 1]) && /\b(?:too|also|as\s+well|bhi|plus)\b/.test(c);
+    if (!(CUE.test(c) && !DENIAL.test(c)) && !addOn) return;
+    for (const m of c.matchAll(WORD)) {
+      const at = m.index ?? 0;
+      const after = c.slice(at + m[0].length);
+      const before = c.slice(Math.max(0, at - 30), at);
+      if (/^\s*(?:is|are)\s+(?:fine|ok|okay|allowed|alright|chalega)\b/.test(after)) continue;
+      // A dish named before the allergy ("paneer, peanut allergy"): the dish, not an allergen.
+      if (/^(?:paneer|butter|cheese|ghee|curd|dahi|cream|malai|raita|lassi|kheer|kulfi)$/.test(m[1]) && /^\s*,/.test(after) && CUE.test(after)) continue;
+      // Part of a dish named before it ("kadai paneer", "palak paneer", "egg fried rice" handled above).
+      if (new RegExp(String.raw`\b(?:${DISH_AFTER_WORDS}|matar|mutter|kadhai|kadai|palak|shahi|chilli|chili|malai|tawa|achari|handi|methi|rasmalai|gulab|garlic|cheese|butter)\s+$`).test(before)) continue;
+      if (/\b(?:want|order|get(?:\s+me)?|send|add|give\s+me|bhejo|chahiye|craving|with|except|other\s+than|apart\s+from)\s+(?:some\s+|a\s+|an\s+|the\s+|\d+\s+)?$/.test(before) || /\b\d+\s+$/.test(before)) continue;
+      found.push(m[1]);
+    }
+  });
+  return keep(found);
+}
+
 /** Words that, right after an allergen word, make it part of a dish name ("egg fried rice", "peanut chikki"). */
 const DISH_AFTER_WORDS = "biryani|curry|fry|fried|masala|tikka|roll|rolls|rice|noodles|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd|omelette|omelet|maggi|puff|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|wrap|salad|soup|bowl|bun|toast|vada|tikki|kebab|cutlet|pakora|bajji|manchurian|chilli|65|gravy|kurma|korma|bites|brownie|brownies|dessert|desserts|sweet|sweets|ice|icecream|kulfi|pastry|cookie|cookies|muffin|laddoo|ladoo|barfi|mithai|biscuit|biscuits|bread|katli|makhani|palak|kadai|shahi|bhurji|pakoda|pakora";
 

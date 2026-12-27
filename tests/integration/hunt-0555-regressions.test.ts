@@ -30,7 +30,8 @@ describe("answers", () => {
     ["None but peanuts", ["peanut"]], ["no, but peanuts", ["peanut"]], ["nothing but sesame", ["sesame"]], ["none - peanuts", ["peanut"]], ["none.. peanuts actually", ["peanut"]], ["peanuts I guess", ["peanut"]], ["peanuts please", ["peanut"]],
     ["peanuts, eggs - both severe", ["egg", "peanut"]], ["peanuts - severe, eggs - mild", ["egg", "peanut"]], ["eggs (severe), milk (mild), shellfish", ["dairy", "egg", "shellfish"]], ["dairy (butter ok)", ["dairy"]], ["peanuts, tree nuts (almond, cashew), sesame", ["peanut", "sesame", "tree_nut"]], ["no", []], ["none", []],
   ] as const)("%j answering 'Any allergies?' → %j", (t, want) => expect(turn(t, "Any allergies?")).toEqual([...want]));
-  it.each(["nope", "none at all", "None, thanks", "no food allergies", "no restrictions", "not sure"])("structured '%s' → none", (v) => expect(normaliseAllergens([v])).toEqual([]));
+  it.each(["nope", "none at all", "None, thanks", "no food allergies", "no restrictions"])("structured '%s' → none", (v) => expect(normaliseAllergens([v])).toEqual([]));
+  it("structured 'not sure' is unknown, not none", () => expect(normaliseAllergens(["not sure"])).toEqual(["unconfirmed_allergies"]));
   it("structured 'cashew nuts' is a tree nut only", () => expect(normaliseAllergens(["cashew nuts"])).toEqual(["tree_nut"]));
 });
 

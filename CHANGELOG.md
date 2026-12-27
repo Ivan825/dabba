@@ -49,6 +49,25 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Security: a slow-pattern (ReDoS) path in the allergy floor could hang the server.** The regex runs added in 1b4cb55 had overlapping, nested repeats. A message of " , " repeated 18 times took 15 s, and it was reachable through POST /api/genie. Older readers also had slow paths ("allergic to peanuts and and and … eggs": 4.7 s at 264 characters).
+  - The floor now reads the allergy phrase with a token walk, not regex repetition, so time is linear in the message length.
+  - Every reader first tidies its input (`tidyInput`): at most 600 characters, with spaces, repeated ASCII punctuation and repeated Latin words collapsed. Indic letters and digits are never collapsed.
+  - /api/genie refuses messages over 4,000 characters.
+  - Every adversarial shape from the hunt now reads in under 20 ms, and timing tests guard each shape.
+- **Eighth regression hunt (about 40,000 inputs across seven revisions). Allergen phrasings that were lost now keep every allergen:**
+  - "peanuts is my allergy", "eggs are my allergy", "peanuts = allergy";
+  - "peanuts wala nahi, allergy hai";
+  - "allergic to things like peanuts", "allergic to stuff containing peanuts";
+  - "I can't eat peanuts which is annoying";
+  - "kaju aur doodh se mujhe allergy hai", "moongphali se allergy, doodh bhi";
+  - "severe allergy to peanuts and a mild one to eggs";
+  - "allergic to dairy, eggs, cashews so no biryani".
+- **Orders before an allergy are not allergies** ("order prawns, peanut allergy", "chai with milk, peanut allergy", "add eggs, also peanut allergy"): an earlier comma segment counts only if it's all allergens.
+- **Allergy answers:**
+  - Answers that are taken back aren't read: "Eggs. No allergies though", "peanuts? no, none".
+  - "peanuts so be careful" is read.
+- **Picks said as a question** ("the second one?", "pehla wala de do?", "option 3?") pick again. Questions about an option ("second one is veg right?") still don't.
+- 44 new tests. 5,039 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **The safety floor reads only the allergy phrase.** The seventh regression hunt found that the floor counted any allergen word in an allergy clause, so about 490 of 3,400 allergy-plus-order messages got a false allergy that hid the order. Examples: "mujhe peanut se allergy hai, paneer chahiye" → dairy, "allergic to peanuts, egg dishes are fine" → egg, "tell me the allergens in paneer" → dairy.
   - The floor now reads only the run of allergen words (with separators, notes and filler) right after "allergic to / allergy to / allergies: / can't have / severe:", or right before "X allergy / X se allergy / X intolerant".
   - After a comma, an item joins only if a list ending follows it. So "peanuts, dairy and eggs" is a list, while "peanuts, paneer do pyaza" is an allergy and an order.

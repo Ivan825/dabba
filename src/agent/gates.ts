@@ -5,7 +5,7 @@
 import { clockNow } from "@/lib/clock";
 import { SCRIPT_LANG } from "@/lib/indic-scripts";
 import type { PendingConfirmation, SessionLimits } from "@/db/schema";
-import { allergenFloor, interpretQuery, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
+import { allergenFloor, interpretQuery, tidyInput, NEGATED_SPICE, normaliseAmounts, RECOGNISED_ALLERGENS, SPICE_COMPLAINT, SPICE_REDUCTION, stripSpiceQuestions, NOT_EXTRA_SPICY } from "@/lib/commerce/catalogue";
 import { normaliseIndic, readDozens } from "@/lib/hindi";
 import { ALLERGEN_ALIASES, dishViolations, HIGH_VALUE_THRESHOLD, normaliseAllergens, stricterDiet, type Diet } from "@/lib/safety";
 
@@ -137,21 +137,24 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
  */
 const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
 
-export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
+export function allergyAnswer(text1: string, lastReply: string | undefined): string[] {
+  const text = tidyInput(text1);
   const detailed = allergyAnswerDetailed(text, lastReply);
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return detailed;
   // A direct allergy question (not "Added X. Anything else I should know?"): an answer made only of
   // allergen words and filler counts in full, whatever its punctuation ("eggs please", "yes (peanuts, eggs)").
   const explicit = /\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat)\b/i.test(lastReply);
   // "peanuts. also add egg fried rice", "peanuts - and get me a biryani": the answer comes first; the order after.
-  const lead = text.split(/[.!?;\n]|\s[-–—]\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and)\b/i)[0] ?? "";
-  return explicit ? [...new Set([...detailed, ...allergenFloor(text, true), ...allergenFloor(lead, true)])].sort() : detailed;
+  const lead = text.split(/[.!?;\n]|\s[-–—]\s|\s(?:so|then)\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and)\b/i)[0] ?? "";
+  // "Eggs. No allergies though", "peanuts? no, none": the rest takes the lead back.
+  const takenBack = /\b(?:no\s+allerg\w*|none|nothing|not\s+allergic|i\s+eat|i\s+can\s+eat|just\s+kidding|jk)\b|^\W*(?:no|nope|nah)\b/i.test(text.slice(lead.length));
+  return explicit ? [...new Set([...detailed, ...allergenFloor(text, true), ...(takenBack ? [] : allergenFloor(lead, true))])].sort() : detailed;
 }
 
 function allergyAnswerDetailed(text0: string, lastReply: string | undefined): string[] {
   // "None but peanuts", "no, but peanuts", "nothing but sesame", "none - peanuts", "none.. peanuts actually":
   // the "none" is taken back by what follows it.
-  const text = text0.replace(/^\s*(?:none|no|nope|nothing|nah|nahi)\b\s*(?:[,.\-–—]+\s*|\s+)(?:but|except|other\s+than|apart\s+from|only|just|actually)?\s*(?=[a-z])/i, (m) => (/(?:but|except|other|apart|only|just|actually|-|–|—|\.\.)/i.test(m) ? "" : m)).replace(/\s+(?:i\s+guess|i\s+think|actually)\s*[.!]*$/i, "");
+  const text = text0.replace(/^\s*(?:none|no|nope|nothing|nah|nahi)\b\s*(?:[,.\-–—]+\s*|\s+)(?:but|except|other\s+than|apart\s+from|only|just|actually)?\s*(?=[a-z])/i, (m) => (/(?:but|except|other|apart|only|just|actually|-|–|—|\.)/i.test(m) ? "" : m)).replace(/\s+(?:i\s+guess|i\s+think|actually)\s*[.!]*$/i, "");
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   // "Added Masala Dosa. Anything else I should know?" invites more orders too: a bare "paneer" or "eggs"
   // then is an order. It's an allergy question when the reply is about allergies or rules ("no peanuts").
@@ -293,7 +296,8 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
 const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:spicy|spice)\b|\b([1-5])\s+level\s+(?:spicy|spice)\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspic(?:e|y)\s+([1-5])\s*(?:\/|\s|out\s+of)\s*5\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))|\b(?:spicy|spice|teekha)\b[^.!?]{0,20}\b(?:around|about|level|maybe)\s+([1-5])\b(?!\s*(?:rs|people|min))/;
 
 /** Limits the person stated in this message, read in code before the model sees it. */
-export function limitsFromMessage(text: string): SessionLimits {
+export function limitsFromMessage(text0: string): SessionLimits {
+  const text = tidyInput(text0);
   const { filters } = interpretQuery(text, {});
   const out: SessionLimits = {};
   // The detailed reading joined with the safety floor: a phrasing the reader misses can't lose an allergen.
@@ -1375,7 +1379,9 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   if (/\b(?:is|was|looks|sounds)\s+\w+\s+but\b[^.!]*\?\s*$/i.test(message)) return undefined;
   // "First one, is it veg?", "is the first one spicy?", "what's in the second one?": a question about it.
   // A question with no choosing word ("second one is veg right?", "the second one but cheaper?") asks.
-  if (/\?\s*$/.test(message) && !/\b(?:add|take|give|want|i'?ll|ill|order|send|get|yes|haan|go\s+with)\b/i.test(message) && !/,\s*but\s+(?:less|more|without|no|extra)\b/i.test(message)) return undefined;
+  // A question about it ("second one is veg right?", "the second one but cheaper?") asks; a pick said as a
+  // question ("the second one?", "pehla wala de do?") still picks.
+  if (/\?\s*$/.test(message) && /\b(?:veg|non-?veg|spicy|cheaper|cheap|right|contain|contains|has|have\s+(?:egg|eggs|nuts|dairy|onion|garlic)|what|how|which|why|does|price|cost|costs|available|halal|jain|safe|calories|size|is\s+it|are\s+they|is\s+(?:veg|spicy|good|fresh|big)|but)\b/i.test(message) && !/,\s*but\s+(?:less|more|without|no|extra)\b/i.test(message)) return undefined;
   if (/,\s*(?:is|does|has|will|can|would)\s+it\b[^.!]*\?/i.test(message) || /^\s*(?:is|does|has|what'?s|what\s+is|how)\b[^.!]*\?\s*$/i.test(message)) return undefined;
   if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();

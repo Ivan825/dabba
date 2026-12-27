@@ -14,6 +14,7 @@ export async function POST(req: Request) {
   if (!(await rateLimit(`genie:${actor.id}`, 20, 60_000))) return json({ error: "RATE_LIMITED", message: "Slow down a little." }, { status: 429 });
   const { message, conversation_id, voice, confirms } = (await req.json().catch(() => ({}))) as { message?: string; conversation_id?: string; voice?: boolean; confirms?: string };
   if (!message?.trim()) return json({ error: "INVALID_INPUT", message: "message is required." }, { status: 400 });
+  if (message.length > 4000) return json({ error: "INVALID_INPUT", message: "message is too long (4,000 characters at most)." }, { status: 400 });
 
   const lang = await currentLang(); // read now, while the request is in scope
   const enc = new TextEncoder();

@@ -29,3 +29,7 @@ describe("status estimates and refunds; whole-order lifts", () => {
   it.each(["no budget limit for this order", "price is no issue, it's for my birthday", "no budget limit for my family"])("'%s' lifts the cap", (t) => expect(limitsFromMessage(t).liftTotal).toBe(true));
   it.each(["no budget limit for the dessert", "no budget limit for my mom's dish"])("'%s' doesn't", (t) => expect(limitsFromMessage(t).liftTotal).toBeUndefined());
 });
+
+describe("an answer given as yes + allergen + please", () => {
+  it.each([["haan. moongphali please", ["peanut"]], ["Yes. Peanuts please.", ["peanut"]], ["Yes. Peanuts and eggs, thanks.", ["egg", "peanut"]], ["Peanuts. Eggs too, thanks!", ["egg", "peanut"]]] as const)("%j → %j", (t, want) => expect([...(limitsFromTurn(t, "Any allergies?").avoidAllergens ?? [])].sort()).toEqual([...want]));
+});

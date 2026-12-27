@@ -51,6 +51,13 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Eighteenth regression hunt.** Two of the hunts disagreed on one genuinely ambiguous form ("Peanuts. Prawns please."), so it is now read the safe way: both are avoided.
+  - **Answers that start "I'm allergic to a few things." / "Just one." / "Sadly yes." / "We do."** No longer turn the list that follows into an order. Only a denial or an order/question sentence makes a later bare food an order.
+  - **A sentence of only allergens plus "please / thanks" counts** when no denial came before it: "Peanuts. Eggs please.", "Yes. Eggs please.", "haan. moongphali please". After a denial, "though / but / except / forgot" with "thanks" counts ("No allergies. Eggs though, thanks.").
+  - **A closed list.** "Nothing besides peanuts. prawns please" and "Only peanuts. Eggs please." make the last sentence an order.
+  - **Status.** "Delivered at 7:58" and "delivered by the rider" are claims again; only "in / within / by 8" are estimates. Cash-on-delivery wording is checked; only refunds and credits are skipped.
+  - **Picks.** A correction followed by a positive reason ("actually the second one is better / is cheaper / for me", "the first one wala") moves the pick. A negative fact ("the first one has eggs") doesn't.
+- 32 new tests. 5,577 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8%; red team 60/60 with 3/3 legitimate flows; search precision 0.983, unsafe 0; oracle 0 mismatches.
 - **Seventeenth regression hunt (6 new groups; no hangs across 46 shapes and 195 long multi-sentence fuzz messages).** All fixed:
   - **An order after a non-allergy sentence is an order.** The sentence reading made "No allergies, thanks. Prawns please.", "Not that I know of. Prawns please." and "Ok. Prawns please." into shellfish allergies.
     - A later sentence now counts if it says "allergy". Otherwise it counts only with no order words (please, thanks, a question), and either it marks an exception or no earlier sentence was a non-allergy one ("Yes" doesn't count as one).

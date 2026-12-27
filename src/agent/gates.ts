@@ -149,7 +149,7 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
   if (new RegExp(String.raw`^\s*(?:no\s+)?${CLOSING}\b`, "i").test(text1) && /\b(?:please|pls|plz|thanks|thank|add|get|send|order|want)\b|\b\d+\s+[a-z]/i.test(text1) && !/\b(?:but|except|allerg\w*|wait|oh|also|too|as\s+well|actually|forgot|just|only|though|tho)\b/i.test(text1)) return [];
   const variants = new Set([text1]);
   // "nothing besides peanuts", "none but peanuts": the list after it.
-  variants.add(text1.replace(/^\s*(?:nothing|none|no(?:\s+allerg\w*)?)\s*,?\s*(?:besides|but|except|apart\s+from|other\s+than)\s+/i, ""));
+  variants.add(text1.replace(/^\s*(?:nothing|none|no(?:\s+allerg\w*)?)\s*,?\s*(?:besides|but|except|apart\s+from|other\s+than)\s+/i, "only "));
   if (new RegExp(String.raw`\b${CLOSING}\b`, "i").test(text1)) {
     variants.add(text1.replace(new RegExp(String.raw`[,\s-]*\b${CLOSING}\b.*$`, "i"), ""));
     // "nothing else but eggs" leads in; "that's it, prawns please" ends the answer and orders.
@@ -171,15 +171,25 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
     // non-allergy one ("Yes. Peanuts." counts; "No allergies, thanks. Prawns please." is an order).
     const isAllergenWord = (w: string) => normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
     let sawNonAllergy = false;
+    // "Nothing besides peanuts." / "Only peanuts.": the list is closed, so a later "prawns please" orders.
+    let closed = false;
     sentences.slice(0, 8).forEach((sent, i) => {
       const words = sent.toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/).filter(Boolean);
       const hasAllergen = words.some(isAllergenWord);
       const orderish = /\b(?:please|pls|plz|thanks|thank|thx|want|add|get|send|order|give)\b|\?/i.test(sent);
       const cue = /\b(?:allerg\w*|intoleran\w*)\b/i.test(sent);
       const marker = /\b(?:though|tho|but|except|besides|apart|just|only|oh|actually|wait|forgot|also|too)\b/i.test(sent);
-      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)))) all.push(...allergyAnswerOnce(sent, lastReply));
+      const exception = /\b(?:though|tho|but|except|besides|apart|forgot)\b/i.test(sent);
+      // Only allergens and polite filler ("Eggs please", "Eggs too, thanks", "Eggs though, thanks").
+      const onlyAllergens = hasAllergen && words.every((w) => isAllergenWord(w) || /^(?:please|pls|plz|thanks|thank|you|thx|also|too|just|only|and|or|n|though|tho|i|forgot|oh|yes|yeah|haan|ji|severe|mild|very)$/.test(w));
+      if (i > 0 && (cue || (!orderish && (marker || !sawNonAllergy)) || (onlyAllergens && (!sawNonAllergy || exception) && !(closed && orderish)))) all.push(...allergyAnswerOnce(sent, lastReply));
+      if (hasAllergen && /\b(?:besides|only|just|nothing\s+(?:else|more)|that'?s\s+(?:it|all)|except)\b/i.test(sent)) closed = true;
       if (i === 0) all.push(...allergyAnswerOnce(sent, lastReply));
-      if (!hasAllergen && !/^(?:yes|yeah|yep|ya|haan|ji|sure|ok(?:ay)?)\W*$/i.test(sent)) sawNonAllergy = true;
+      // What makes a later bare food an order: a denial ("No allergies", "Not that I know of", "All good",
+      // "Ok"), or a sentence that orders or asks. "I'm allergic to a few things." / "Just one." / "Sadly yes."
+      // are the start of an answer.
+      const denial = /^(?:no|nope|nah|none|nothing|not\s+really|nothing\s+serious|not\s+that\s+i\s+know|i\s+don'?t\s+(?:have|think)|all\s+good|ok(?:ay)?|just\s+checking|no\s+(?:food\s+)?(?:allerg\w*|restrictions?|issues?))\b/i.test(sent) && !hasAllergen;
+      if (denial || (orderish && !hasAllergen)) sawNonAllergy = true;
     });
   }
   return [...new Set(all)].sort();
@@ -1534,7 +1544,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   // "The first one, oh wait, the second" / "the second... no the first": the position after the correction.
   if (m && !/\?\s*$/.test(message) && new RegExp(String.raw`\b(?:oh\s+wait|no\s+wait|wait|actually|i\s+mean|scratch\s+that|sorry|or\s+rather|nah|oops|my\s+bad|change\s+(?:that|it)\s+to|make\s+it|no\s+no|no,?\s+(?:the\s+)?(?:${POS})\b)`).test(t.slice((m.index ?? 0) + m[0].length))) {
     const tail = t.slice((m.index ?? 0) + m[0].length);
-    const later = [...tail.matchAll(new RegExp(String.raw`\b(?:the\s+)?(${POS})\b(?=\s*(?:one|wala|wali)?\s*(?:$|[.!,;]|please|pls|instead|then|dish|option))`, "g"))].filter((x) => !/\b(?:not|except|but\s+not|nahi)\s+$/.test(tail.slice(0, x.index))).pop();
+    const later = [...tail.matchAll(new RegExp(String.raw`\b(?:the\s+)?(${POS})\b(?=\s*(?:one\s+)?(?:wala|wali)?\s*(?:$|[.!,;]|please|pls|thanks|instead|then|dish|option|obviously|for\s+me|(?:is|sounds|looks|seems|feels)\s+(?:better|fine|good|nice|great|perfect|cheaper|tastier|healthier|more\s+\w+|lighter|bigger)))`, "g"))].filter((x) => !/\b(?:not|except|but\s+not|nahi)\s+$/.test(tail.slice(0, x.index))).pop();
     if (later) {
       const reply0 = lastReply.toLowerCase();
       const found0 = [...new Set(dishNames.map((n) => n.replace(/\s*\([^)]*\)\s*/g, " ").trim()))]
@@ -1695,7 +1705,7 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
  */
 export function statusClaimMismatch(reply: string, actual: string): string | undefined {
   const CLAIMS: [string, RegExp][] = [
-    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b(?!\s+(?:in|by|within|at|around|soon|shortly))|\border\s+delivered\b(?!\s+(?:in|by|within|at|around))|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
+    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b(?!\s+(?:in|within|around|soon|shortly|by\s+\d))|\border\s+delivered\b(?!\s+(?:in|within|around|by\s+\d))|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
     ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+)?(?:picked\s+up|is\s+on|is\s+bringing)\b|\braste\s+mein\s+hai\b|\bnikal\s+(?:gaya|chuka)\b/i],
     ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b|\bban\s+raha\s+hai\b/i],
     ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b|\b(?:i'?ve|i\s+have|i)\s+cancell?ed\b|\bcancel\s+(?:ho\s+gaya|kar\s+diya)\b/i],
@@ -1709,7 +1719,7 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
-      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|money|amount|credit)\b/i.test(sentence)) continue;
+      if (status === "OUT_FOR_DELIVERY" && /\b(?:refund|credit)\b/i.test(sentence)) continue;
       // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
       if (/\b(?:once|when|after|until|will|would|should|soon|not\s+(?:yet|been|sure)|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|whether)\b|\b(?:can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(?:confirm|check|say|tell|see|verify)\b|^\W*(?:could|can|would|will)\s+you\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
       return status;

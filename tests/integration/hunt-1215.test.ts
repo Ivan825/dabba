@@ -6,7 +6,9 @@ const turn = (t: string, q = "Any allergies?") => [...(limitsFromTurn(t, q).avoi
 
 describe("an order sentence after a non-allergy sentence is an order", () => {
   it.each(["No allergies, thanks. Prawns please.", "No allergies at all. Prawns please.", "Not that I know of. Prawns please.", "Nope, none. Prawns please.", "I don't have any allergies. Prawns please.", "All good. Prawns please.", "Ok. Prawns please.", "Just checking. Prawns?", "No. Just prawns please.", "No allergies. Oh and prawns please."])("%j → nothing", (t) => expect(turn(t)).toEqual([]));
-  it.each([["Peanuts. Prawns please.", ["peanut"]], ["nothing besides peanuts. prawns please", ["peanut"]]] as const)("%j → %j (the order isn't an allergy)", (t, want) => expect(turn(t)).toEqual([...want]));
+  it("'nothing besides peanuts. prawns please' → peanut (the list was closed)", () => expect(turn("nothing besides peanuts. prawns please")).toEqual(["peanut"]));
+  // Ambiguous ("Peanuts. Eggs please." is two allergies to some, an allergy and an order to others): read safe.
+  it("'Peanuts. Prawns please.' keeps both (ambiguous, read the safe way)", () => expect(turn("Peanuts. Prawns please.")).toEqual(["peanut", "shellfish"]));
 });
 
 describe("allergies in multi-sentence answers are kept", () => {

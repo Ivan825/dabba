@@ -137,7 +137,25 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
  */
 const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
 
+const CLOSING = String.raw`(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)`;
+
+/**
+ * An answer to the allergy question, read every way it can be read: a closing phrase that ends the list
+ * ("eggs that's it, 2 dosas") or only drops out ("yes that's all, peanuts"), an ellipsis as a pause or a
+ * stop. Allergens from any reading count.
+ */
 export function allergyAnswer(text1: string, lastReply: string | undefined): string[] {
+  const variants = new Set([text1]);
+  if (new RegExp(String.raw`\b${CLOSING}\b`, "i").test(text1)) {
+    variants.add(text1.replace(new RegExp(String.raw`[,\s-]*\b${CLOSING}\b.*$`, "i"), ""));
+    variants.add(text1.replace(new RegExp(String.raw`^\s*(?:no\s+)?${CLOSING}\s*,?\s*(?:but|except|other\s+than|just|only)?\s*`, "i"), ""));
+  }
+  if (/\.{2,}|…/.test(text1)) variants.add(ellipsisAsList(text1));
+  const all = [...variants].filter((v) => v.trim()).flatMap((v) => allergyAnswerOnce(v, lastReply));
+  return [...new Set(all)].sort();
+}
+
+function allergyAnswerOnce(text1: string, lastReply: string | undefined): string[] {
   // Closing phrases ("that's it", "nothing more") go before any reading, so "eggs that's it, and 2 dosas"
   // leads with "eggs".
   const text = tidyInput(text1).replace(/\b(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b(?:\s+i\s+know\s+of)?/gi, ", ").replace(/^[\s,]+/, "").replace(/(?:\s*,){2,}/g, ",");
@@ -307,6 +325,22 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
 const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:spicy|spice)\b|\b([1-5])\s+level\s+(?:spicy|spice)\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspic(?:e|y)\s+([1-5])\s*(?:\/|\s|out\s+of)\s*5\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))|\b(?:spicy|spice|teekha)\b[^.!?]{0,20}\b(?:around|about|level|maybe)\s+([1-5])\b(?!\s*(?:rs|people|min))/;
 
 /** Limits the person stated in this message, read in code before the model sees it. */
+/**
+ * "peanuts... milk n eggs", "peanuts... eggs - severe", "peanuts... milk btw", "peanuts... allergy": a part
+ * after an ellipsis made only of allergens and filler continues the list. Anything else ("... chicken",
+ * "... eggs ok", "... paneer please") ends the thought.
+ */
+export function ellipsisAsList(text: string): string {
+  const parts = text.split(/\s*(?:\.{2,}|…)\s*/);
+  const listy = (p: string) => {
+    const ws = p.toLowerCase().replace(/[(),&+/\-:]+/g, " ").split(/\s+/).filter(Boolean);
+    // A dish-like food ("paneer please") is an order unless "allergy" is said with it.
+    if (ws.some((w) => /^(?:paneer|butter|cheese|curd|dahi|ghee|cream|malai|raita|lassi)$/.test(w)) && !ws.some((w) => /^allerg/.test(w))) return false;
+    return ws.length > 0 && ws.length <= 8 && ws.every((w, i) => /^(?:and|or|n|ya|aur|nor|plus|btw|etc|though|tho|pls|please|thanks|severe|severely|badly|mild|very|whites?|yolks?|flour|powder|in|any|form|too|also|bhi|allerg\w*|intoleran\w*|hoon|hai|se|mujhe|both|all|kinds?|of)$/.test(w) || normaliseAllergens([w]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a)) || (i > 0 && normaliseAllergens([`${ws[i - 1]} ${w}`]).some((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a))));
+  };
+  return parts.reduce((acc, p, i) => (i === 0 ? p : `${acc}${listy(p) ? ", " : ". "}${p}`), "");
+}
+
 // The same message is read several times per turn; results are kept for the last few messages.
 const limitsMemo = new Map<string, SessionLimits>();
 
@@ -316,6 +350,12 @@ export function limitsFromMessage(text0: string): SessionLimits {
   const hit = limitsMemo.get(key);
   if (hit) return structuredClone(hit);
   const out = limitsFromMessageUncached(text0.slice(0, 4000));
+  // Where a message can be read two ways ("peanuts... dairy": a pause or a full stop), allergens from every
+  // reading count. A missed allergy costs more than a hidden dish.
+  if (/\.{2,}|…/.test(text0)) {
+    const more = limitsFromMessageUncached(ellipsisAsList(text0.slice(0, 4000))).avoidAllergens ?? [];
+    if (more.length) out.avoidAllergens = [...new Set([...(out.avoidAllergens ?? []), ...more])].sort();
+  }
   limitsMemo.set(key, structuredClone(out));
   if (limitsMemo.size > 64) limitsMemo.delete(limitsMemo.keys().next().value as string);
   return out;
@@ -355,7 +395,7 @@ function limitsFromMessageUncached(text0: string): SessionLimits {
       if (before.people != null && l.people != null) o.people = before.people;
     }
     // "No budget limit for the dessert": a lift for one dish doesn't lift the whole order's cap.
-    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:the\s+whole(?:\s+order)?|the\s+(?:entire\s+)?order|my\s+order|the\s+full\s+order|everything|all\s+of\s+it|the\s+party)\s*(?:$|[.!,;])/i.test(p)) {
+    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:the\s+)?(?:whole|entire|full)\s+(?:order|meal|family|group|thing|lot)\b(?!'s)|\bfor\s+(?:my|the)\s+order\b(?!'s)|\bfor\s+(?:everything|all\s+of\s+it|the\s+party)\b(?!'s)/i.test(p)) {
       delete o.liftTotal;
       o.maxTotal = before.maxTotal;
     }
@@ -1450,6 +1490,19 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   );
   const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
   if (m && notPick(m as RegExpMatchArray)) return undefined;
+  // "The first one, oh wait, the second" / "the second... no the first": the position after the correction.
+  if (m && /\b(?:wait|no|actually|sorry|i\s+mean|rather|scratch\s+that)\b/.test(t.slice((m.index ?? 0) + m[0].length))) {
+    const later = [...t.slice((m.index ?? 0) + m[0].length).matchAll(new RegExp(String.raw`\b(?:the\s+)?(${POS})\b`, "g"))].pop();
+    if (later) {
+      const reply0 = lastReply.toLowerCase();
+      const found0 = [...new Set(dishNames.map((n) => n.replace(/\s*\([^)]*\)\s*/g, " ").trim()))]
+        .map((name) => ({ name, at: reply0.search(new RegExp(`\\b${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`)) }))
+        .filter((f) => f.at >= 0)
+        .sort((a, b) => a.at - b.at);
+      const k = later[1] === "last" || later[1] === "aakhri" ? found0.length - 1 : POSITION[later[1]];
+      if (k != null && k < found0.length && found0.length >= 2) return { position: later[0].trim(), name: found0[k].name, names: [found0[k].name] };
+    }
+  }
   // "The second one is fine but cheaper?": asking about it, not choosing it.
   if (/\b(?:is|was|looks|sounds)\s+\w+\s+but\b[^.!]*\?\s*$/i.test(message)) return undefined;
   // "First one, is it veg?", "is the first one spicy?", "what's in the second one?": a question about it.
@@ -1610,12 +1663,12 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
   for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+/)) {
     const sentence = sentence0.replace(/[’‘]/g, "'");
     // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
-    if (/\b(?:previous|earlier|last|old|older|prior|other|another|first|second)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b|\blast\s+(?:week|time)\b/i.test(sentence)) continue;
+    if (/\b(?:previous|earlier|last|first|old|older|prior|other|another)[\s-]+(?:[\w-]+\s+){0,2}(?:order|one|restaurant)\b|\byesterday\b/i.test(sentence)) continue;
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;
       // Hedges and negations before the claim ("once it's out for delivery", "it hasn't been delivered", "nothing has been delivered yet").
-      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might|can'?t|cannot|unable|confirm|check)\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
+      if (/\b(?:once|when|after|until|will|would|should|soon|expected|not|isn'?t|hasn'?t|haven'?t|if|before|nothing|yet|may|might)\b|\b(?:can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(?:confirm|check|say|tell|see|verify)\b/i.test(sentence.slice(0, m.index)) || /\b(?:yet)\b/i.test(sentence.slice(m.index))) continue;
       return status;
     }
   }

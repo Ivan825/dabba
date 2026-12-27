@@ -210,7 +210,12 @@ export function normaliseAllergens(input: readonly string[] | undefined | null):
       // Framing around the food: "None, but peanuts", "nothing except peanuts", "only allergy is peanuts",
       // "peanuts, dairy too", "nothing with nuts".
       .replace(/^(?:(?:nothing|none|no\s+allerg(?:y|ies))\s+(?:except|but|other\s+than|apart\s+from)|nothing\s+with|(?:my\s+)?only\s+allergy\s+is|(?:the\s+)?allergy\s+is|except|but(?:\s+also)?|also|plus|and)\s+/, "")
-      .replace(/\s+(?:too|also|as\s+well|either)$/, "");
+      .replace(/\s+(?:too|also|as\s+well|either)$/, "")
+      // "eggs nothing more", "eggs that's it", "peanuts oh and milk", "neither milk nor eggs"
+      .replace(/\s*,?\s*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other)|that'?s\s+(?:it|all))\.?$/, "")
+      .replace(/\b(?:oh|wait|umm?|hmm)\b/g, " ")
+      .replace(/^neither\s+/, "")
+      .replace(/\s+nor\s+/g, ", ");
     // "No known allergies", "NKDA", "none known", "not applicable": nothing to avoid.
     if (/^(?:no\s+known\s+(?:food\s+)?allerg(?:y|ies)|nkda|nka|nkfa|none\s+known|not\s+applicable|no\s+(?:food\s+)?allerg(?:y|ies)|nope|none\s+at\s+all|none,?\s+thanks?|no\s+restrictions?)\.?$/.test(lower)) continue;
     // "Not sure", "dunno": unknown is not "none". Keep a marker, so the person is told nothing was checked.

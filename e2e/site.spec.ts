@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-const PUBLIC = ["/", "/safety", "/evals", "/connect", "/privacy", "/login", "/signup", "/verify", "/play", "/offline", "/embed/R008"];
+const PUBLIC = ["/", "/safety", "/evals", "/docs", "/connect", "/privacy", "/login", "/signup", "/verify", "/play", "/offline", "/embed/R008"];
 const SIGNED_IN = ["/app", "/browse", "/orders", "/meals", "/profile", "/tools", "/checkout", "/help", "/browse/R008"];
 
 /** Console errors on the page, ignoring the browser's own noise we don't control. */

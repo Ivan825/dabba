@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
  * paint, layout shift and main-thread blocking, for the pages a judge opens first. A budget, so a
  * heavy change fails CI instead of shipping.
  */
-const PAGES = ["/", "/safety", "/connect", "/login", "/evals"];
+const PAGES = ["/", "/safety", "/connect", "/login", "/evals", "/docs"];
 test.describe("vitals", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "CDP throttling is Chromium-only");
   // Speed is measured on a production deployment; a local dev server compiles on demand.

@@ -41,7 +41,7 @@ export const ENGLISH_NAME: Record<Lang, string> = {
 };
 
 const en = {
-  genie: "Genie", browse: "Browse", orders: "Orders", meals: "Meals ahead", connect: "Connect AI", safety: "Safety", evals: "Evals", play: "Play",
+  genie: "Genie", browse: "Browse", orders: "Orders", meals: "Meals ahead", connect: "Connect AI", safety: "Safety", evals: "Evals", docs: "Docs", play: "Play",
   how: "How it works", signIn: "Sign in", signOut: "Sign out", getStarted: "Get started", search: "Search", language: "Language",
   greet: "Kya khaoge, {name}?",
   intro: "Tell me what you're craving, your limits, and how fast. I'll only show you dishes that fit your diet and allergies, and I won't order without your yes.",

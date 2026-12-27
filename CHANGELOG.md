@@ -5,6 +5,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Developer docs on the website** ([`/docs`](https://dabba-lake.vercel.app/docs), linked from the nav and footer). Covers:
+  - a quickstart for Claude, ChatGPT, Claude Code and other clients, with a copyable MCP URL;
+  - OAuth 2.1 and its discovery endpoints;
+  - the ordering flow, with real request and response examples;
+  - rules the server enforces, every error code with what to do next, order statuses, the in-chat card, and how to run it yourself.
+
+  The tool reference is read from the MCP server an assistant actually talks to, and a test checks that every error code has an entry, so the page can't drift from the code. Every tool argument now has a description, which assistants see too. Passes the phone, tablet, desktop and dark-mode accessibility checks.
+- **README: a "For judges" table** mapping each rubric row to what dabba does and where to look. The test count now reads 5,700+ everywhere (it said 1,616 in one place and 4,000+ in another), and there are links to the developer docs.
 - **Genie's chat copes with a dropped connection.** Offline, pressing Send sends nothing and keeps the words in the box ("You're offline, so nothing was sent…"), instead of a raw "Failed to fetch" and a lost message. A connection that drops mid-reply says plainly that anything shown above already happened and nothing else ran, and puts the message back in the box. Going offline or back online is noted in the chat. Checked in the browser with the network flagged offline; 12 tests (`src/lib/connection.ts`). A reload already brings the chat back from the server (`?c=`).
 - **Priciest first.** `search_restaurants` takes `sort: "price_desc"`, and free text like "the most expensive biryani", "costliest", "something fancy to splurge on" or "sabse mehenga" sets it, ranked by the price of each restaurant's best-matching dish. "Nothing expensive", "not too pricey" and "zyada mehenga nahi" now mean cheapest first instead of being searched as words (9 tests). Search eval precision 0.983, 0 unsafe; red team 60/60.
 - **`get_menu` takes a restaurant's name as well as its id.** An assistant that passes the name it saw in a reply ("Tadka Cafe 73", any case or punctuation) gets that menu instead of an input error, and so does the name without its number when exactly one in the person's city has it. Two candidates are listed back with their ids, never guessed (`resolveRestaurant`, 9 tests).

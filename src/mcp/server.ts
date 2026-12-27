@@ -168,17 +168,17 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         cuisine: z.string().max(40).optional().describe("Cuisine, e.g. North Indian, South Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts."),
         city: z.string().max(40).optional().describe("Defaults to the city of the person's delivery address."),
         diet: z.enum(DIETS).optional().describe("Request a stricter diet than the profile for this search. A looser one is ignored."),
-        veg_only: bool().optional(),
+        veg_only: bool().optional().describe("Only vegetarian dishes, for this search."),
         avoid_allergens: allergenList.optional().describe("Extra allergens to avoid, on top of the profile. They also apply to the cart until this order is placed."),
         max_price: num().int().positive().max(10000).optional().describe("Maximum price of one dish, in rupees."),
-        max_eta_minutes: num().int().positive().max(180).optional(),
+        max_eta_minutes: num().int().positive().max(180).optional().describe("Latest acceptable delivery time in minutes, e.g. 30 for \"in half an hour\"."),
         min_spice: num().int().min(1).max(5).optional().describe('1 mild … 5 very hot. "Spicy" ≈ min_spice 4.'),
         max_spice: num().int().min(1).max(5).optional().describe('"Less spicy" ≈ max_spice below the current dish.'),
-        min_rating: num().min(0).max(5).optional(),
+        min_rating: num().min(0).max(5).optional().describe("Lowest restaurant rating to include, 0 to 5."),
         include_closed: bool().optional().describe("Include closed restaurants (they still cannot take orders)."),
         for_member: forMember,
-        sort: z.enum(["relevance", "rating", "eta", "price", "price_desc"]).optional(),
-        limit: num().int().min(1).max(20).optional(),
+        sort: z.enum(["relevance", "rating", "eta", "price", "price_desc"]).optional().describe("Order of results: best match (default), highest rated, fastest, cheapest first or priciest first."),
+        limit: num().int().min(1).max(20).optional().describe("How many restaurants to return, 1 to 20."),
       }),
       outputSchema: out.searchOutput,
       // Not read-only: allergens and a stricter diet stated here also bind the cart (rememberSearchLimits).
@@ -200,7 +200,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         "The dishes at one restaurant that are safe for this person, with price, spice level, allergens and delivery ETA. `hidden_unsafe_count` says how many were left out; pass show_unsafe to see them with the reason (they still cannot be ordered).",
       inputSchema: strictArgs({
         restaurant_id: z.string().min(1).max(80).describe('Restaurant id from search_restaurants, e.g. "R001". The exact restaurant name also works.'),
-        show_unsafe: bool().optional(),
+        show_unsafe: bool().optional().describe("Also list the dishes hidden by the person's rules, each with the reason. They still can't be ordered."),
         avoid_allergens: allergenList.optional(),
         for_member: forMember,
       }),
@@ -226,7 +226,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       inputSchema: strictArgs({
         dish_id: z.string().min(1).max(10).describe('Dish id, e.g. "D0001".'),
         quantity: num().int().min(0).max(20).optional().describe("Defaults to 1."),
-        mode: z.enum(["add", "set"]).optional(),
+        mode: z.enum(["add", "set"]).optional().describe("\"add\" (default) adds the quantity to what is in the cart; \"set\" makes the line exactly that quantity, and 0 removes it."),
         replace_cart: bool().optional().describe("Start a new cart if the current one is from another restaurant. Ask the person first."),
         avoid_allergens: allergenList.optional(),
         max_total: num().int().positive().max(100000).optional().describe("Hard cap on this order's total, in rupees."),
@@ -352,7 +352,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       description:
         "Status (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED), timeline and minutes remaining. Defaults to the latest order. Pass history (dates in India time, YYYY-MM-DD) to also get past orders in that range as past_orders: \"what did I order last Friday\", \"my orders this week\".",
       inputSchema: strictArgs({
-        order_id: z.string().max(40).optional(),
+        order_id: z.string().max(40).optional().describe("Defaults to the latest order."),
         history: z
           .object({
             from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -360,7 +360,8 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
             limit: z.number().int().min(1).max(20).optional(),
           })
           .strict()
-          .optional(),
+          .optional()
+          .describe("Past orders in a date range (India time, YYYY-MM-DD), returned as past_orders."),
       }),
       outputSchema: out.orderOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -382,7 +383,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
       description: "Cancel an order while it is PLACED or ACCEPTED. Once the kitchen is preparing it, it can no longer be cancelled. Confirm with the person first.",
       inputSchema: strictArgs({
         order_id: z.string().max(40).optional().describe("Defaults to the latest order."),
-        reason: z.string().max(200).optional(),
+        reason: z.string().max(200).optional().describe("Why the person is cancelling, in their words (optional)."),
       }),
       outputSchema: out.orderOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },

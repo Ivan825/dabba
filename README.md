@@ -20,6 +20,8 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
 
 <p align="center">
   <a href="https://dabba-lake.vercel.app"><b>Live app</b></a> ·
+  <a href="https://dabba-lake.vercel.app/docs"><b>Developer docs</b></a> ·
+  <a href="#for-judges-where-each-score-is-earned">For judges</a> ·
   <a href="#connect-an-ai-assistant">Connect an AI</a> ·
   <a href="#run-it-locally">Run locally</a> ·
   <a href="#test-logins-and-tokens">Test logins</a> ·
@@ -48,8 +50,21 @@ Mumbai's dabbawalas famously almost never deliver the wrong tiffin. dabba brings
    - an oracle that recomputes 4,412 tool answers;
    - 3,000 random conversations checked after every message;
    - a held-out phrase set scored once before any fix;
-   - a 60-attack red team;
-   - 4,000+ tests.
+   - a 60-attack red team, re-run against the live site;
+   - 5,700+ tests in CI on every push.
+
+## For judges: where each score is earned
+
+| Rubric row | What dabba does | Look here |
+|---|---|---|
+| **Auth & data model** | OAuth 2.1 with PKCE S256, dynamic client registration and client metadata documents; a consent page; a separate leash per assistant (per-order and daily spend, hours, cuisines); revocable tokens. Postgres with Drizzle migrations. | [`/docs#auth`](https://dabba-lake.vercel.app/docs#auth), [`src/db/schema.ts`](src/db/schema.ts) |
+| **Commerce API** | 8 typed tools; every refusal is one of 27 error codes with a next step; idempotency keys, cart versions, previews bound to the exact cart, ES256-signed receipts. | [`/docs#tools`](https://dabba-lake.vercel.app/docs#tools), [`/docs#errors`](https://dabba-lake.vercel.app/docs#errors) |
+| **MCP server, in real clients** | Streamable HTTP at `/mcp`. Used from the **claude.ai** and **ChatGPT** apps (screenshots below), Claude Code and the MCP Inspector; dabba's own order card renders inside both apps; MCP elicitation for the ₹2,000 second yes; CI checks the OAuth shapes of a dozen clients. | [`docs/REAL-CLIENTS.md`](docs/REAL-CLIENTS.md) |
+| **Agent quality** | Genie (dabba's own chat) reads limits, consent and picks in code before the model; held-out conversations 23/23 and 120/120 on the eval set (Claude, 23 Dec). The live site runs Gemini 3.5 Flash-Lite. | [`evals/RESULTS.md`](evals/RESULTS.md), [`/evals`](https://dabba-lake.vercel.app/evals) |
+| **Guardrails** | Diet, allergies, budget, time, consent and the ₹2,000 rule enforced by the server whichever model calls; injected restaurant text stripped before any model sees it; 60/60 red-team attacks stopped on the live site; each of 95 guardrails removed on purpose is caught by the tests. | [`/safety`](https://dabba-lake.vercel.app/safety), [`docs/RED-TEAM.md`](docs/RED-TEAM.md), [`docs/MUTATION.md`](docs/MUTATION.md) |
+| **Evals** | An oracle recomputing 4,412 tool answers; thousands of random conversations checked after every message; held-out phrase sets scored before any fix; scripted baselines that score 0/40; a labelled search eval that fails on any unsafe dish. | [`evals/`](evals), [`evals/FAILURES.md`](evals/FAILURES.md) |
+| **Engineering** | 5,700+ tests on a real Postgres; ReDoS fuzzing of every reader; a chaos test that drops database connections mid-order; a no-Postgres mode with its own CI check; a live-site check after every push. | [CI](https://github.com/Ivan825/dabba/actions), [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| **Bonus** | The site in English and the 22 scheduled languages, with rules read in their scripts; voice; meals booked ahead; household orders; kitchen and rider apps; signed receipts; three dabbawala minigames. | [Feature status](#feature-status) |
 
 ## Two-minute tour
 
@@ -119,6 +134,7 @@ dabba makes those failures impossible rather than unlikely. The rules live in th
 | **App** | **https://dabba-lake.vercel.app** |
 | **MCP endpoint** | `https://dabba-lake.vercel.app/mcp` (Streamable HTTP; `Authorization: Bearer <token>` or OAuth 2.1) |
 | **Test token** | `POST https://dabba-lake.vercel.app/api/eval/token` |
+| **Developer docs** | https://dabba-lake.vercel.app/docs (tools, OAuth, rules, error codes) |
 | **Health** | https://dabba-lake.vercel.app/api/health (add `?deep=1` to check the database) |
 | **Try it without an account** | Sign in page → *Just try it, no account* |
 
@@ -381,7 +397,7 @@ All are inside Google's "good" range (LCP < 2.5 s, CLS < 0.1, blocking < 200 ms)
 
 **All of it in the app:** [`/evals`](https://dabba-lake.vercel.app/evals) shows every suite, with each conversation's transcript.
 
-**Tests:** 1,616 on a real Postgres, including every menu against every diet and allergen (`pnpm test`).
+**Tests:** 5,700+ on a real Postgres, including every menu against every diet and allergen, run in CI on every push (`pnpm test`).
 
 ## Design decisions
 

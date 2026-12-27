@@ -27,6 +27,7 @@ export async function SiteNav({ active }: { active?: string }) {
         { href: "/connect", label: t("connect") },
         { href: "/safety", label: t("safety") },
         { href: "/evals", label: t("evals") },
+        { href: "/docs", label: t("docs") },
         { href: "/play", label: t("play") },
       ]
     : [
@@ -34,6 +35,7 @@ export async function SiteNav({ active }: { active?: string }) {
         { href: "/safety", label: t("safety") },
         { href: "/connect", label: t("connect") },
         { href: "/evals", label: t("evals") },
+        { href: "/docs", label: t("docs") },
         { href: "/play", label: t("play") },
       ];
   return (
@@ -128,6 +130,7 @@ export async function SiteFooter() {
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba">GitHub repository</a>
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba/blob/main/ARCHITECTURE.md">Architecture</a>
           <a className="block hover:underline" href="https://github.com/Ivan825/dabba/blob/main/evals/RESULTS.md">Eval results</a>
+          <Link className="block hover:underline" href="/docs">Developer docs</Link>
           <Link className="block hover:underline" href="/connect">MCP endpoint: /mcp</Link>
           <Link className="block hover:underline" href="/tools">Try the tools in your browser</Link>
           <Link className="block hover:underline" href="/privacy">Privacy</Link>

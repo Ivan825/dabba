@@ -73,6 +73,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **The live-site check reports a model rate limit as a warning, not a failure.** The run for cfbcb65 went red because Genie's model was briefly rate-limited (HTTP 429), while Genie itself kept answering in code (`src/agent/fallback.ts`). Any other model error still fails the run. All 16 live checks pass.
 - **Twenty-fourth regression hunt (the last logic round).**
   - **Status claims: what is on its way is decided by the main noun of the phrase before it.**
     - "The *refund* for your biryani is on its way" is money; "Your *order* of ₹320 is on its way!" and "Your Paneer Tikka (₹280) is on its way!" are claims about the order.

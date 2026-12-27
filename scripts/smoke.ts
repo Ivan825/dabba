@@ -20,6 +20,9 @@ for (const path of ["/", "/login", "/connect", "/safety", "/verify"]) {
 check("Genie's model answers", async () => {
   const h = await (await fetch(`${BASE}/api/health?model=1`)).json();
   if (!h.genie) return "skipped: no model configured";
+  // A passing rate limit isn't an outage: Genie answers in code until the model is back
+  // (src/agent/fallback.ts). Say so instead of failing the run; anything else fails.
+  if (!h.model_ok && /\b429\b|quota|rate/i.test(h.model_error ?? "")) return `warning: model rate-limited right now (${String(h.model_error).slice(0, 40)}…); Genie answers in code meanwhile`;
   ok(h.model_ok, `model did not answer: ${h.model_error ?? "unknown"}`);
   return `ok${h.cached ? " (cached)" : ` in ${h.model_ms} ms`}`;
 });

@@ -130,10 +130,10 @@ export async function previewOrder(actor: Actor, input: { promo_code?: string } 
     ...(history.repeat ? { repeat_of: history.repeat } : {}),
     ...(history.last ? { compared_to_last: comparedToLast(t.total, history.last) } : {}),
     summary: history.repeat
-      ? `${summary} The same order was placed ${history.repeat.minutes_ago} min ago (${history.repeat.order_id}): make sure it isn't a double order.`
+      ? `${summary} The same order was placed ${history.repeat.minutes_ago} min ago: make sure it isn't a double order. Never read an order id out to the person.`
       : summary,
     next_step: history.repeat
-      ? `This repeats order ${history.repeat.order_id} from ${history.repeat.minutes_ago} min ago. Tell the person and ask whether they want it again before anything else. ${nextStep(acks, t.total, budget)}`
+      ? `This repeats the order placed ${history.repeat.minutes_ago} min ago. Tell the person and ask whether they want it again before anything else. ${nextStep(acks, t.total, budget)}`
       : nextStep(acks, t.total, budget),
   };
 }

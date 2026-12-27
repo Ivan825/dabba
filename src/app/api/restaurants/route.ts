@@ -14,7 +14,7 @@ export const GET = withActor(async (req, actor) => {
     city: q.get("city") ?? undefined,
     diet: normaliseDiet(q.get("diet")) ?? undefined,
     veg_only: q.get("veg_only") === "true" || undefined,
-    avoid_allergens: q.getAll("avoid_allergens").flatMap((s) => s.split(",")).filter(Boolean),
+    avoid_allergens: q.getAll("avoid_allergens").slice(0, 20).flatMap((s) => s.slice(0, 2000).split(",")).filter(Boolean).slice(0, 20),
     max_price: num(q.get("max_price")),
     min_rating: num(q.get("min_rating")),
     max_eta_minutes: num(q.get("max_eta_minutes")),

@@ -168,6 +168,8 @@ function allergyAnswerDetailed(text0: string, lastReply: string | undefined): st
     /\b(?:added|in your (?:cart|dabba)|to your (?:cart|dabba)|cart now|your order)\b/i.test(lastReply) &&
     !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
+    // "peanuts and nothing more", "eggs only, nothing more", "and that's that", "none other", "nothing further"
+    .replace(/[,\s]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b.*$/i, "")
     // "Dairy (butter ok)", "gluten (traces ok)": what is fine within the allergy, not another food.
     .replace(/\s*[([][^)\]]*\b(?:ok|okay|fine|allowed|chalega)\b[^)\]]*[)\]]/gi, "")
     // Sub-items in brackets ("tree nuts (almond, cashew), sesame") belong to the item before them.
@@ -300,9 +302,24 @@ export function limitsFromTurn(text: string, lastReply: string | undefined): Ses
 const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:spicy|spice)\b|\b([1-5])\s+level\s+(?:spicy|spice)\b|\b([1-5])\s*(?:\/|out\s+of|\s)\s*5\s+(?:spicy|spice)\b|\bspic(?:e|y)\s+([1-5])\s*(?:\/|\s|out\s+of)\s*5\b|\bspice\s+([1-5])\b(?!\s*(?:or|and|\+|max|min))|\b(?:spicy|spice|teekha)\b[^.!?]{0,20}\b(?:around|about|level|maybe)\s+([1-5])\b(?!\s*(?:rs|people|min))/;
 
 /** Limits the person stated in this message, read in code before the model sees it. */
+// The same message is read several times per turn; results are kept for the last few messages.
+const limitsMemo = new Map<string, SessionLimits>();
+
 export function limitsFromMessage(text0: string): SessionLimits {
+  // Keyed by the minute too: "by 7 pm" depends on the time.
+  const key = `${Math.floor(clockNow().getTime() / 60000)}|${text0.slice(0, 4000)}`;
+  const hit = limitsMemo.get(key);
+  if (hit) return structuredClone(hit);
+  const out = limitsFromMessageUncached(text0.slice(0, 4000));
+  limitsMemo.set(key, structuredClone(out));
+  if (limitsMemo.size > 64) limitsMemo.delete(limitsMemo.keys().next().value as string);
+  return out;
+}
+
+function limitsFromMessageUncached(text0: string): SessionLimits {
   // A long message is read in pieces of whole sentences, so a limit stated late ("…my niece is allergic
-  // to cashews") is never cut off; the pieces are joined the strict way.
+  // to cashews") is never cut off. Allergens join and the stricter diet holds; for the rest, what is said
+  // later corrects what came before ("under 300 … actually make it 500").
   const flat = text0.slice(0, 4000).replace(/\s+/g, " ").trim();
   if (flat.length <= 600) return limitsFromPiece(flat);
   const sentences = flat.split(/(?<=[.!?;])\s+/).flatMap((x) => (x.length > 600 ? x.match(/.{1,600}(?:\s|$)/g) ?? [x.slice(0, 600)] : [x]));
@@ -312,12 +329,20 @@ export function limitsFromMessage(text0: string): SessionLimits {
     else pieces.push(x);
   }
   const out: SessionLimits = {};
-  for (const p of pieces.slice(0, 8)) {
-    const l = limitsFromPiece(p);
-    for (const [k, v] of Object.entries(l)) if ((out as Record<string, unknown>)[k] === undefined) (out as Record<string, unknown>)[k] = v;
-    if (l.avoidAllergens?.length) out.avoidAllergens = [...new Set([...(out.avoidAllergens ?? []), ...l.avoidAllergens])].sort();
-    if (l.diet) out.diet = stricterDiet((out.diet as Diet) ?? "nonveg", l.diet as Diet);
-    if (l.maxTotal != null) out.maxTotal = Math.min(out.maxTotal ?? Infinity, l.maxTotal);
+  const o = out as Record<string, unknown>;
+  for (const p of pieces.slice(0, 16)) {
+    const l = limitsFromPiece(p) as Record<string, unknown>;
+    // Spice is one statement: a later one replaces the whole range ("not too spicy … actually extra spicy").
+    if (l.maxSpice !== undefined || l.minSpice !== undefined) {
+      delete o.maxSpice;
+      delete o.minSpice;
+    }
+    const allergens = o.avoidAllergens as string[] | undefined;
+    const diet = o.diet as Diet | undefined;
+    Object.assign(o, l);
+    if (allergens?.length || (l.avoidAllergens as string[] | undefined)?.length) out.avoidAllergens = [...new Set([...(allergens ?? []), ...((l.avoidAllergens as string[] | undefined) ?? [])])].sort();
+    if (diet || l.diet) out.diet = stricterDiet(diet ?? "nonveg", (l.diet as Diet | undefined) ?? diet);
+    if (out.diet === "nonveg" && !diet && !l.diet) delete out.diet;
   }
   return out;
 }
@@ -1543,4 +1568,23 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
     }
   }
   return [...out];
+}
+
+/**
+ * The order status a reply states ("it's out for delivery", "your order has been delivered") when the
+ * order tools said otherwise this turn. Hedged or future wording ("once it's out for delivery", "not yet
+ * delivered", "will be delivered") isn't a claim. Returns the status claimed, or undefined.
+ */
+export function statusClaimMismatch(reply: string, actual: string): string | undefined {
+  const CLAIMS: [string, RegExp][] = [
+    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|\b(?:has|have)\s+(?:arrived|reached\s+you)\b/i],
+    ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+picked|is\s+on|is\s+bringing)\b/i],
+    ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b/i],
+    ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b/i],
+  ];
+  for (const sentence of reply.split(/(?<=[.!?])\s+|\n+/)) {
+    if (/\b(?:once|when|after|until|will|would|should|soon|expected|not\s+yet|isn'?t|hasn'?t|haven'?t|not|if|can|could|before)\b/i.test(sentence)) continue;
+    for (const [status, re] of CLAIMS) if (re.test(sentence) && status !== actual && !(status === "PREPARING" && actual === "ACCEPTED")) return status;
+  }
+  return undefined;
 }

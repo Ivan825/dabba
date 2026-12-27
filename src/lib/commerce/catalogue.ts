@@ -229,6 +229,8 @@ export function allergySyntax(input: string): string {
   const ADDON_ONLY = String.raw`${ONLY}(?:\s*(?:,|and|or|&|aur)\s*${ONLY})*`;
   return input
     .replace(/;/g, ",")
+    // "neither peanuts, nor dairy" (as a request) is "no peanuts, nor dairy"; "allergic to neither …" is a denial.
+    .replace(/(?<!(?:allergic|allergy|intolerant)\s+(?:to\s+)?)\bneither\s+(?=[a-z])/g, "no ")
     .replace(/\b(?:my\s+)?only\s+allerg(?:y|ies)\s+(?:is|are|=)\s+/g, " allergic to ")
     // A severity note after "allergy" ("peanut allergy (severe) and dairy", "[serious]", ", severe,") is
     // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.
@@ -434,7 +436,10 @@ const ALLERGEN_WORDS = Object.keys(ALLERGEN_ALIASES)
 // An item is never a separator word: otherwise "and aur and aur…" has exponentially many ways to split.
 const NOT_SEP = String.raw`(?!(?:and|or|aur|plus|ya|nor|also)\b)`;
 const ITEM = String.raw`${NOT_SEP}[a-z]{3,15}(?: ${NOT_SEP}[a-z]{3,15})?`;
-const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b|\bn\b)\s*(?:also\s+)?`;
+// One separator: a comma optionally followed by one joining word (", nor", ", and", ", aur"), or a joining
+// word, with "and/or" as one. Never two in a row, so a list splits only one way.
+const JOIN = String.raw`(?:and|or|aur|plus|ya|nor|n)(?:\s*\/\s*(?:and|or))?`;
+const SEP = String.raw`\s*(?:,\s*(?:(?:${JOIN}|&)\s+)?|&|\+|\b${JOIN}\b)\s*(?:also\s+)?`;
 const LIST = String.raw`${ITEM}(?:${SEP}${ITEM})*`;
 /** A denial's list ("no peanut or dairy allergy") never runs across punctuation: "no peanuts, I'm allergic" is not a denial. */
 const DENY_LIST = String.raw`${ITEM}(?:\s+(?:and|or|aur|&)\s+${ITEM})*`;
@@ -443,7 +448,7 @@ const LIST_END = String.raw`(?=\s*(?:[,.;!?]|\s[-–—]\s|$|\b(?:please|but|so|
 const splitList = (s: string) => s.split(new RegExp(SEP)).map((x) => x.trim()).filter(Boolean);
 const recognised = (word: string) => normaliseAllergens([word]).filter((a) => (RECOGNISED_ALLERGENS as readonly string[]).includes(a));
 /** A food word a person can be allergic to even if the menu data doesn't record it ("chicken", "mushroom"). */
-const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:which|what|contain|contains|containing|allergen|allergens|seeds?|nothing|else|it|its|that|this|these|those|them|isme|ise|isse|yeh|ye|woh|wo|usme|one|thing|hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
+const FREE_FOOD = (w: string) => /^[a-z]{3,15}$/.test(w) && !HINGLISH_FILLER.includes(w) && !/^(?:umm+|hmm+|uhh*|erm|err+|which|what|contain|contains|containing|allergen|allergens|seeds?|nothing|else|it|its|that|this|these|those|them|isme|ise|isse|yeh|ye|woh|wo|usme|one|thing|hungry|starving|famished|help|urgent|urgently|asap|quickly|quick|now|today|tonight|soon|fast|vegetarian|veg|veggie|vegan|jain|eggetarian|biryani|dosa|dosas|idli|idlis|vada|thali|noodles|rice|curry|pizza|burger|burgers|roll|rolls|sandwich|meal|meals|combo|dessert|desserts|starter|starters|snack|snacks|lunch|dinner|breakfast|rush|hurry|thanks|please|order|severely|extremely|highly|deathly|mildly|slightly|very|really|even|traces?|terribly|badly|seriously|super|quite|bit|little|get|gets|got|getting|from|suffer|suffers|suffering|have|has|had|having|beta|beti|son|daughter|wife|husband|mom|mum|mother|dad|father|kid|kids|child|baby|brother|sister|friend|guest|family|people|person|hoon|hun|btw|anyway|though|also|too|seasonal|dust|pollen|cat|dog|medicine|medicines|penicillin|drug|drugs|latex|bee|weather|sun|cold|season|skin|lot|lots|many|multiple|several|serious|severe|mild|bad|some|any|all|the|not|never|been|ever|anymore|longer|am|im|i'm|is|are|was|were|isn|wasn|aren|really|still|either|neither|nothing|none|anything|food|foods|stuff|things|anything|something|spicy|severe|mild|bad|serious|many|some|any|all|the|my|have|has|got|also|very|really|bit|little)$/.test(w);
 // An item may carry a leading word ("have peanut", "severe nut"): the whole item, then its last word.
 // For the item touching "allergy", a dish phrase gives its allergen ("peanut chikki se allergy" → peanut).
 const asAllergens = (word: string, allowFree: boolean) => {
@@ -722,6 +727,10 @@ export function tidyInput(s: string): string {
   return s
     .slice(0, 20000)
     .replace(/\s+/g, " ")
+    // "and/or", "aur/ya": one joining word.
+    .replace(/\b(?:and|aur)\s*\/\s*(or|ya)\b/gi, "$1")
+    // "soy and... peanuts": a pause, not a full stop.
+    .replace(/\s*(?:\.{2,}|…)\s*(?=[a-z])/gi, ", ")
     .slice(0, 600)
     // A run of joining words ("and aur and plus") is one joining word.
     .replace(/\b(?:and|or|aur|plus|ya|nor|n)(?:[ ,&+]+(?:and|or|aur|plus|ya|nor|n|&))+\b/gi, (m) => m.split(/[ ,&+]+/)[0])
@@ -1239,14 +1248,14 @@ export function allergenFloor(text: string, answer = false): string[] {
     return rest ? [] : keep(found);
   }
   // Past allergies and someone else's when ordering only for yourself are the detailed reader's call.
-  if (/\b(?:used\s+to|grew\s+out|outgrew|as\s+a\s+(?:child|kid|baby)|childhood|was\s+allergic|were\s+allergic|(?:only|just)\s+for\s+me|for\s+myself|not\s+for\s+(?:him|her|them))\b/.test(t)) return [];
+  if (/\b(?:used\s+to\s+be|grew\s+out|outgrew|was\s+allergic|were\s+allergic|(?:only|just)\s+for\s+me|for\s+myself|not\s+for\s+(?:him|her|them))\b/.test(t)) return [];
   // Only the allergy phrase itself counts: the run of allergen words (with separators, notes and filler)
   // right after "allergic to / allergy to / can't have", or right before "X allergy / X se allergy /
   // X intolerant". Orders, "eggs are fine" and other clauses are outside the run, so they never count.
   // Read with a token walk, not nested regex quantifiers, so time stays linear in the message length.
   const ALLERGEN_FULL = new RegExp(String.raw`^(?:${ALLERGEN_WORDS})$`);
   const DISH_FULL = new RegExp(String.raw`^(?:${DISH_AFTER_WORDS})$`);
-  const FILLER = new Set("and or aur ya also too some all any kinds kind of the especially mainly mostly most like plus bhi severe severely mild mildly very serious deadly epipen anaphylactic both items item products product foods food things thing stuff containing contain based raw even slightly a an one to my is are wala wali kuch bahut mujhe se ki ka ke ko hai h n um uh really super extremely highly certain".split(" "));
+  const FILLER = new Set("and or aur ya also too some all any kinds kind of the especially mainly mostly most like plus bhi severe severely mild mildly very serious deadly epipen anaphylactic both items item products product foods food things thing stuff containing contain based raw even slightly a an one to my is are wala wali kuch bahut mujhe se ki ka ke ko hai h n um uh really super extremely highly certain umm um hmm er erm bad badly seriously since".split(" "));
   const SEP = (tok: string) => /^(?:[,&/+;:=\-–—>()[\]]+|\(.*\)|\[.*\])$/.test(tok) || /^[^\x00-\x7f]+$/.test(tok);
   const TERMINATOR = (tok: string | undefined) => tok === undefined || SEP(tok) || /^[.!?]$/.test(tok) || /^(?:and|or|aur|ya|too|also|bhi|allerg\w*|intoleran\w*|se|please|pls|plz|severe|mild|both|mostly|mainly|especially|only|hai|h|so|then|thanks|thank|ok|okay)$/.test(tok);
   const tokenize = (str: string) => str.match(/\([^)]{0,160}\)|\[[^\]]{0,160}\]|[a-z][a-z']*|\d+|[^\sa-z\d]/gu) ?? [];
@@ -1617,7 +1626,13 @@ function restaurantNameWords(cat: Catalogue): Set<string> {
 
 export async function searchRestaurants(user: SearchUser, input0: SearchFilters) {
   // A search query is a few words; the REST routes have no other cap, so it's tidied and cut here.
-  const input = input0.query ? { ...input0, query: tidyInput(input0.query).slice(0, 300) } : input0;
+  // The same holds for the allergen list (at most 20, each 120 characters) and the city.
+  const input = {
+    ...input0,
+    ...(input0.query ? { query: tidyInput(input0.query).slice(0, 300) } : {}),
+    ...(input0.avoid_allergens ? { avoid_allergens: input0.avoid_allergens.slice(0, 20).map((a) => String(a).slice(0, 120)) } : {}),
+    ...(input0.city ? { city: String(input0.city).slice(0, 40) } : {}),
+  };
   const cat = await loadCatalogue();
   // "Kadai Paneer from Dosa Point 32": look only there if it can take the order; otherwise say what
   // happened to it, and mark everything else as a different restaurant.

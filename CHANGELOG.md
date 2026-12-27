@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **A reply check on order status** (REPLY_STATUS_MISMATCH). If Genie's reply says the order "has been delivered", "is on the way", "is being prepared" or "was cancelled" when the order tools returned a different status this turn, a note under the reply gives the real status. Hedged or future wording ("once it's out for delivery", "not yet delivered") isn't checked. Order ids are no longer written into the repeat-order notes the model reads; they stay in the structured field.
 - **A safety floor under the allergy reader** (`allergenFloor`). Five regression hunts tonight showed that each new phrasing rule could lose an allergen in some other phrasing, while the stock evals stayed green. So the detailed reading is now joined with a simple floor:
   - When a clause plainly states an allergy ("allergic", "allergy", "epipen", "anaphylaxis", "can't have"), every allergen word in it counts, unless:
     - a dish word follows it ("egg fried rice", "paneer butter masala") or comes before it ("kadai paneer");
@@ -49,6 +50,17 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Tenth regression hunt.** No hangs were found anywhere (about 70 adversarial shapes at up to 4,000 characters). These are fixed:
+  - **Joining words cost the second allergen (safety, regression from f8427e1).** Examples: "no peanuts and/or milk", "no eggs, nor milk", "avoid kaju, plus milk", "no doodh, aur wheat"; dairy dishes were shown.
+    - A separator is now a comma optionally followed by one joining word, or a joining word, with "and/or" and "aur/ya" as one. So a list still splits only one way and stays linear.
+    - Also read now: "no peanuts, or/ya/n/& dairy", "neither peanuts, nor dairy" (while "allergic to neither…" stays a denial), and a pause ("soy and... peanuts").
+    - Bracketed notes are read ("(since childhood)", "(very bad"), and "umm" is never an allergen.
+  - **Long messages.** Up to 16 sentence pieces are read, which covers the full 4,000 characters, so nothing after the eighth piece is lost.
+    - Later statements correct earlier ones for budget, people and spice ("under 300 … actually 500"). Allergens still join, and the stricter diet holds.
+    - Readings are kept for the last 64 messages, keyed by the minute, so the 3–5 reads per turn cost one.
+  - **Allergy answers.** "peanuts and nothing more", "eggs only, nothing more", "and that's that" and "milk, nothing further" are read.
+  - **REST search.** The search route takes at most 20 allergens of 120 characters each, and the city is cut to 40 characters, which was echoed in an error.
+- 39 new tests. 5,116 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Security: two more slow paths that could hang the server, both older than tonight.**
   - **Allergy lists (exponential).** The list reader's item pattern also matched joining words, so "and aur and aur…" had exponentially many ways to split. 258 characters took 18 s, through /api/genie and the REST search routes. Items now never match a joining word, and `tidyInput` collapses runs of mixed joining words. 200 pairs now read in 6 ms.
   - **MCP `avoid_allergens` string (quadratic).** It was split before the schema checked its length. It's now cut to 4,000 characters first: 800 KB reads in 5 ms.

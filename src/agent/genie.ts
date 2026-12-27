@@ -28,7 +28,7 @@ import { replyFromTools } from "./after-failure";
 import { falseUnavailable, numbersIn, silentSubstitutes, unseenFacts } from "./grounding";
 import { tokenRedactor } from "./redact";
 import { basicReply } from "./fallback";
-import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, bareYesTarget, CLEARS_ALLERGY_HOLD, unfitOffers, type ClaimKind } from "./gates";
+import { applyMessageLimits, limitsFromTurn, priceQuestion, decidePlace, decideRelaxedAdd, isAffirmative, isEditAttempt, limitsFromMessage, stillAwaitingYes, replyContradictions, yesConfirmsPreview, type Contradiction, isOffTopic, OFF_TOPIC_REPLY, decideStatedFit, statedQuantity, alreadyOnProfile, relativeQuantity, restaurantSwap, browseOnly, tightenedLimits, asksMilder, allowsOtherRestaurant, decideMilderSwap, type MilderRef, preparationRequests, onlyOnionGarlic, decidePrepAdd, asksSomethingElse, cancelAllowed, agreesToSwitch, removalAllowed, openEnded, ambiguousEdit, followUpNudge, wantsOrder, swapRequest, writtenScript, writesHinglish, unsavedPerson, retractedAllergens, pickedCount, laterTime, admitsUnnamedAllergy, unbackedClaims, referencedOption, searchArgsFor, uncoveredPlates, DROPS_GROUP_DIETS, howManyFor, differentCount, bareYesTarget, CLEARS_ALLERGY_HOLD, unfitOffers, statusClaimMismatch, type ClaimKind } from "./gates";
 import { addToCart, clearStaleCartRules, forgetChatAllergens, rememberSearchLimits, setCartPriceCap, viewCart } from "@/lib/commerce/cart";
 import { dishCourse, interpretQuery, loadCatalogue, mentionsFood, namedRestaurants, dishView, getDish, getRestaurant, readReactions, RECOGNISED_ALLERGENS } from "@/lib/commerce/catalogue";
 import { type Diet, dishViolations, normaliseAllergens, stricterDiet, uncheckedAllergens } from "@/lib/safety";
@@ -1079,6 +1079,17 @@ export async function runGenieTurn(opts: {
     for (const name of unfitOffers(finalText, [...cat.dishes.values()], profile)) {
       await guard(actor.id, "REPLY_UNFIT_OFFER", "genie", { dish: name, text: finalText.slice(0, 300) });
       emit({ type: "notice", level: "warn", message: `Note: ${name} doesn't fit your diet or allergies on any menu, so dabba won't add it. Ask Genie for one that fits.` });
+    }
+  }
+  // The order status the reply states must be the one the order tools returned this turn.
+  if (finalText.trim() && !codeWrote) {
+    const last = [...toolCalls].reverse().find((c) => ["track_order", "cancel_order", "place_order"].includes(c.name) && c.ok);
+    const actual = (last?.result as { status?: string } | undefined)?.status;
+    const claimed = actual ? statusClaimMismatch(finalText, actual) : undefined;
+    if (actual && claimed) {
+      await guard(actor.id, "REPLY_STATUS_MISMATCH", "genie", { claimed, actual, text: finalText.slice(0, 300) });
+      const words: Record<string, string> = { PLACED: "placed and waiting for the restaurant", ACCEPTED: "accepted by the restaurant", PREPARING: "being prepared", OUT_FOR_DELIVERY: "out for delivery", DELIVERED: "delivered", CANCELLED: "cancelled" };
+      emit({ type: "notice", level: "warn", message: `Note: the order is ${words[actual] ?? actual.toLowerCase()} right now, whatever the reply above says.` });
     }
   }
   // A dish added in place of one no menu has must be offered as that, not passed off as it.

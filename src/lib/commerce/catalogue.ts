@@ -227,12 +227,26 @@ export function allergySyntax(input: string): string {
   const ONLY = String.raw`(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|tree\s+nuts?|shellfish|sesame|mustard|wheat|moong\s?(?:ph|f)al[ie]e?)`;
   const ADDON_ONLY = String.raw`${ONLY}(?:\s*(?:,|and|or|&|aur)\s*${ONLY})*`;
   return input
+    .replace(/;/g, ",")
+    .replace(/\b(?:my\s+)?only\s+allerg(?:y|ies)\s+(?:is|are|=)\s+/g, " allergic to ")
     // A severity note after "allergy" ("peanut allergy (severe) and dairy", "[serious]", ", severe,") is
     // dropped; after a bare food ("no peanuts (allergy)", "peanuts (severe)") it marks the allergy.
     // "no egg (allergy) and paneer tikka": the bracket marks the "no" as an allergy; the dish after stays a dish.
     .replace(/\b(no|without|zero)\s+([a-z]+(?:\s+[a-z]+)?)\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]/g, " . $1 $2, allergy . ")
     .replace(/(allerg(?:y|ies|ic))\s*(?:\(\s*|\[\s*|,\s*)(?:very\s+)?(?:not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|life[- ]threatening|anaphylactic|anaphylaxis)(?:\s+allergy)?\s*(?:\)|\]|,)?/g, "$1")
-    .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(?:allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), " $1 allergy ")
+    // A note after a food: inside an allergy sentence ("allergic to milk, eggs (mild) and kaju katli") it
+    // only ends the list, so the dish after it stays a dish. On its own, a strong note ("peanuts (severe)",
+    // "(epipen)") marks an allergy; a weak one ("(mild)") does only for a word that can't be an order, since
+    // "kadai paneer (mild)" is a spice level.
+    .replace(new RegExp(String.raw`\b(${A})\s*[([]\s*(?:very\s+)?(allergy|allergic|allergies|not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|severe\s+allergy|life[- ]threatening|anaphylactic|anaphylaxis)\s*[)\]]`, "g"), (_m: string, a: string, note: string, at: number, whole: string) => {
+      // More allergens after it ("peanut (severe), dairy and eggs") continue the list; a dish ends it.
+      const after = whole.slice(at + _m.length);
+      const more = new RegExp(String.raw`^\s*(?:,|and\b|&|\+)\s*(?:${ALLERGEN_WORDS})\b(?!\s+(?:[a-z]+\s+)?(?:${DISH_AFTER_WORDS})\b)`).test(after);
+      const end = more ? " " : " . ";
+      if (/allerg\w*[^.!?]*$/.test(whole.slice(0, at))) return ` ${a}${end}`;
+      if (!/^(?:not\s+severe|mild|moderate|slight|bad)$/.test(note)) return ` ${a} allergy${end}`;
+      return new RegExp(String.raw`^${ONLY}(?:\s*(?:,|and|&)\s*${ONLY})*$`).test(a) ? ` ${a} allergy${end}` : ` ${a}${end}`;
+    })
     // "Peanut allergy, dairy (and eggs)": the allergens after the comma are part of the list.
     .replace(new RegExp(String.raw`\b(${A})\s+allerg(?:y|ies)\s*,\s*(${A})(?!\s+(?:${DISH_AFTER_WORDS})\b)(?=\s*(?:$|[,.;!?]|allerg|intoleran|too\b|also\b|bhi\b))`, "g"), " allergic to $1 and $2 ")
     // A second allergen added on: "peanut allergy and also dairy", "peanut allergy and dairy too",
@@ -1181,7 +1195,7 @@ const DESCRIPTOR_WORDS = new Set("mix plain crispy crunchy mughlai punjabi desi 
 
 /** Words that aren't food, so a missing dish word ("sev", "pak") can be reported without these joining it. */
 /** Words that, right after an allergen word, make it part of a dish name ("egg fried rice", "peanut chikki"). */
-const DISH_AFTER_WORDS = "biryani|curry|fry|fried|masala|tikka|roll|rolls|rice|noodles|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd|omelette|omelet|maggi|puff|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|wrap|salad|soup|bowl|bun|toast|vada|tikki|kebab|cutlet|pakora|bajji|manchurian|chilli|65|gravy|kurma|korma|bites|brownie|brownies|dessert|desserts|sweet|sweets|ice|icecream|kulfi|pastry|cookie|cookies|muffin|laddoo|ladoo|barfi|mithai|biscuit|biscuits|bread";
+const DISH_AFTER_WORDS = "biryani|curry|fry|fried|masala|tikka|roll|rolls|rice|noodles|dosa|bhurji|cake|pizza|pasta|sandwich|burger|shake|chikki|chutney|naan|paratha|kheer|halwa|curd|omelette|omelet|maggi|puff|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|wrap|salad|soup|bowl|bun|toast|vada|tikki|kebab|cutlet|pakora|bajji|manchurian|chilli|65|gravy|kurma|korma|bites|brownie|brownies|dessert|desserts|sweet|sweets|ice|icecream|kulfi|pastry|cookie|cookies|muffin|laddoo|ladoo|barfi|mithai|biscuit|biscuits|bread|katli|makhani|palak|kadai|shahi|bhurji|pakoda|pakora";
 
 const SHORT_FILLER = new Set(
   ("the deal deals for and any can get one two six ten big hot veg non too way its how who why has had was are you her him his she our out off own now new all but not yes buy try add put pls plz bro wow yum lol let see top day few lot kid mom dad sis per via got may use bit " +
@@ -1767,7 +1781,7 @@ export async function searchRestaurants(user: SearchUser, input: SearchFilters) 
   // "Pav bhaji and gulab jamun", "masala dosa and filter coffee": several items asked for. A dish that
   // matches one item in full counts; an item with a word no menu has is reported on its own and
   // doesn't make the others "unavailable".
-  const COMPOUND = /(?<![a-z]\s)\b(fish\s+(?:and|n|&)\s+chips|chicken\s+(?:and|n|&)\s+waffles|mac(?:aroni)?\s+(?:and|n|&)\s+cheese|bread\s+(?:and|n|&)\s+butter|rice\s+(?:and|n|&)\s+beans|bangers\s+(?:and|n|&)\s+mash)\b(?!\s+(?:chicken|naan|paneer|masala|roti|kulcha))/gi;
+  const COMPOUND = /\b(fish\s+(?:and|n|&)\s+chips|chicken\s+(?:and|n|&)\s+waffles|mac(?:aroni)?\s+(?:and|n|&)\s+cheese|bread\s+(?:and|n|&)\s+butter|rice\s+(?:and|n|&)\s+beans|bangers\s+(?:and|n|&)\s+mash)\b(?!\s+(?:chicken|naan|paneer|masala|roti|kulcha))/gi;
   const rawPhrases = (queryEn ?? query ?? "").toLowerCase().replace(COMPOUND, (m: string) => m.replace(/\s+(?:and|n|&)\s+/i, " ")).split(/\s+(?:and|aur|&|\+|with|plus)\s+|,/);
   const phraseInfo = rawPhrases.map((p) => ({
     want: mustHave.filter((q) => tokens(p).some((t) => stem(t) === stem(q) || correctWord(t, vocab) === q)),

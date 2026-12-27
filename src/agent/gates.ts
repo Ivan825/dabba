@@ -137,7 +137,10 @@ const BARE_NO = /^\s*(?:no|nope|nah|none|nothing|no none|not really|no thanks|na
  */
 const DISH_AFTER = "biryani|curry|fry|fried|masala|tikka|roll|rice|noodles|dosa|bhurji|cake|chikki|curd|omelette|maggi|chaap|chicken|tea|coffee|thali|pulao|upma|fingers|tempura|kathi|vada|tikki|kebab|manchurian|chilli";
 
-export function allergyAnswer(text: string, lastReply: string | undefined): string[] {
+export function allergyAnswer(text0: string, lastReply: string | undefined): string[] {
+  // "None but peanuts", "no, but peanuts", "nothing but sesame", "none - peanuts", "none.. peanuts actually":
+  // the "none" is taken back by what follows it.
+  const text = text0.replace(/^\s*(?:none|no|nope|nothing|nah|nahi)\b\s*(?:[,.\-–—]+\s*|\s+)(?:but|except|other\s+than|apart\s+from|only|just|actually)?\s*(?=[a-z])/i, (m) => (/(?:but|except|other|apart|only|just|actually|-|–|—|\.\.)/i.test(m) ? "" : m)).replace(/\s+(?:i\s+guess|i\s+think|actually)\s*[.!]*$/i, "");
   if (!lastReply || !ASKED_ALLERGY.test(lastReply) || BARE_NO.test(normaliseIndic(text))) return [];
   // "Added Masala Dosa. Anything else I should know?" invites more orders too: a bare "paneer" or "eggs"
   // then is an order. It's an allergy question when the reply is about allergies or rules ("no peanuts").
@@ -147,6 +150,12 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     /\b(?:added|in your (?:cart|dabba)|to your (?:cart|dabba)|cart now|your order)\b/i.test(lastReply) &&
     !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
+    // "Dairy (butter ok)", "gluten (traces ok)": what is fine within the allergy, not another food.
+    .replace(/\s*[([][^)\]]*\b(?:ok|okay|fine|allowed|chalega)\b[^)\]]*[)\]]/gi, "")
+    // Sub-items in brackets ("tree nuts (almond, cashew), sesame") belong to the item before them.
+    .replace(/\s*\([^)]*,[^)]*\)/g, "")
+    // "peanuts and eggs, both severe", "peanuts - severe, eggs - mild"
+    .replace(/[,\s-]*\bboth\s+(?:are\s+)?(?:very\s+)?(?:severe|mild|serious|bad)\b/gi, "")
     // A severity note in brackets ("peanuts (severe), eggs") says how bad, not what.
     .replace(/\s*[([]\s*(?:very\s+)?(?:not\s+severe|severe|serious|mild|moderate|slight|bad|deadly|epipen|allergy|allergic|anaphylactic|anaphylaxis|life[- ]threatening)\s*[)\]]/gi, "")
     .replace(/\s*-\s*(?:very\s+)?(?:severe|mild|serious|moderate)\b/gi, "")
@@ -176,6 +185,8 @@ export function allergyAnswer(text: string, lastReply: string | undefined): stri
     .replace(/^to\s+/i, "")
     .replace(/[.!]+$/, "");
   if (!cleaned) return [];
+  // "paneer please", "2 eggs", "with egg", "add paneer": an order, whatever the question was.
+  if (!/\ballerg/i.test(text) && !/^(?:dairy|lactose|gluten|peanuts?|groundnuts?|nuts|tree\s+nuts?|shellfish|sesame|mustard|wheat|soy|soya|cashews?|almonds?|walnuts?|kaju|badam)(?:\s+(?:please|pls|plz))?$/i.test(cleaned) && (/\b(?:please|pls|plz|add|get|send|give|want|order)\b/i.test(text) || /^\s*(?:\d+\s+[a-z]|with\s)/i.test(text)) && !/[,;]|\band\b/.test(cleaned.replace(/\s+(?:please|pls|plz)\s*$/i, ""))) return [];
   if (soft && !/\b(?:allerg\w*|dairy|lactose|gluten|peanuts?|groundnuts?|nuts|shellfish|sesame|mustard|wheat|soy|soya|cashews?|almonds?|walnuts?|kaju|badam|moong(?:ph|f)al[ie]e?)\b/i.test(cleaned)) return [];
   // "Peanuts, egg fried rice", "peanuts and also fish fry for dinner": the part that is only allergens
   // answers the question; the dish after it is an order (and stays one).
@@ -1335,7 +1346,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   const POS = "first|1st|second|2nd|third|3rd|fourth|4th|last|pehla|pehli|pehle|doosra|doosri|dusra|dusri|teesra|teesri|aakhri";
   // "First and third", "the first two", "options 1 and 3": several picks at once.
   // Not a pick: "not the first and second", "first and second were bad", "the first two days".
-  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:(?:were|was|are|is|looked|looks|seemed|seems|tasted)\s+(?:too|bad|terrible|awful|horrible|not|cold|wrong|stale|meh|overpriced|expensive)|sucked|days?|times?|weeks?|orders?|nahi|nahin|mat)\b/.test(t.slice((m.index ?? 0) + m[0].length)));
+  const notPick = (m: RegExpMatchArray | null) => !!m && (/\b(?:not|neither|nor|na|nahi|except|but)\s+(?:the\s+)?$/.test(t.slice(0, m.index)) || /^\s*(?:ones?\s+)?(?:(?:were|was|are|is|looked|looks|seemed|seems|tasted|tastes|sounds|sounded)\s+(?!(?:fine|good|ok|okay|perfect|great|nice|best|right|cool|better|alright|awesome|lovely|tasty|what|the\s+one|it|mine|my|for|perfectly|totally|really\s+good|very\s+good|so\s+good)\b)[a-z]+|sucked|days?|times?|weeks?|orders?|nahi|nahin|mat)\b|^[^.!]*\bbut\b[^.!]*\?/.test(t.slice((m.index ?? 0) + m[0].length)));
   const pair0 = t.match(new RegExp(String.raw`\b(?:the\s+)?(${POS})\s*(?:and|&|,|aur|n|plus)\s*(?:the\s+)?(${POS})\b`));
   const firstN0 = t.match(/\b(?:the\s+)?(?:first|top|pehle)\s+(two|2|three|3|do|teen)\b/);
   if (notPick(pair0)) return undefined;
@@ -1348,6 +1359,8 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   );
   const numbered = message.toLowerCase().match(/(?:^|\s)(?:option|number|no\.?|#)\s*([1-4])\b/);
   if (m && notPick(m as RegExpMatchArray)) return undefined;
+  // "The second one is fine but cheaper?": asking about it, not choosing it.
+  if (/\bbut\b[^.!]*\?\s*$/.test(message)) return undefined;
   if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();
   const found: { at: number; end: number; name: string }[] = [];

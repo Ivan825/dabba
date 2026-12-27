@@ -40,6 +40,21 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Fifth regression hunt (about 12,700 inputs across four revisions).** It also confirmed that joining the two readings of an allergy answer never invents an allergen from an order (1,728 cases). Every regression is fixed:
+  - **Notes after a food (safety, and false allergies).** "allergic to milk, eggs (mild) and kaju katli" lost egg and showed Egg Fried Rice. "allergic to soy (slight) and butter chicken" added dairy. "kadai paneer (mild)" (a spice level) became a dairy allergy and hid Kadai Paneer.
+    - Inside an allergy sentence, a note only ends the list, so the dish after it stays a dish.
+    - On its own, a strong note ("severe", "epipen", "anaphylactic") marks an allergy.
+    - A weak note ("mild", "slight") marks one only for words that can't be an order.
+    - More allergens after the note continue the list: "peanut (severe), dairy and eggs", "egg (severe); prawns".
+  - **Clear orders read as allergies.** "paneer please", "2 eggs" and "with egg" after "Anything else I should know?" are orders now. "peanuts please" is still an allergy.
+  - **Compound names.** "I want fish and chips" and "some bread and butter" counted Fish Fry or Butter Chicken as found. Now they're reported as missing.
+  - **Picks.** "first one is pricey", "the first one is sold out" and "the second one is fine but cheaper?" no longer count as picks. "the first one is fine" and "the first one is what I want" still do.
+  - **Older gaps closed:**
+    - "None but peanuts", "no, but peanuts", "nothing but sesame", "none - peanuts" and "peanuts I guess" are read.
+    - So are "only allergy is peanuts", "peanuts, eggs - both severe" and "dairy (butter ok)".
+    - "peanuts, tree nuts (almond, cashew), sesame" keeps all three.
+    - Structured "nope", "none at all", "no restrictions" and "not sure" mean none, and "cashew nuts" is a tree nut.
+- 53 new tests. 4,907 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Fourth regression hunt (about 7,900 inputs across three revisions). Every regression is fixed:**
   - **Follow-up allergy answers were dropped (safety).** After "I'm allergic to peanuts" → "Got it. Anything else I should know?", the answer "eggs" was lost. So were answers after "Peanuts are off the list", "nothing with peanuts" and "peanut-free it is".
     - The "soft question" rule now applies only right after the cart changed ("Added Masala Dosa…"), and only when the reply says nothing about allergies or a food being kept out.

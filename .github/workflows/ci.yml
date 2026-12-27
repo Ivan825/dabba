@@ -62,6 +62,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - name: dev:lite smoke (PGlite, no Postgres)
+        run: DATABASE_URL=pglite:/tmp/lite-ci sh -c 'pnpm exec tsx scripts/migrate.ts && pnpm exec tsx scripts/seed.ts && pnpm exec tsx scripts/lite-smoke.ts'
       # 180 labelled searches through the real search code: fails if any unsafe dish is shown.
       - name: Search quality
         run: DABBA_CLOCK_IST=19:30 pnpm evals:search

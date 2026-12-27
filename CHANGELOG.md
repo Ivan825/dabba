@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **CI covers `pnpm dev:lite`.** A smoke step migrates and seeds PGlite, then checks that a peanut dish is refused for a peanut-allergic person, an OAuth code is exchanged and a plain query answers, each within 10 s (`scripts/lite-smoke.ts`). With the lite-transaction fix removed it fails on the deadlock it was written for.
 - **Screenshots from ChatGPT using dabba as a custom MCP connector** (README, `docs/REAL-CLIENTS.md`). ChatGPT renders dabba's order card with **Place order** and **Not yet**, and refuses a Peanut Chikki on a peanut-allergic profile.
 - **Screenshots from the Claude app (claude.ai) using dabba as a custom connector.** These are in the README and `docs/REAL-CLIENTS.md`. Claude searched with the profile's rules, built the cart and preview, and rendered dabba's own order card with **Place order** and **Not yet**; nothing was ordered. Asked for a Peanut Chikki on a peanut-allergic account, it reported that dabba blocks it and offered safe desserts.
 - **A seeded fuzz test for slow patterns** (`tests/unit/redos-fuzz.test.ts`). It builds 160 messages of up to 600 characters from the pieces the readers' patterns are made of: allergen words, joining words, punctuation, brackets, notes, filler, dish words, Devanagari and emoji, with runs of one or two pieces repeated. It times 13 readers on each and fails over 300 ms. Run against tonight's comma-list regression, it hangs, so CI can't go green with a slow pattern in a reader.

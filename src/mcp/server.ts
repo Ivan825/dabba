@@ -177,7 +177,7 @@ export function createTwiggyServer(actor: Actor, opts: { askPerson?: AskPerson; 
         min_rating: num().min(0).max(5).optional(),
         include_closed: bool().optional().describe("Include closed restaurants (they still cannot take orders)."),
         for_member: forMember,
-        sort: z.enum(["relevance", "rating", "eta", "price"]).optional(),
+        sort: z.enum(["relevance", "rating", "eta", "price", "price_desc"]).optional(),
         limit: num().int().min(1).max(20).optional(),
       }),
       outputSchema: out.searchOutput,

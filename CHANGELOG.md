@@ -5,6 +5,7 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- **Priciest first.** `search_restaurants` takes `sort: "price_desc"`, and free text like "the most expensive biryani", "costliest", "something fancy to splurge on" or "sabse mehenga" sets it, ranked by the price of each restaurant's best-matching dish. "Nothing expensive", "not too pricey" and "zyada mehenga nahi" now mean cheapest first instead of being searched as words (9 tests). Search eval precision 0.983, 0 unsafe; red team 60/60.
 - **`get_menu` takes a restaurant's name as well as its id.** An assistant that passes the name it saw in a reply ("Tadka Cafe 73", any case or punctuation) gets that menu instead of an input error, and so does the name without its number when exactly one in the person's city has it. Two candidates are listed back with their ids, never guessed (`resolveRestaurant`, 9 tests).
 - **CI covers `pnpm dev:lite`.** A smoke step migrates and seeds PGlite, then checks that a peanut dish is refused for a peanut-allergic person, an OAuth code is exchanged and a plain query answers, each within 10 s (`scripts/lite-smoke.ts`). With the lite-transaction fix removed it fails on the deadlock it was written for.
 - **Screenshots from ChatGPT using dabba as a custom MCP connector** (README, `docs/REAL-CLIENTS.md`). ChatGPT renders dabba's order card with **Place order** and **Not yet**, and refuses a Peanut Chikki on a peanut-allergic profile.

@@ -176,7 +176,7 @@ export type SearchFilters = {
   min_spice?: number;
   max_spice?: number;
   include_closed?: boolean;
-  sort?: "relevance" | "rating" | "eta" | "price";
+  sort?: "relevance" | "rating" | "eta" | "price" | "price_desc";
   limit?: number;
 };
 
@@ -1117,6 +1117,15 @@ export function interpretQuery(query: string | undefined, f: SearchFilters): { t
   take(/\b(?:cheap|cheapest|budget|sasta|affordable)\b/, () => {
     filters.sort ??= "price";
   });
+  // "Nothing expensive", "not too pricey", "zyada mehenga nahi": cheapest first, and not search words.
+  take(/\b(?:nothing|not(?:\s+too)?|nothing\s+too)\s+(?:expensive|pricey|costly|fancy)\b|\b(?:zyada\s+)?mehenga\s+(?:nahi|mat)\b/, () => {
+    filters.sort ??= "price";
+  });
+  // "The most expensive biryani", "something fancy to splurge on": priciest first. Plain "expensive" is
+  // left alone ("nothing expensive" means the opposite).
+  take(/\b(?:most\s+expensive|costliest|priciest|fanciest|splurge|sabse\s+mehenga)\b/, () => {
+    filters.sort ??= "price_desc";
+  });
   take(/\b(?:best|top rated|highly rated|top-rated)\b/, () => {
     filters.sort ??= "rating";
   });
@@ -1892,6 +1901,7 @@ export async function searchRestaurants(user: SearchUser, input0: SearchFilters)
     if (sort === "rating") return b.r.rating - a.r.rating;
     if (sort === "eta") return a.dishes[0].eta_minutes - b.dishes[0].eta_minutes;
     if (sort === "price") return a.dishes[0].price - b.dishes[0].price;
+    if (sort === "price_desc") return b.dishes[0].price - a.dishes[0].price;
     return serving(b.r) - serving(a.r) || b.score - a.score || b.r.rating - a.r.rating || a.travel - b.travel;
   });
 

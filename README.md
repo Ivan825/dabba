@@ -166,7 +166,7 @@ Then ask: *"Order something spicy under ₹300 that arrives in 30 minutes."*
 
 | Tool | What it does |
 |---|---|
-| `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort. Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts", and typos or Indian spellings ("panner", "biriyani"). Every dish comes with a one-line `why`; late at night, kitchens still cooking by their hours come first. |
+| `search_restaurants` | Open restaurants and dishes in your city that fit your diet and allergies. Filters: free-text query, cuisine, max price, max ETA, spice range, rating, sort (relevance, rating, ETA, cheapest or priciest first). Free text is read too: "spicy", "under ₹300", "in 30 minutes", "no peanuts", "the most expensive biryani", "nothing too pricey", and typos or Indian spellings ("panner", "biriyani"). Every dish comes with a one-line `why`; late at night, kitchens still cooking by their hours come first. |
 | `get_menu` | One restaurant's safe dishes with price, spice, allergens and ETA; `show_unsafe` lists the rest with the reason. Takes the restaurant id or the name an assistant saw ("Tadka Cafe 73"); two candidates are listed back, never guessed. |
 | `add_to_cart` | Add, change (`mode: "set"`), or remove (`quantity: 0`). Refuses unsafe dishes, closed restaurants and totals over `max_total`; takes a stricter `diet` for this order, an `idempotency_key` so a retried call never adds twice, and `for_member` to order for someone in the household under *their* rules. |
 | `view_cart` | Items, total, ETA, address, limits in force, warnings. |

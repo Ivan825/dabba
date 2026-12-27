@@ -266,6 +266,7 @@ export function allergySyntax(input: string): string {
     .replace(new RegExp(String.raw`\b(${A})\s+(?:ka|ki|ke)\s+(?:tel|oil|powder|paste|chutney|masala)\b`, "g"), "$1")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:powder|paste|extract|flour|oil|essence)\b`, "g"), "$1")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:nahi|nahin)\b(?!\s+(?:hai|h|khata|khati|khate|pasand|chahiye\s+kya))(?=\s*,\s*(?:${A})\s+(?:nahi|nahin)\b)`, "g"), " . no $1 . ")
+    .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(?:${A})\s+nor\s+(?:${A})\b[^.!?]*?\b(?:is|are)?\s*(?:an?\s+)?(?:problem|issue|bother\w*|fine|ok|okay|matters?|concern)\b`, "g"), " ")
     .replace(new RegExp(String.raw`(?<!allergic\s+to\s+)\bneither\s+(${A})\s+nor\s+(${A})\b`, "g"), " no $1 and $2 ")
     .replace(new RegExp(String.raw`\b(${A})\s+(?:isn.?t|is\s+not|aren.?t|are\s+not)(?:\s+(?:fine|ok|okay|allowed))?\s*(?=[,.;!?]|$)`, "g"), " no $1 . ")
     .replace(new RegExp(String.raw`\b(${A})[- ]free\s*(?:,|and|&|n|aur)\s*(${A})[- ]free\b`, "g"), " no $1 and $2 ")
@@ -727,12 +728,15 @@ export function tidyInput(s: string): string {
   return s
     .slice(0, 20000)
     .replace(/\s+/g, " ")
+    .slice(0, 1200)
     // "and/or", "aur/ya": one joining word.
     .replace(/\b(?:and|aur)\s*\/\s*(or|ya)\b/gi, "$1")
     // "soy and... peanuts", "allergic to... peanuts": a pause. Anywhere else it ends a thought
     // ("allergic to peanuts... chicken" is an allergy, then an order).
-    .replace(/\b(and|or|aur|to|uh|um|umm|er|erm|like|from)\s*(?:\.{2,}|…)\s*(?=[a-z])/gi, "$1 ")
-    .replace(/\s*(?:\.{2,}|…)\s*(?=[a-z])/gi, ". ")
+    .replace(/\b(and|or|aur|to|uh|um|umm|er|erm|like|from)\s*(?<!\.)(?:\.{2,}|…)\s*(?=[a-z])/gi, "$1 ")
+    // Before an allergen or a joining word ("peanuts... dairy", "egg... and peanut") the list goes on.
+    .replace(new RegExp(String.raw`\s*(?<!\.)(?:\.{2,}|…)\s*(?=(?:${ALLERGEN_WORDS}|and|or|aur|nor|plus|ya)\b)`, "gi"), ", ")
+    .replace(/\s*(?<!\.)(?:\.{2,}|…)\s*(?=[a-z])/gi, ". ")
     .slice(0, 600)
     // A run of joining words ("and aur and plus") is one joining word.
     .replace(/\b(?:and|or|aur|plus|ya|nor|n)(?:[ ,&+]+(?:and|or|aur|plus|ya|nor|n|&))+\b/gi, (m) => m.split(/[ ,&+]+/)[0])

@@ -169,7 +169,14 @@ function allergyAnswerDetailed(text0: string, lastReply: string | undefined): st
     !/\b(?:allerg\w*|intoleran\w*|avoid|dietary|restrictions?|can.?t eat|don.?t eat|keep\s+\w+\s+out|filter(?:ed)?\s+out|off the list|nothing with|[a-z]+-free|no\s+(?:peanuts?|nuts|dairy|milk|eggs?|gluten|wheat|shellfish|prawns?|fish|soy|sesame))\b/i.test(lastReply);
   const cleaned = normaliseIndic(text)
     // "peanuts and nothing more", "eggs only, nothing more", "and that's that", "none other", "nothing further"
-    .replace(/[,\s-]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\s*[.!]*\s*$/i, "")
+    // "peanuts that's all i know of", "peanuts nothing more, oh and eggs": the list closes there; an add-on
+    // after it ("oh wait, and milk", "also dairy", "milk too") still counts.
+    .replace(/^(.+?)[,\s-]*(?:and\s+)?(?:(?:nothing|none)\s+(?:more|else|other|further)|that'?s\s+(?:it|all|that)|none\s+other)\b(.*)$/i, (_m, before: string, after: string) => {
+      // "no nothing else, only dairy": nothing came before but filler, so the phrase only leads in.
+      if (!/[a-z]{3,}/i.test(before.replace(/\b(?:no|nope|nah|so|and|just|ok|okay|well|hmm|um)\b/gi, ""))) return after.replace(/^[\s,:\-]*(?:just|only|but|except)?\s*/i, "");
+      const addOn = /\b(?:wait|also|and|too|actually|plus|aur|bhi|forgot)\b/i.test(after) ? after.replace(/\b(?:oh|wait|also|actually|sorry|too|plus|forgot|i\s+know\s+of|i\s+think|bhi)\b/gi, " ").replace(/^[\s,.\-]*(?:and\s+)?/i, "") : "";
+      return addOn.trim() ? `${before}, ${addOn}` : before;
+    })
     .replace(/^(?:no\s+)?(?:that'?s\s+(?:it|all)|(?:nothing|none)\s+(?:more|else|other)|none\s+other)\s*[,:\-]?\s*(?:just|only|but|except)?\s*/i, "")
     // "Dairy (butter ok)", "gluten (traces ok)": what is fine within the allergy, not another food.
     .replace(/\s*[([][^)\]]*\b(?:ok|okay|fine|allowed|chalega)\b[^)\]]*[)\]]/gi, "")
@@ -342,7 +349,7 @@ function limitsFromMessageUncached(text0: string): SessionLimits {
     const diet = o.diet as Diet | undefined;
     // A later number corrects an earlier one only when it says so ("actually", "instead", "make it");
     // otherwise "I have 900 in my wallet" or "my 2 kids" doesn't raise a budget or change the headcount.
-    const corrects = /\b(?:actually|instead|change|make\s+it|rather|correction|sorry|update|now\s+(?:it'?s|we'?re|make)|scratch\s+that|wait)\b/i.test(p);
+    const corrects = /\b(?:actually|instead|change|make\s+it|correction|sorry|update|now\s+(?:it'?s|we'?re|make)|scratch\s+that|wait|turns\s+out|on\s+second\s+thought)\b/i.test(p);
     const before = { maxTotal: o.maxTotal as number | undefined, people: o.people as number | undefined, maxEtaMinutes: o.maxEtaMinutes as number | undefined, liftTotal: o.liftTotal as boolean | undefined };
     Object.assign(o, l);
     if (!corrects) {
@@ -351,7 +358,7 @@ function limitsFromMessageUncached(text0: string): SessionLimits {
       if (before.people != null && l.people != null) o.people = before.people;
     }
     // "No budget limit for the dessert": a lift for one dish doesn't lift the whole order's cap.
-    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p)) {
+    if (l.liftTotal && before.maxTotal != null && /\bfor\s+(?:the|my|her|his|their|our|that|this|one)\b/i.test(p) && !/\bfor\s+(?:the\s+whole|the\s+(?:entire\s+)?order|my\s+order|the\s+full|everything|all\s+of\s+it|the\s+party)\b/i.test(p)) {
       delete o.liftTotal;
       o.maxTotal = before.maxTotal;
     }
@@ -1596,7 +1603,7 @@ export function unfitOffers(reply: string, dishes: readonly { name: string; vegT
  */
 export function statusClaimMismatch(reply: string, actual: string): string | undefined {
   const CLAIMS: [string, RegExp][] = [
-    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
+    ["DELIVERED", /\b(?:has\s+been|was|got|is|been)\s+delivered\b|\bdelivered\s+(?:to\s+you|successfully)\b|^\W*delivered\b|\border\s+delivered\b|\b(?:has|have)\s+(?:arrived|reached\s+you)\b|\b(?:order|food|it)\s+(?:has\s+)?arrived\b|\bdeliver\s+ho\s+gaya\b|\bpahunch\s+gaya\b/i],
     ["OUT_FOR_DELIVERY", /\b(?:is|it'?s|now)\s+(?:out\s+for\s+delivery|on\s+(?:the|its)\s+way)\b|\b(?:the\s+)?rider\s+(?:has\s+)?(?:picked\s+up|is\s+on|is\s+bringing)\b|\braste\s+mein\s+hai\b|\bnikal\s+(?:gaya|chuka)\b/i],
     ["PREPARING", /\b(?:is|it'?s)\s+(?:being\s+prepared|being\s+cooked|in\s+the\s+kitchen)\b|\b(?:the\s+)?kitchen\s+is\s+(?:preparing|cooking)\b|\bban\s+raha\s+hai\b/i],
     ["CANCELLED", /\b(?:has\s+been|was|is|got)\s+cancell?ed\b|\b(?:i'?ve|i\s+have|i)\s+cancell?ed\b|\bcancel\s+(?:ho\s+gaya|kar\s+diya)\b/i],
@@ -1606,7 +1613,7 @@ export function statusClaimMismatch(reply: string, actual: string): string | und
   for (const sentence0 of reply.split(/(?<=[.!?])\s+|\n+/)) {
     const sentence = sentence0.replace(/[’‘]/g, "'");
     // A sentence about another order ("your previous order was cancelled", "it was delivered yesterday").
-    if (/\b(?:previous|earlier|last|old|older|prior|other|yesterday|another|first)\b/i.test(sentence)) continue;
+    if (/\b(?:previous|earlier|last|old|older|prior|other|another|first|second)\s+(?:\w+\s+)?(?:order|one)\b|\byesterday\b|\b(?:last|this)\s+(?:week|time)\b/i.test(sentence)) continue;
     for (const [status, re] of CLAIMS) {
       const m = re.exec(sentence);
       if (!m || consistent(status)) continue;

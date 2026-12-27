@@ -51,6 +51,14 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Twelfth regression hunt.** It ran about 270 slow-input shapes across 60 readers plus 400 extra fuzz cases, and found no hangs except one, fixed below. Fixed:
+  - **An ellipsis before an allergen dropped it (safety, regression from 339b088).** "allergic to peanuts... dairy" lost dairy and showed 32 dairy dishes. Before an allergen or a joining word, an ellipsis now continues the list. Elsewhere it still ends the thought, so "peanuts... chicken" doesn't hide chicken.
+  - **Runs of dots were quadratic** (20,000 dots took 1.5 s via the REST search). Input is now cut before the ellipsis rules, which can't start inside a dot run; 20,000 dots take 0 ms.
+  - **A closing phrase mid-answer wiped the answer.** Examples: "peanuts that's all i know of", "peanuts nothing more, oh and eggs". The list now closes there and keeps what came before, plus any add-on after it ("oh wait, and milk", "also dairy"). "No nothing else, only dairy" is a lead-in.
+  - **"Neither peanuts nor dairy bother me / is an issue / is a problem"** said both were fine, but added allergies. Now it adds nothing; "neither peanuts, nor dairy" as a request still avoids both.
+  - **The status check skipped any sentence with "first", "last" or "other".** Now it skips only when the word sits next to "order" ("your previous order") or the sentence says "yesterday". "Order delivered!" is matched.
+  - **Long messages.** "No budget limit for the whole order" lifts the cap, "turns out" corrects, and "rather" no longer does.
+- 33 new tests. 5,345 tests pass; conversation eval 3,000 + 1,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Security: a plain comma list could hang the server (regression from 7bdde83).** The new separator let the space after a comma be read in two places. A 200-character list like "peanuts, dairy, eggs, …" took 10 s or more, or never finished. Now the space belongs to one place, so 600-character lists read in about 30 ms. Timing tests cover comma lists, ellipsis lists, 26 foods and long lists of meats.
 - **Over 20 allergens.** Search kept only the first 20 allergens and showed Rasmalai to a person whose 21st allergy was cashews. The cap is now 60, deduplicated, and session allergens are kept.
 - **Long messages.**

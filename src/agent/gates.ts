@@ -147,7 +147,11 @@ export function allergyAnswer(text1: string, lastReply: string | undefined): str
   // "peanuts. also add egg fried rice", "peanuts - and get me a biryani": the answer comes first; the order after.
   const lead = text.split(/[.!?;\n]|\s[-–—]\s|\s(?:so|then)\s|\b(?:also|and|then|plus)\s+(?:add|get|send|order|want|give)\b|,\s*(?:add|get|send|order|give|and)\b/i)[0] ?? "";
   // "Eggs. No allergies though", "peanuts? no, none": the rest takes the lead back.
-  const takenBack = /\b(?:no\s+allerg\w*|none|nothing|not\s+allergic|i\s+eat|i\s+can\s+eat|just\s+kidding|jk)\b|^\W*(?:no|nope|nah)\b/i.test(text.slice(lead.length));
+  // "Eggs. No allergies though" takes it back; "Peanuts. No others.", "no more", "nothing else", "not
+  // allergic to anything else", "I eat chicken though" close the list and keep it.
+  const rest = text.slice(lead.length);
+  const closesList = /\b(?:other|others|more|else|apart|besides|that'?s\s+(?:it|all)|only)\b/i.test(rest);
+  const takenBack = !closesList && /\b(?:no\s+allerg\w*|none|nothing|not\s+allergic|just\s+kidding|jk)\b/i.test(rest) || new RegExp(String.raw`\bi\s+(?:can\s+)?eat\s+(?:${(lead.trim().split(/\s+/).pop() ?? "x").replace(/[^a-z]/gi, "") || "x"})\b`, "i").test(rest);
   return explicit ? [...new Set([...detailed, ...allergenFloor(text, true), ...(takenBack ? [] : allergenFloor(lead, true))])].sort() : detailed;
 }
 
@@ -297,6 +301,28 @@ const SPICE_LEVEL = /\bspic(?:e|y)\s+level\s+([1-5])\b|\blevel\s+([1-5])\s+(?:sp
 
 /** Limits the person stated in this message, read in code before the model sees it. */
 export function limitsFromMessage(text0: string): SessionLimits {
+  // A long message is read in pieces of whole sentences, so a limit stated late ("…my niece is allergic
+  // to cashews") is never cut off; the pieces are joined the strict way.
+  const flat = text0.slice(0, 4000).replace(/\s+/g, " ").trim();
+  if (flat.length <= 600) return limitsFromPiece(flat);
+  const sentences = flat.split(/(?<=[.!?;])\s+/).flatMap((x) => (x.length > 600 ? x.match(/.{1,600}(?:\s|$)/g) ?? [x.slice(0, 600)] : [x]));
+  const pieces: string[] = [];
+  for (const x of sentences) {
+    if (pieces.length && pieces[pieces.length - 1].length + x.length + 1 <= 600) pieces[pieces.length - 1] += ` ${x}`;
+    else pieces.push(x);
+  }
+  const out: SessionLimits = {};
+  for (const p of pieces.slice(0, 8)) {
+    const l = limitsFromPiece(p);
+    for (const [k, v] of Object.entries(l)) if ((out as Record<string, unknown>)[k] === undefined) (out as Record<string, unknown>)[k] = v;
+    if (l.avoidAllergens?.length) out.avoidAllergens = [...new Set([...(out.avoidAllergens ?? []), ...l.avoidAllergens])].sort();
+    if (l.diet) out.diet = stricterDiet((out.diet as Diet) ?? "nonveg", l.diet as Diet);
+    if (l.maxTotal != null) out.maxTotal = Math.min(out.maxTotal ?? Infinity, l.maxTotal);
+  }
+  return out;
+}
+
+function limitsFromPiece(text0: string): SessionLimits {
   const text = tidyInput(text0);
   const { filters } = interpretQuery(text, {});
   const out: SessionLimits = {};
@@ -772,7 +798,8 @@ const plain = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/
  * message gives none, or when two numbers fit the dish equally well. "Do you have paneer" and
  * "for 4 people" give none: the number must be followed by a word of the dish's name.
  */
-export function statedQuantity(message: string, dishName: string): number | undefined {
+export function statedQuantity(message0: string, dishName: string): number | undefined {
+  const message = message0.slice(0, 2000).replace(/\s+/g, " ");
   const nameWords = dishName.replace(/\([^)]*\)/g, " ").split(/\s+/).map(plain).filter((w) => w.length >= 2);
   // "a dozen gulab jamun", "ek darjan", "half a dozen": counted in code, never left to the model.
   // "A couple of / a pair of masala dosa" is 2; "masala dosa x2" and "masala dosa, 2 plates" put the number first.
@@ -1381,7 +1408,7 @@ export function referencedOption(message: string, lastReply: string, dishNames: 
   // A question with no choosing word ("second one is veg right?", "the second one but cheaper?") asks.
   // A question about it ("second one is veg right?", "the second one but cheaper?") asks; a pick said as a
   // question ("the second one?", "pehla wala de do?") still picks.
-  if (/\?\s*$/.test(message) && /\b(?:veg|non-?veg|spicy|cheaper|cheap|right|contain|contains|has|have\s+(?:egg|eggs|nuts|dairy|onion|garlic)|what|how|which|why|does|price|cost|costs|available|halal|jain|safe|calories|size|is\s+it|are\s+they|is\s+(?:veg|spicy|good|fresh|big)|but)\b/i.test(message) && !/,\s*but\s+(?:less|more|without|no|extra)\b/i.test(message)) return undefined;
+  if (/\?\s*$/.test(message) && /\b(?:veg|non-?veg|spicy|cheaper|cheap|right|contain|contains|has|have\s+(?:egg|eggs|nuts|dairy|onion|garlic)|what|how|which|why|does|price|cost|costs|available|halal|jain|safe|calories|size|is\s+it|are\s+they|is\s+(?:veg|spicy|good|fresh|big)|but|would|will|enough|good\s+for|or\s+(?:the\s+)?(?:first|second|third|last)|any\s+\w+\s+in|free|comes?\s+with)\b/i.test(message) && !/,\s*but\s+(?:less|more|without|no|extra)\b/i.test(message)) return undefined;
   if (/,\s*(?:is|does|has|will|can|would)\s+it\b[^.!]*\?/i.test(message) || /^\s*(?:is|does|has|what'?s|what\s+is|how)\b[^.!]*\?\s*$/i.test(message)) return undefined;
   if (!m && !numbered && !pair && !firstN && !nums) return undefined;
   const reply = lastReply.toLowerCase();

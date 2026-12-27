@@ -431,7 +431,9 @@ const ALLERGEN_WORDS = Object.keys(ALLERGEN_ALIASES)
   .join("|");
 
 // ─── Allergy lists ───────────────────────────────────────────────────────────
-const ITEM = String.raw`[a-z]{3,15}(?: [a-z]{3,15})?`;
+// An item is never a separator word: otherwise "and aur and aur…" has exponentially many ways to split.
+const NOT_SEP = String.raw`(?!(?:and|or|aur|plus|ya|nor|also)\b)`;
+const ITEM = String.raw`${NOT_SEP}[a-z]{3,15}(?: ${NOT_SEP}[a-z]{3,15})?`;
 const SEP = String.raw`\s*(?:,|&|\+|\band\b|\bor\b|\baur\b|\bplus\b|\bya\b|\bnor\b|\bn\b)\s*(?:also\s+)?`;
 const LIST = String.raw`${ITEM}(?:${SEP}${ITEM})*`;
 /** A denial's list ("no peanut or dairy allergy") never runs across punctuation: "no peanuts, I'm allergic" is not a denial. */
@@ -570,7 +572,7 @@ export function readAllergyLists(input: string): { text: string; allergens: stri
     const items = splitList(m[1]);
     // The word just before "nahi" must itself be a food to avoid: "paneer, zyada teekha nahi" is a
     // dish and a spice wish, not a paneer allergy.
-    if (!asAllergens(items[items.length - 1], false).length) return false;
+    if (!items.length || !asAllergens(items[items.length - 1], false).length) return false;
     const got = items.flatMap((w) => asAllergens(w, false));
     allergens.push(...got);
     return got.length > 0;
@@ -718,11 +720,14 @@ export function readPriceCap(input: string): { max: number; text: string; correc
  */
 export function tidyInput(s: string): string {
   return s
-    .slice(0, 600)
+    .slice(0, 20000)
     .replace(/\s+/g, " ")
+    .slice(0, 600)
+    // A run of joining words ("and aur and plus") is one joining word.
+    .replace(/\b(?:and|or|aur|plus|ya|nor|n)(?:[ ,&+]+(?:and|or|aur|plus|ya|nor|n|&))+\b/gi, (m) => m.split(/[ ,&+]+/)[0])
     // Only ASCII punctuation and Latin words: Indic letters and digits ("३००") are never collapsed.
     .replace(/([!-/:-@[-`{-~])(?: ?\1)+/g, "$1")
-    .replace(/\b([a-z]+)(?: \1\b)+/gi, "$1")
+    .replace(/\b(?!(?:peri|pani|gol|chana|bhel)\b)([a-z]+)(?: \1\b)+/gi, "$1")
     .trim();
 }
 
@@ -1242,9 +1247,9 @@ export function allergenFloor(text: string, answer = false): string[] {
   const ALLERGEN_FULL = new RegExp(String.raw`^(?:${ALLERGEN_WORDS})$`);
   const DISH_FULL = new RegExp(String.raw`^(?:${DISH_AFTER_WORDS})$`);
   const FILLER = new Set("and or aur ya also too some all any kinds kind of the especially mainly mostly most like plus bhi severe severely mild mildly very serious deadly epipen anaphylactic both items item products product foods food things thing stuff containing contain based raw even slightly a an one to my is are wala wali kuch bahut mujhe se ki ka ke ko hai h n um uh really super extremely highly certain".split(" "));
-  const SEP = (tok: string) => /^(?:[,&/+;:=\-–—>]+|\(.*\)|\[.*\])$/.test(tok);
+  const SEP = (tok: string) => /^(?:[,&/+;:=\-–—>()[\]]+|\(.*\)|\[.*\])$/.test(tok) || /^[^\x00-\x7f]+$/.test(tok);
   const TERMINATOR = (tok: string | undefined) => tok === undefined || SEP(tok) || /^[.!?]$/.test(tok) || /^(?:and|or|aur|ya|too|also|bhi|allerg\w*|intoleran\w*|se|please|pls|plz|severe|mild|both|mostly|mainly|especially|only|hai|h|so|then|thanks|thank|ok|okay)$/.test(tok);
-  const tokenize = (str: string) => str.match(/\([^)]{0,40}\)|\[[^\]]{0,40}\]|[a-z][a-z']*|\d+|[^\sa-z\d]/g) ?? [];
+  const tokenize = (str: string) => str.match(/\([^)]{0,160}\)|\[[^\]]{0,160}\]|[a-z][a-z']*|\d+|[^\sa-z\d]/gu) ?? [];
   // The allergen at tokens[i] (two words, like "tree nuts", before one), or null.
   const itemAt = (tk: string[], i: number): { word: string; len: number } | null => {
     if (i + 1 < tk.length && ALLERGEN_FULL.test(`${tk[i]} ${tk[i + 1]}`)) return { word: `${tk[i]} ${tk[i + 1]}`, len: 2 };
@@ -1252,7 +1257,7 @@ export function allergenFloor(text: string, answer = false): string[] {
   };
   // "egg fried rice", "paneer butter masala": a dish word right after (or one word later, unless that word
   // is "in", "and"…) makes the allergen part of a dish.
-  const startsDish = (tk: string[], j: number) => DISH_FULL.test(tk[j] ?? "") || (!/^(?:in|inside|of|from|and|or|to|&|,)$/.test(tk[j] ?? "") && DISH_FULL.test(tk[j + 1] ?? ""));
+  const startsDish = (tk: string[], j: number) => DISH_FULL.test(tk[j] ?? "") || (!/^(?:in|inside|of|from|and|or|to)$/.test(tk[j] ?? "") && !SEP(tk[j] ?? "") && DISH_FULL.test(tk[j + 1] ?? ""));
   const forward = (str: string): string[] => {
     const tk = tokenize(str);
     const out: string[] = [];
@@ -1610,7 +1615,9 @@ function restaurantNameWords(cat: Catalogue): Set<string> {
   return words;
 }
 
-export async function searchRestaurants(user: SearchUser, input: SearchFilters) {
+export async function searchRestaurants(user: SearchUser, input0: SearchFilters) {
+  // A search query is a few words; the REST routes have no other cap, so it's tidied and cut here.
+  const input = input0.query ? { ...input0, query: tidyInput(input0.query).slice(0, 300) } : input0;
   const cat = await loadCatalogue();
   // "Kadai Paneer from Dosa Point 32": look only there if it can take the order; otherwise say what
   // happened to it, and mark everything else as a different restaurant.

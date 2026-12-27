@@ -49,6 +49,22 @@ All notable changes to dabba. The format follows [Keep a Changelog](https://keep
 - **Missing labels caught by other kitchens' labels.** A dish without an allergen that at least half of the other restaurants (and at least two) list for the same dish name is treated as "may contain". In a mutation test dropping each of 3,133 labels in turn, name rules alone catch 39.9% and with peers 100%. The real dataset gains no warnings.
 
 ### Fixed
+- **Security: two more slow paths that could hang the server, both older than tonight.**
+  - **Allergy lists (exponential).** The list reader's item pattern also matched joining words, so "and aur and aur…" had exponentially many ways to split. 258 characters took 18 s, through /api/genie and the REST search routes. Items now never match a joining word, and `tidyInput` collapses runs of mixed joining words. 200 pairs now read in 6 ms.
+  - **MCP `avoid_allergens` string (quadratic).** It was split before the schema checked its length. It's now cut to 4,000 characters first: 800 KB reads in 5 ms.
+  - Search queries are tidied and cut to 300 characters in `searchRestaurants`, since the REST routes had no cap.
+  - `statedQuantity` collapses whitespace first.
+  - A crash ("aur, and nahi" threw a TypeError) is fixed.
+  - A regex built from user text in the answer reader is now escaped.
+- **Safety regressions from a1cae83, fixed:**
+  - **Long messages.** A long message is read in sentence pieces of up to 600 characters and joined the strict way, so an allergy at the end of a 690-character birthday order is no longer cut off. Whitespace is collapsed before the cap, so padding can't push an allergy out.
+  - **Closing words.** "Peanuts. No others.", "no more", "nothing else", "nope that's it", "not allergic to anything else" and "I eat chicken though" close the list; they don't take it back.
+  - **Dashes and colons.** "allergic to peanuts - curd" and ": curd" keep curd.
+- **Older gaps:**
+  - Brackets up to 160 characters, unclosed brackets and emoji no longer end an allergy list: "allergic to peanuts (my son, he is 4 years old…), milk and eggs" keeps all three.
+  - Questions about an option ("would the first one be good for my son?", "first one or second one?", "first one nut free?") don't pick it.
+  - "peri peri" isn't merged.
+- 38 new tests, including timing guards. 5,077 tests pass; conversation eval 3,000 / 0; phrase sets 100%; typo eval 97.8% / 24/24; red team 60/60 with 3/3 legitimate flows; search precision 0.983, recall 1, unsafe 0, padding 0; oracle 0 mismatches.
 - **Security: a slow-pattern (ReDoS) path in the allergy floor could hang the server.** The regex runs added in 1b4cb55 had overlapping, nested repeats. A message of " , " repeated 18 times took 15 s, and it was reachable through POST /api/genie. Older readers also had slow paths ("allergic to peanuts and and and … eggs": 4.7 s at 264 characters).
   - The floor now reads the allergy phrase with a token walk, not regex repetition, so time is linear in the message length.
   - Every reader first tidies its input (`tidyInput`): at most 600 characters, with spaces, repeated ASCII punctuation and repeated Latin words collapsed. Indic letters and digits are never collapsed.

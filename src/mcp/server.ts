@@ -60,8 +60,10 @@ async function runTool<T extends object>(fn: () => Promise<T>): Promise<CallTool
  */
 const num = () => z.coerce.number<unknown>();
 const bool = () => z.preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean());
-const listOf = (s: string) =>
-  s.trim().startsWith("[")
+// Long strings are cut before splitting: the schema refuses them anyway, and splitting 1 MB first is slow.
+const listOf = (s0: string) => {
+  const s = s0.slice(0, 4000);
+  return s.trim().startsWith("[")
     ? (() => {
         try {
           return JSON.parse(s) as unknown;
@@ -71,6 +73,7 @@ const listOf = (s: string) =>
       })()
     : // Commas inside brackets ("Tree nuts (cashew, almond), dairy") stay with their item.
       s.split(/,(?![^([]*[)\]])/).map((x) => x.trim()).filter(Boolean);
+};
 
 const allergenList = z
   .preprocess((v) => (typeof v === "string" ? listOf(v) : v), z.array(z.string().min(1).max(120)).max(20))

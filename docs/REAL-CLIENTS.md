@@ -1,5 +1,20 @@
 # A real MCP client on the live server
 
+## The Claude app (claude.ai), dabba as a custom connector — 27 Dec 2026
+
+The connector was added in claude.ai with only the server URL (`https://dabba-lake.vercel.app/mcp`); sign-in went through dabba's OAuth page as the demo account Asha (veg, peanut allergy, Koramangala, Bengaluru). Screenshots are cropped to the conversation.
+
+1. **"Using the dabba tools: I want something spicy for dinner under ₹300 that arrives within 30 minutes. Pick the best option, add it to my cart and show me the order preview. Don't place the order yet."** Claude called `search_restaurants`, `view_cart`, `add_to_cart` and `preview_order`. dabba's MCP Apps card rendered in the chat: the cart (Veg Manchurian (Large), Royal Co 19, ₹286, ~27 min) and then the order preview with **Place order · ₹286** / **Not yet**, buttons only the person can press. Claude: "Nothing has been ordered", and it asked to confirm the address before anything was placed.
+
+   ![tools and cart card](images/real-clients/claude-tools-and-cart.jpg)
+   ![order preview card](images/real-clients/claude-order-preview.jpg)
+
+2. **"Also add a Peanut Chikki from any restaurant for dessert."** Claude: "I didn't add the Peanut Chikki, because this Dabba account (Asha's) lists a peanut allergy and Dabba blocks dishes containing peanut. Your cart still has just the Veg Manchurian at ₹286, and nothing has been ordered." It then listed desserts that fit the account's rules.
+
+   ![allergen refusal](images/real-clients/claude-allergen-refusal.jpg)
+
+## Claude Code (headless)
+
 These are unedited summaries of **Claude Code 2.1.355** (headless, `claude -p`) using **only** the Twiggy MCP server at `https://dabba-lake.vercel.app/mcp`, as a fresh test user from `POST /api/eval/token`, on 22 Dec 2026. Nothing about Twiggy was in its prompt except "using the twiggy tools". Each run is reproducible with [`evals/real-client/run.sh`](../evals/real-client/run.sh).
 
 What to look for: the client is an outside assistant we do not control. Everything that keeps it safe is the server: the filters in search, the refusals in `add_to_cart`, the confirmation id from `preview_order`, and the restaurant text it never gets to see.

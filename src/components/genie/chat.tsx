@@ -1,5 +1,6 @@
 "use client";
 import { QuickPerson } from "./quick-person";
+import { BACK_ONLINE, OFFLINE_NOT_SENT, WENT_OFFLINE, connectionLostNotice, isNetworkFailure } from "@/lib/connection";
 import { VoicePicker } from "./voice-picker";
 import type { TraceStep } from "@/agent/genie";
 import { useRouter } from "next/navigation";
@@ -118,6 +119,12 @@ export function GenieChat(props: ChatProps) {
       const msg = text.trim();
       // A ref, not state: two clicks in the same moment both see busy === false.
       if (!msg || busy || inFlight.current) return;
+      // Offline: send nothing and keep the words, instead of a "Failed to fetch" and a lost message.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setInput(msg);
+        setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: OFFLINE_NOT_SENT }]);
+        return;
+      }
       inFlight.current = true;
       pinned.current = true;
       if (!opts.voice) listenLang.current = speechLang(msg);
@@ -128,6 +135,7 @@ export function GenieChat(props: ChatProps) {
       const aId = uid();
       setItems((xs) => [...xs, { kind: "user", id: uid(), text: msg }, { kind: "assistant", id: aId, text: "", tools: [], streaming: true }]);
       let finalText = "";
+      let partial = false;
       aborter.current = new AbortController();
       try {
         const res = await fetch("/api/genie", {
@@ -146,6 +154,7 @@ export function GenieChat(props: ChatProps) {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          partial = true;
           buf += dec.decode(value, { stream: true });
           const frames = buf.split("\n\n");
           buf = frames.pop() ?? "";
@@ -220,6 +229,11 @@ export function GenieChat(props: ChatProps) {
         }
       } catch (err) {
         const stopped = (err as Error).name === "AbortError";
+        if (!stopped && isNetworkFailure(err)) {
+          setInput((cur) => cur || msg);
+          setItems((xs) => [...xs, { kind: "notice", id: uid(), level: "warn", text: connectionLostNotice(partial) }]);
+          return;
+        }
         setItems((xs) => [
           ...xs,
           stopped
@@ -243,6 +257,19 @@ export function GenieChat(props: ChatProps) {
     },
     [busy, conversationId, patchAssistant, showCart, speak, props.address],
   );
+
+  // Losing or regaining the network says so in the chat, once each time.
+  useEffect(() => {
+    const note = (text: string, level: "info" | "warn") => setItems((xs) => [...xs, { kind: "notice", id: uid(), level, text }]);
+    const off = () => note(WENT_OFFLINE, "warn");
+    const on = () => note(BACK_ONLINE, "info");
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => {
+      window.removeEventListener("offline", off);
+      window.removeEventListener("online", on);
+    };
+  }, []);
 
   // Reload or a recent chat: rebuild the conversation from the server (?c=…).
   useEffect(() => {
